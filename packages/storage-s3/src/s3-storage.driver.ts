@@ -481,7 +481,7 @@ export class S3StorageDriver implements StorageDriver {
     timer.unref();
 
     const signal = parent ? AbortSignal.any([parent, controller.signal]) : controller.signal;
-    
+
     try {
       return await callback(signal);
     } finally {

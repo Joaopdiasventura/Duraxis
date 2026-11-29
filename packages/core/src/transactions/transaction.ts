@@ -217,7 +217,7 @@ export class Transaction {
     this.ownershipValue = runtimeHooks.ownership
       ? Object.freeze({ ...runtimeHooks.ownership })
       : undefined;
-      
+
     this.signal = operationSignal
       ? AbortSignal.any([operationSignal, this.localCancellation.signal])
       : this.localCancellation.signal;

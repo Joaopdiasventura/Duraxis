@@ -253,7 +253,7 @@ export class Repository<TEntity extends object> {
   private mapFind(options: FindOptions<TEntity>): LogicalQuery {
     if (options.lock && !this.runtime.transaction)
       throw new InvalidQueryError("Record locking requires a transaction context");
-    
+
     const query = this.#queryMapper.map(options);
     if (!query.projection || !options.relations) return query;
 
