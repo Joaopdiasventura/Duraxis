@@ -227,7 +227,7 @@ export class ForeignKeyManager {
           throw new InvalidForeignKeyDefinitionError(
             "Foreign key type must match the referenced primary key type",
           );
-          
+
         if (!catalog.has(foreignKey.references.collection))
           throw new InvalidForeignKeyDefinitionError(
             `Foreign key ${collection}/${foreignKey.name} references unknown collection ${foreignKey.references.collection}`,
