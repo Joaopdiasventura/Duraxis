@@ -17,6 +17,8 @@ import { StorageKeyManager } from "../security/storage-key-manager.js";
 import { OwnershipTables, type OwnershipLease, type OwnershipLock } from "./ownership-tables.js";
 import { TransactionConflictError } from "../errors/transaction-conflict.error.js";
 
+const DEFAULT_RECOVERY_CLOCK_SKEW_MS = 5_000;
+
 export enum TransactionConcurrency {
   OPTIMISTIC = "optimistic",
   PESSIMISTIC_WRITE = "pessimistic_write",
@@ -80,7 +82,7 @@ export interface LockOptions {
   timeout?: number;
   signal?: AbortSignal;
   snapshotAdvancement?: boolean;
-  recoveryClockSkewMs?: number;
+  recoveryClockSkewMs?: number | false;
   ancestorTransactionIds?: readonly string[];
 }
 
@@ -122,7 +124,9 @@ export function assertLockOptions(options: LockOptions): void {
 
   if (
     options.recoveryClockSkewMs !== undefined &&
-    (!Number.isSafeInteger(options.recoveryClockSkewMs) ||
+    options.recoveryClockSkewMs !== false &&
+    (typeof options.recoveryClockSkewMs !== "number" ||
+      !Number.isSafeInteger(options.recoveryClockSkewMs) ||
       options.recoveryClockSkewMs < 0 ||
       options.recoveryClockSkewMs > 300000)
   )
@@ -240,6 +244,8 @@ export class RecordLockManager {
     if (!Array.isArray(requested) || requested.length > 64)
       throw new Error("Invalid lock batch size");
 
+    const recoveryClockSkewMs = options.recoveryClockSkewMs ?? DEFAULT_RECOVERY_CLOCK_SKEW_MS;
+
     const resources = [...new Set(requested)].sort();
     const deadline = performance.now() + (options.timeout ?? 5000);
     const started = performance.now();
@@ -314,8 +320,8 @@ export class RecordLockManager {
 
           if (holder?.state === "active") {
             if (
-              options.recoveryClockSkewMs !== undefined &&
-              holder.expiresAt + options.recoveryClockSkewMs < Date.now()
+              typeof recoveryClockSkewMs === "number" &&
+              holder.expiresAt + recoveryClockSkewMs < Date.now()
             ) {
               holder = { ...holder, state: "revoked", outcome: "aborted" };
               changed.set(holder.ownerId, holder);
