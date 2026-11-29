@@ -28,7 +28,7 @@ describe("generated schema evolution", () => {
       fields: { ...schema.fields, id: { primary: true, type: "number" } },
     };
     expect(schemaHash([reordered])).toBe(schemaHash([schema]));
-    expect(() => validateSnapshot({ ...snapshot, formatVersion: 1 } as never)).toThrow(
+    expect(() => validateSnapshot({ ...snapshot, formatVersion: 2 } as never)).toThrow(
       "incompatible",
     );
     const next = {

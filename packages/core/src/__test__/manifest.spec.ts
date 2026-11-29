@@ -8,7 +8,7 @@ import { DuraxisDatabase } from "../database/duraxis-database.js";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-describe("Manifest v2 - indexed layout", () => {
+describe("Manifest v1 - indexed layout", () => {
   it("round-trips an empty indexed manifest", () => {
     const original = emptyManifest();
 
@@ -100,7 +100,7 @@ describe("Manifest v2 - indexed layout", () => {
 
     const decoded = decodeManifest(stored!.data);
 
-    expect(decoded.format).toBe(2);
+    expect(decoded.format).toBe(1);
     expect(decoded.catalog.has("users")).toBe(true);
   });
 });
