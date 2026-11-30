@@ -8,6 +8,7 @@ import {
   TransactionConflictError,
 } from "@duraxis/core";
 import type { WriteOptions, WriteResult } from "@duraxis/storage";
+import type { Repository } from "../repository/repository.js";
 import { AsyncDiskStorageDriver } from "@duraxis/storage-disk";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import { describe, expect, it } from "vitest";
@@ -441,7 +442,7 @@ describe("compile-time query types", () => {
     const useTypes = (repository: ReturnType<DuraxisORM["getRepository"]>) => repository;
     expect(useTypes).toBeTypeOf("function");
     // These invalid examples are intentionally compile-time assertions.
-    const check = (repository: import("../index.js").Repository<User>) => {
+    const check = (repository: Repository<User>) => {
       // @ts-expect-error numeric comparison cannot use a string
       void repository.find({ where: { age: { gte: "18" } } });
       // @ts-expect-error text comparison cannot use a number

@@ -1,6 +1,7 @@
 import type { PrimaryKeyValue } from "../../generation/primary-key.js";
 import type { DocumentRecord, IndexScalar } from "../../catalog/collection-schema.js";
 import type { LogicalIndexRange, QueryOrder, QueryPredicate } from "../model/query.js";
+import type { AccessPolicy } from "../model/query.js";
 
 interface AccessBase {
   readonly collection: string;
@@ -45,7 +46,7 @@ export type PhysicalAccess =
 
 export interface PhysicalPlan {
   readonly format: 1;
-  readonly accessPolicy?: import("../model/query.js").AccessPolicy;
+  readonly accessPolicy?: AccessPolicy;
   readonly collection: string;
   readonly access: PhysicalAccess;
   readonly appliedPredicates: readonly QueryPredicate[];

@@ -1,1 +1,0 @@
-throw new Error("existing JavaScript execution error");

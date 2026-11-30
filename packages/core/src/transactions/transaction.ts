@@ -2,6 +2,7 @@ import { ForeignKeyManager } from "../relations/foreign-key-manager.js";
 import { PreparedWrites } from "../resources/prepared-writes.js";
 import type { MutationMetrics } from "../mutations/mutation-metrics.js";
 import { IndexRequiredError } from "../query/planner/access-policy.js";
+import type { AccessPolicy } from "../query/model/query.js";
 import { executeMutation } from "../mutations/mutation-executor.js";
 import type {
   BatchInput,
@@ -498,23 +499,17 @@ export class Transaction {
     queryOptions: QueryExecutorOptions,
     page: boolean,
     runtime: {
-      options: import("../concurrency/record-lock-manager.js").LockOptions;
+      options: LockOptions;
       limits: ResourceLimits;
       signal: AbortSignal;
       discover: (query: LogicalQuery, options: QueryExecutorOptions) => AsyncIterable<QueryRow>;
-      acquire: (
-        collection: string,
-        id: PrimaryKeyValue,
-        options: import("../concurrency/record-lock-manager.js").LockOptions,
-      ) => Promise<void>;
+      acquire: (collection: string, id: PrimaryKeyValue, options: LockOptions) => Promise<void>;
       acquireBatch?: (
         collection: string,
         ids: readonly PrimaryKeyValue[],
         options: LockOptions,
       ) => Promise<readonly PrimaryKeyValue[]>;
-      initialize: (
-        options: import("../concurrency/record-lock-manager.js").LockOptions,
-      ) => Promise<void>;
+      initialize: (options: LockOptions) => Promise<void>;
       active: () => Transaction;
       resource: (collection: string, id: PrimaryKeyValue) => string;
       owns: (collection: string, id: PrimaryKeyValue) => boolean;
@@ -725,10 +720,7 @@ export class Transaction {
     });
   }
 
-  public createQueryContext(
-    accessPolicy?: import("../query/model/query.js").AccessPolicy,
-    observePredicate = true,
-  ): QueryContext {
+  public createQueryContext(accessPolicy?: AccessPolicy, observePredicate = true): QueryContext {
     this.assertActive();
     if (observePredicate) this.predicateObserved = true;
 

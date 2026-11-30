@@ -12,6 +12,7 @@ import type {
 } from "@duraxis/core";
 import type { EntityProperty } from "../metadata/entity-metadata.js";
 import type { FindPage, SortDirection } from "./find-options.js";
+import type { MutationExplainResult } from "@duraxis/core";
 import { QueryMapper } from "./query-mapper.js";
 import type { QueryComparisonOperator, QueryComparisonValue, Where } from "./where-operator.js";
 
@@ -26,7 +27,7 @@ export interface QueryBuilderExecutor<TEntity extends object> {
     predicate: QueryPredicate,
     operation: "update" | "delete",
     lock?: LockOptions,
-  ) => Promise<import("@duraxis/core").MutationExplainResult>;
+  ) => Promise<MutationExplainResult>;
   readonly queryRows: (query: LogicalQuery, signal?: AbortSignal) => Promise<readonly QueryRow[]>;
   readonly queryPage: (query: LogicalQuery, signal?: AbortSignal) => Promise<QueryPage>;
   readonly count: (query: LogicalQuery, signal?: AbortSignal) => Promise<number>;

@@ -1,1 +1,0 @@
-import { winner } from "./winner.js"; export default { entities: [], migrations: { directory: "./migrations", snapshots: "./snapshots" }, driver() { throw new Error("must not open"); }, entities: winner ? [] : null };

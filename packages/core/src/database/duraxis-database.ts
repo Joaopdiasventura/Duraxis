@@ -28,6 +28,7 @@ import {
 } from "../resources/resource-manager.js";
 import type { StorageDriver } from "@duraxis/storage";
 import { randomBytes, randomUUID } from "node:crypto";
+import type { QueryPredicate } from "../query/model/query.js";
 
 import {
   decodeManifest,
@@ -827,7 +828,7 @@ export class DuraxisDatabase {
         if (property === "explainMutation")
           return (
             collection: string,
-            where: import("../query/model/query.js").QueryPredicate,
+            where: QueryPredicate,
             operation: "update" | "delete" = "update",
             lock?: LockOptions,
           ) =>

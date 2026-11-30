@@ -1,1 +1,0 @@
-export = { entities: [], migrations: { directory: "./migrations", snapshots: "./snapshots" }, driver() { throw new Error("must not open"); }, entities: async () => [(await import("./common-entity.cjs")).CommonUser] };
