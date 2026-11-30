@@ -20,7 +20,7 @@ export class BPlusTreeNodeCache implements BPlusTreeNodeIO {
     public readonly resources = new ResourceScope({}),
   ) {
     this.reservation = resources.reserve({});
- 
+
     if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)
       throw new RangeError("Invalid cache byte limit");
 
