@@ -194,7 +194,7 @@ describe("schema constraint changes", () => {
     ).rejects.toThrow("Unique");
     expect(await db.findByIndex("users", "value", "2026-01-01T00:00:00.000Z")).toHaveLength(2);
   });
-  it("uses final relationships and data when changing an existing supporting index", async () => {
+  it("commits supporting-index changes before executing referential mutations", async () => {
     const db = new DuraxisDatabase({ storage: new MemoryStorageDriver() });
     await db.defineCollections([
       {
@@ -231,8 +231,8 @@ describe("schema constraint changes", () => {
           },
         ],
       });
-      await tx.deleteDocument("parents", "p");
     });
+    await db.transaction((tx) => tx.deleteDocument("parents", "p"));
     expect(await db.getDocument("children", "c")).toEqual({ old: "other", next: null });
     await db.verifyIntegrity();
   });

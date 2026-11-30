@@ -74,6 +74,34 @@ async function setup(entities: readonly EntityClass[] = [Product, Event]) {
   };
 }
 describe("generated partial entity persistence", () => {
+  it("preserves generated values, timestamps and immutable columns in bulk statements", async () => {
+    const { orm, tick } = await setup();
+    try {
+      const repository = orm.getRepository(Product);
+      const first = await repository.insert({ name: "one", price: 1 });
+      const second = await repository.insert({ name: "two", price: 2 });
+      tick();
+      const result = await repository.updateByIds(
+        [first.id, second.id],
+        { stock: 5 },
+        { returning: "entities" },
+      );
+      expect(result.modifiedCount).toBe(2);
+      expect(result.entities[0]?.reference).toBe(first.reference);
+      expect(result.entities[0]?.createdAt).toEqual(first.createdAt);
+      expect(result.entities[0]!.updatedAt.getTime()).toBeGreaterThan(first.updatedAt.getTime());
+      await expect(
+        repository.updateBatch([
+          { id: first.id, changes: { stock: 99 } },
+          { id: second.id, changes: { reference: first.reference } },
+        ]),
+      ).rejects.toThrow("Immutable");
+      expect((await repository.findById(first.id))?.stock).toBe(5);
+    } finally {
+      await orm.close();
+    }
+  });
+
   it("saves plain objects and returns complete entities with defaults, generated fields and dates", async () => {
     const { orm, database, tick } = await setup();
     const repository: Repository<Product> = orm.getRepository(Product);

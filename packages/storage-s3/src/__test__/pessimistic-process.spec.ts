@@ -105,7 +105,7 @@ async function setup() {
         await database.transaction(async tx => {
           calls++;
           const row = await tx.getDocument("accounts", ${id});
-          await tx.updateDocument("accounts", ${id}, { balance: row.balance + 1 });
+          await tx.updateByIds("accounts", [${id}], { balance: row.balance + 1 });
           process.send({ stage: "locked", transactionId: tx.id, balance: row.balance });
           await new Promise(resolve => process.once("message", resolve));
         }, { concurrency: TransactionConcurrency.PESSIMISTIC_WRITE, timeout: 5000 });

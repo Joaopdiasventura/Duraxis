@@ -1,3 +1,13 @@
+import { COMMIT_STORAGE } from "../transactions/transaction.js";
+import { consumeMutationChunks } from "../mutations/mutation-batch.js";
+import type {
+  BatchInput,
+  BatchMutationOptions,
+  ReturningMode,
+  UpdateResult,
+  DeleteResult,
+} from "../mutations/mutation.types.js";
+import { MUTATION_LOCKS } from "../mutations/mutation-locks.js";
 import {
   RecordLockManager,
   createConcurrencyMetrics,
@@ -99,6 +109,18 @@ export interface CollectionRow {
 }
 
 export interface DuraxisMetrics {
+  readonly updateOperations: number;
+  readonly deleteOperations: number;
+  readonly batchOperations: number;
+  readonly matchedRecords: number;
+  readonly modifiedRecords: number;
+  readonly deletedRecords: number;
+  readonly skippedRecords: number;
+  readonly mutationDurationMs: number;
+  readonly rejectedUnindexedMutations: number;
+  readonly documentsExamined: number;
+  readonly indexEntriesExamined: number;
+  readonly indexNodesVisited: number;
   readonly concurrency: Readonly<ConcurrencyMetrics>;
   readonly transactionsStarted: number;
   readonly transactionsCommitted: number;
@@ -172,6 +194,18 @@ export class DuraxisDatabase {
   private readonly planner = new RuleBasedPlanner();
   private readonly planCompiler = new PlanCompiler();
   private readonly metrics = {
+    updateOperations: 0,
+    deleteOperations: 0,
+    batchOperations: 0,
+    matchedRecords: 0,
+    modifiedRecords: 0,
+    deletedRecords: 0,
+    skippedRecords: 0,
+    mutationDurationMs: 0,
+    rejectedUnindexedMutations: 0,
+    documentsExamined: 0,
+    indexEntriesExamined: 0,
+    indexNodesVisited: 0,
     transactionsStarted: 0,
     transactionsCommitted: 0,
     transactionConflicts: 0,
@@ -335,13 +369,16 @@ export class DuraxisDatabase {
         () => this.assertAccess(),
         {
           observeConcurrency: concurrency.record,
+          observeMutation: (metric, amount) => {
+            this.metrics[metric] += amount;
+          },
           onPublicationRejected: () => owner.resumeAfterPublication(),
           transactionId: ownership?.ownerId,
           concurrency: ownership
             ? TransactionConcurrency.PESSIMISTIC_WRITE
             : TransactionConcurrency.OPTIMISTIC,
           ownership,
-          onLock: async (collection, id, lockOptions) => {
+          onLock: async (collection, ids, lockOptions) => {
             explicitLocks ??= new RecordLockManager(
               owner.storage,
               this.keys,
@@ -350,8 +387,8 @@ export class DuraxisDatabase {
               concurrency.record,
             );
 
-            const acquired = await explicitLocks.acquire(
-              explicitLocks.tables.resource(collection, id),
+            const acquired = await explicitLocks.acquireBatch(
+              ids.map((id) => explicitLocks!.tables.resource(collection, id)),
               explicitIdentity,
               {
                 ...transactionOptions,
@@ -384,7 +421,14 @@ export class DuraxisDatabase {
               heartbeat.unref();
             }
 
-            return acquired;
+            const owned = new Set(acquired.resources);
+
+            return {
+              ...acquired,
+              granted: ids.filter((id) =>
+                owned.has(explicitLocks!.tables.resource(collection, id)),
+              ),
+            };
           },
           cursorEncryption: this.cursorEncryption,
           clock: this.options.clock,
@@ -417,7 +461,7 @@ export class DuraxisDatabase {
       const started = performance.now();
 
       try {
-        await new CommitCoordinator(owner.storage, this.keys, this.storage).commit(tx);
+        await new CommitCoordinator(tx[COMMIT_STORAGE], this.keys, this.storage).commit(tx);
       } finally {
         this.metrics.commitDurationMs += performance.now() - started;
       }
@@ -649,6 +693,17 @@ export class DuraxisDatabase {
 
         try {
           active = await initialized;
+
+          active![MUTATION_LOCKS](async (collection, ids, lockOptions) => {
+            const acquired = new Set(
+              await ensureLock(
+                ids.map((id) => locks.tables.resource(collection, id)),
+                ids.map((id) => recordKey(collection, id)),
+                { ...options, ...lockOptions },
+              ),
+            );
+            return ids.filter((id) => acquired.has(locks.tables.resource(collection, id)));
+          });
         } catch (error) {
           cancellation.abort(error);
           throw error;
@@ -798,6 +853,56 @@ export class DuraxisDatabase {
               );
             });
           };
+
+        if (property === "explainMutation")
+          return async (
+            collection: string,
+            where: import("../query/model/query.js").QueryPredicate,
+            operation: "update" | "delete",
+            mutationOptions: import("../mutations/mutation.types.js").MutationOptions = {},
+          ) => {
+            if (closed) throw new Error("Transaction context closed");
+
+            if (active)
+              return active.explainMutation(collection, where, operation, mutationOptions);
+
+            const explained = await this.explain({
+              collection,
+              where,
+              accessPolicy: "require-index",
+            });
+
+            return {
+              ...explained,
+              operation,
+              collection,
+              accessPolicy: "require-index",
+              accessPath: explained.plan.access.type,
+              fullCollectionScan: false,
+              fullIndexScan: false,
+              lockStrategy: TransactionConcurrency.PESSIMISTIC_WRITE,
+            };
+          };
+
+        if (
+          [
+            "updateOne",
+            "updateMany",
+            "updateByIds",
+            "updateBatch",
+            "deleteOne",
+            "deleteMany",
+            "deleteByIds",
+            "deleteBatch",
+          ].includes(String(property))
+        )
+          return (...arguments_: unknown[]) =>
+            enqueue(async () => {
+              if (!active) await ensureLock(null);
+              const method: unknown = Reflect.get(active!, property);
+              if (typeof method !== "function") throw new TypeError("Invalid mutation method");
+              return Reflect.apply(method, active, arguments_);
+            });
 
         if (property === "insertDocument" || property === "upsertDocument")
           return (collection: string, input: DocumentRecord) => {
@@ -1401,6 +1506,49 @@ export class DuraxisDatabase {
       return rows;
     } finally {
       results.close();
+    }
+  }
+
+  public async runMutationChunks<
+    T,
+    R extends ReturningMode,
+    Result extends UpdateResult | DeleteResult,
+  >(
+    input: BatchInput<T>,
+    options: BatchMutationOptions<R>,
+    execute: (chunk: readonly T[], signal: AbortSignal) => Promise<Result>,
+    merge: (previous: Result | undefined, next: Result) => Result,
+  ): Promise<Result | undefined> {
+    this.assertAccess();
+    if (this.closed) throw new OperationCancelledError("Database is closed");
+    const admission = this.resources.reserve({ pendingOperations: 1 });
+    const owner = new OperationOwner(
+      this.resources.child({ workingBytes: this.resourceLimits.maxTransactionWorkingBytes }),
+      this.storage,
+      this.resourceLimits.maxTransactionDurationMs,
+      () => {
+        this.operations.delete(owner);
+        if (!this.operations.size && !this.lazyCancellations.size)
+          for (const resolve of [...this.drainWaiters]) resolve();
+      },
+      this.resourceLimits.maxStorageReadBytes,
+    );
+
+    this.operations.add(owner);
+
+    const signal = options.signal ? AbortSignal.any([owner.signal, options.signal]) : owner.signal;
+
+    try {
+      return await consumeMutationChunks(
+        input,
+        { ...options, signal },
+        owner.scope,
+        (chunk) => execute(chunk, signal),
+        merge,
+      );
+    } finally {
+      admission.release();
+      owner.finish();
     }
   }
 

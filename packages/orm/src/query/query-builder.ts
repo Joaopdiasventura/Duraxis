@@ -1,3 +1,7 @@
+import type { MutationExplainResult } from "@duraxis/core";
+import { MutationQueryBuilder } from "./mutation-query-builder.js";
+import type { WriteInput } from "../metadata/entity-metadata.js";
+import type { MutationOptions, UpdateResult, DeleteResult } from "@duraxis/core";
 import type {
   ExplainResult,
   LockOptions,
@@ -12,6 +16,17 @@ import { QueryMapper } from "./query-mapper.js";
 import type { QueryComparisonOperator, QueryComparisonValue, Where } from "./where-operator.js";
 
 export interface QueryBuilderExecutor<TEntity extends object> {
+  readonly update?: (
+    where: QueryPredicate,
+    changes: WriteInput<TEntity>,
+    options: MutationOptions,
+  ) => Promise<UpdateResult>;
+  readonly delete?: (where: QueryPredicate, options: MutationOptions) => Promise<DeleteResult>;
+  readonly explainMutation?: (
+    operation: "update" | "delete",
+    where: QueryPredicate,
+    options: MutationOptions,
+  ) => Promise<MutationExplainResult>;
   readonly queryRows: (query: LogicalQuery, signal?: AbortSignal) => Promise<readonly QueryRow[]>;
   readonly queryPage: (query: LogicalQuery, signal?: AbortSignal) => Promise<QueryPage>;
   readonly count: (query: LogicalQuery, signal?: AbortSignal) => Promise<number>;
@@ -36,6 +51,35 @@ export class QueryBuilder<TEntity extends object> {
     private readonly collection: string,
     private readonly state: BuilderState = { orderBy: [] },
   ) {}
+
+  public update(changes: WriteInput<TEntity>): MutationQueryBuilder<TEntity, "update"> {
+    return new MutationQueryBuilder(
+      this,
+      (where, options) => {
+        if (!this.executor.update) throw new Error("Mutation executor unavailable");
+        return this.executor.update(where, changes, options);
+      },
+      (where, options) => {
+        if (!this.executor.explainMutation) throw new Error("Mutation explain unavailable");
+        return this.executor.explainMutation("update", where, options);
+      },
+      { signal: this.state.signal },
+    );
+  }
+  public delete(): MutationQueryBuilder<TEntity, "delete"> {
+    return new MutationQueryBuilder(
+      this,
+      (where, options) => {
+        if (!this.executor.delete) throw new Error("Mutation executor unavailable");
+        return this.executor.delete(where, options);
+      },
+      (where, options) => {
+        if (!this.executor.explainMutation) throw new Error("Mutation explain unavailable");
+        return this.executor.explainMutation("delete", where, options);
+      },
+      { signal: this.state.signal },
+    );
+  }
 
   public where<K extends EntityProperty<TEntity>, O extends QueryComparisonOperator<TEntity[K]>>(
     property: K,

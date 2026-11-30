@@ -142,7 +142,7 @@ export class PredicateAnalyzer {
 
     for (const item of predicate.predicates) {
       const nested = this.flattenAnd(item);
-      if (!nested) return null;
+      if (!nested) continue;
       result.push(...nested);
     }
 

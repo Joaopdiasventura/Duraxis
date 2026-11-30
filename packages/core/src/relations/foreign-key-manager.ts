@@ -1,3 +1,4 @@
+import { estimateBytes, type ResourceScope } from "../resources/resource-manager.js";
 import {
   PrimaryKeyCodec,
   primaryIdentity,
@@ -5,10 +6,8 @@ import {
 } from "../generation/primary-key.js";
 import { generateDocumentValues } from "../generation/generated-value.js";
 import { primaryType } from "../catalog/collection-schema.js";
-import { prefixSuccessor } from "../indexes/index-key.js";
 import type { StorageDriver } from "@duraxis/storage";
 import {
-  RECORD_PREFIX,
   decodeDocument,
   encodeDocument,
   fieldDefinition,
@@ -56,107 +55,144 @@ export class ForeignKeyManager {
     sourceCatalog: ReadonlyMap<string, CollectionDefinition>,
     targetWrites?: Map<string, PendingWrite>,
     clock: () => Date = () => new Date(),
+    protectChildren?: (
+      collection: string,
+      ids: readonly PrimaryKeyValue[],
+      parent: { readonly collection: string; readonly id: PrimaryKeyValue },
+    ) => Promise<void>,
+    resources?: ResourceScope,
   ): Promise<Map<string, PendingWrite>> {
-    const catalog = this.validateCatalog(sourceCatalog);
-    const writes = targetWrites ?? new Map<string, PendingWrite>(sourceWrites);
+    const scope = resources?.child({});
 
-    const incoming = this.incoming(catalog);
-    const queue: Array<{ collection: string; id: PrimaryKeyValue }> = [];
-    const visited = new Set<string>();
+    try {
+      const catalog = this.validateCatalog(sourceCatalog);
+      const writes = targetWrites ?? new Map<string, PendingWrite>(sourceWrites);
 
-    for (const [key, operation] of writes) {
-      const parsed = parseRecordKey(key);
-      if (parsed && operation.type == "delete") queue.push(parsed);
-    }
+      const incoming = this.incoming(catalog);
+      const queue: Array<{ collection: string; id: PrimaryKeyValue }> = [];
 
-    for (let offset = 0; offset < queue.length; offset++) {
-      if (visited.size > MAX_CASCADE_OPERATIONS)
-        throw new Error("Foreign-key cascade operation limit exceeded");
+      const visited = new Set<string>();
+      const queueMemory = scope?.reserve({});
 
-      const parent = queue[offset]!;
+      let queueBytes = 0;
 
-      const parentKey = recordKey(parent.collection, parent.id);
+      const enqueue = (record: { collection: string; id: PrimaryKeyValue }) => {
+        queueMemory?.resize({ workingBytes: (queueBytes += estimateBytes(record) * 3 + 256) });
+        queue.push(record);
+      };
 
-      if (visited.has(parentKey)) continue;
+      for (const [key, operation] of writes) {
+        const parsed = parseRecordKey(key);
+        if (parsed && operation.type == "delete") enqueue(parsed);
+      }
 
-      visited.add(parentKey);
+      for (let offset = 0; offset < queue.length; offset++) {
+        if (visited.size > MAX_CASCADE_OPERATIONS)
+          throw new Error("Foreign-key cascade operation limit exceeded");
 
-      for (const relation of incoming.get(parent.collection) ?? []) {
-        const childIds = await this.childIds(snapshot, writes, relation, parent.id);
+        const parent = queue[offset]!;
 
-        for (const childId of childIds) {
-          const childKey = recordKey(relation.collection, childId);
-          const document = await this.finalDocument(snapshot, writes, relation.collection, childId);
+        const parentKey = recordKey(parent.collection, parent.id);
 
-          if (
-            !document ||
-            document[relation.foreignKey.field] == null ||
-            primaryIdentity(
-              this.foreignValue(
-                relation.schema,
-                relation.foreignKey.field,
-                document[relation.foreignKey.field],
-              ),
-            ) !== primaryIdentity(parent.id)
-          )
-            continue;
+        if (visited.has(parentKey)) continue;
 
-          switch (relation.foreignKey.onDelete) {
-            case "RESTRICT":
-              throw new ReferencedRecordRestrictedError(
-                relation.collection,
-                relation.foreignKey.name,
-                `${parent.collection}/${parent.id}`,
-              );
+        visited.add(parentKey);
 
-            case "CASCADE":
-              writes.set(childKey, { type: "delete" });
-              queue.push({ collection: relation.collection, id: childId });
-              break;
+        for (const relation of incoming.get(parent.collection) ?? []) {
+          const childIds = await this.childIds(snapshot, writes, relation, parent.id, scope);
 
-            case "SET_NULL": {
-              const next = await generateDocumentValues(
-                Object.fromEntries(
-                  Object.entries(relation.schema.fields ?? {}).filter(([, rule]) => !rule.primary),
+          if (protectChildren && relation.foreignKey.onDelete !== "RESTRICT") {
+            const sorted = [...childIds].sort((left, right) =>
+              primaryIdentity(left).localeCompare(primaryIdentity(right)),
+            );
+
+            for (let offset = 0; offset < sorted.length; offset += 32)
+              await protectChildren(relation.collection, sorted.slice(offset, offset + 32), parent);
+          }
+
+          for (const childId of childIds) {
+            const childKey = recordKey(relation.collection, childId);
+            const document = await this.finalDocument(
+              snapshot,
+              writes,
+              relation.collection,
+              childId,
+            );
+
+            if (
+              !document ||
+              document[relation.foreignKey.field] == null ||
+              primaryIdentity(
+                this.foreignValue(
+                  relation.schema,
+                  relation.foreignKey.field,
+                  document[relation.foreignKey.field],
                 ),
-                { [relation.foreignKey.field]: null },
-                {
-                  operation: "update",
-                  now: clock(),
-                  sequence: async () => {
-                    throw new Error("Referential actions cannot allocate sequences");
-                  },
-                },
-                document,
-              );
+              ) !== primaryIdentity(parent.id)
+            )
+              continue;
 
-              writes.set(childKey, {
-                type: "put",
-                data: encodeDocument(validateDocument(relation.schema, next)),
-              });
-              break;
+            switch (relation.foreignKey.onDelete) {
+              case "RESTRICT":
+                throw new ReferencedRecordRestrictedError(
+                  relation.collection,
+                  relation.foreignKey.name,
+                  `${parent.collection}/${parent.id}`,
+                );
+
+              case "CASCADE":
+                writes.set(childKey, { type: "delete" });
+                enqueue({ collection: relation.collection, id: childId });
+                break;
+
+              case "SET_NULL": {
+                const next = await generateDocumentValues(
+                  Object.fromEntries(
+                    Object.entries(relation.schema.fields ?? {}).filter(
+                      ([, rule]) => !rule.primary,
+                    ),
+                  ),
+                  { [relation.foreignKey.field]: null },
+                  {
+                    operation: "update",
+                    now: clock(),
+                    sequence: async () => {
+                      throw new Error("Referential actions cannot allocate sequences");
+                    },
+                  },
+                  document,
+                );
+
+                writes.set(childKey, {
+                  type: "put",
+                  data: encodeDocument(validateDocument(relation.schema, next)),
+                });
+                break;
+              }
             }
           }
         }
       }
+
+      for (const [key, operation] of writes) {
+        const parsed = parseRecordKey(key);
+
+        if (!parsed || operation.type != "put") continue;
+
+        const schema = catalog.get(parsed.collection);
+
+        if (!schema)
+          throw new InvalidForeignKeyDefinitionError(`Unknown collection: ${parsed.collection}`);
+
+        const document = decodeDocument(operation.data);
+
+        await this.validateReferences(snapshot, writes, schema, document);
+      }
+
+      return writes;
+    } finally {
+      scope?.close();
     }
-
-    for (const [key, operation] of writes) {
-      const parsed = parseRecordKey(key);
-
-      if (!parsed || operation.type != "put") continue;
-
-      const schema = catalog.get(parsed.collection);
-
-      if (!schema)
-        throw new InvalidForeignKeyDefinitionError(`Unknown collection: ${parsed.collection}`);
-
-      const document = decodeDocument(operation.data);
-
-      await this.validateReferences(snapshot, writes, schema, document);
-    }
-
-    return writes;
   }
 
   public async validateReferences(
@@ -274,15 +310,38 @@ export class ForeignKeyManager {
     writes: ReadonlyMap<string, PendingWrite>,
     relation: IncomingForeignKey,
     parentId: PrimaryKeyValue,
+    resources?: ResourceScope,
   ): Promise<Set<PrimaryKeyValue>> {
+    const memory = resources?.reserve({});
+
+    let bytes = 0;
+
     const result = new Map<string, PrimaryKeyValue>();
+
+    const add = (id: PrimaryKeyValue) => {
+      const key = primaryIdentity(id);
+
+      if (result.has(key)) return;
+
+      if (result.size >= MAX_CASCADE_OPERATIONS)
+        throw new Error("Foreign-key cascade operation limit exceeded");
+
+      memory?.resize({ workingBytes: (bytes += key.length * 2 + 192) });
+      result.set(key, id);
+    };
+
     const previousSchema = snapshot.manifest.catalog.get(relation.collection);
 
     const previousIndex = previousSchema?.indexes.find((index) => index.name == relation.index);
+
     const compatible =
       previousIndex &&
       indexFields(previousIndex).length == 1 &&
-      indexFields(previousIndex)[0]!.field == relation.foreignKey.field;
+      indexFields(previousIndex)[0]!.field == relation.foreignKey.field &&
+      JSON.stringify(previousIndex) ===
+        JSON.stringify(relation.schema.indexes.find((index) => index.name === relation.index)) &&
+      fieldDefinition(previousSchema!, relation.foreignKey.field)?.type ===
+        fieldDefinition(relation.schema, relation.foreignKey.field)?.type;
 
     if (compatible)
       for await (const entry of this.#secondary.scanIds(
@@ -291,25 +350,12 @@ export class ForeignKeyManager {
         relation.index,
         { eq: parentId },
       ))
-        result.set(primaryIdentity(entry.id), entry.id);
+        add(entry.id);
 
-    if (!compatible) {
-      const prefix = new TextEncoder().encode(`${RECORD_PREFIX}${relation.collection}/`);
-      const end = prefixSuccessor(prefix);
-
-      for await (const entry of this.#primary.scanReferences(snapshot.manifest.primaryRoot, {
-        gte: prefix,
-        ...(end ? { lt: end } : {}),
-      })) {
-        const parsed = parseRecordKey(entry.key)!;
-
-        if (
-          decodeDocument(await this.#primary.readObject(entry.ref))[relation.foreignKey.field] ===
-          (parentId instanceof Date ? parentId.toISOString() : parentId)
-        )
-          result.set(primaryIdentity(parsed.id), parsed.id);
-      }
-    }
+    if (!compatible && previousSchema)
+      throw new Error(
+        `Foreign-key index unavailable in captured snapshot: ${relation.collection}/${relation.index}; commit schema changes first`,
+      );
 
     for (const [key, operation] of writes) {
       const parsed = parseRecordKey(key);
@@ -321,7 +367,7 @@ export class ForeignKeyManager {
         decodeDocument(operation.data)[relation.foreignKey.field] ===
         (parentId instanceof Date ? parentId.toISOString() : parentId)
       )
-        result.set(primaryIdentity(parsed.id), parsed.id);
+        add(parsed.id);
       else result.delete(primaryIdentity(parsed.id));
     }
 

@@ -1,3 +1,4 @@
+import { IndexRequiredError, validateIndexedAccess } from "./access-policy.js";
 import type { CollectionDefinition } from "../../catalog/collection-schema.js";
 import type { LogicalQuery, QueryPredicate } from "../model/query.js";
 import { validateQuery } from "../validation/query-validator.js";
@@ -39,7 +40,30 @@ export class RuleBasedPlanner {
     limits?: { readonly maxPredicateDepth: number; readonly maxPredicateNodes: number },
   ): PhysicalPlan {
     const schema = validateQuery(query, catalog, limits);
+
+    query = structuredClone({ ...query, lock: undefined });
+
     const selected = this.choose(query, schema, query.where);
+
+    if (query.accessPolicy === "require-index") {
+      try {
+        validateIndexedAccess(selected.access);
+      } catch (error) {
+        if (!(error instanceof IndexRequiredError)) throw error;
+
+        const fields = new Set<string>();
+
+        const inspect = (predicate: QueryPredicate): void => {
+          if ("field" in predicate) fields.add(predicate.field);
+          if ("predicates" in predicate) for (const child of predicate.predicates) inspect(child);
+          if (predicate.type === "not") inspect(predicate.predicate);
+        };
+
+        if (query.where) inspect(query.where);
+
+        throw new IndexRequiredError(query.collection, error.reason, [...fields].sort());
+      }
+    }
 
     const required = query.orderBy ?? [];
 
@@ -54,6 +78,7 @@ export class RuleBasedPlanner {
 
     return deepFreeze({
       format: 1,
+      accessPolicy: query.accessPolicy ?? "allow-scan",
       collection: query.collection,
       access: selected.access,
       appliedPredicates: [],
@@ -78,7 +103,7 @@ export class RuleBasedPlanner {
   ): AccessCandidate {
     if (predicate?.type == "or") {
       const branches = predicate.predicates.map((item) =>
-        best(this.enumerator.enumerate({ ...query, where: item }, schema, item)),
+        this.choose({ ...query, where: item }, schema, item),
       );
 
       if (branches.every((item) => item.access.type != "collection-scan"))
@@ -98,7 +123,7 @@ export class RuleBasedPlanner {
 
     if (predicate?.type == "and") {
       const branches = predicate.predicates
-        .map((item) => best(this.enumerator.enumerate({ ...query, where: item }, schema, item)))
+        .map((item) => this.choose({ ...query, where: item }, schema, item))
         .filter(
           (item) =>
             item.access.type != "collection-scan" &&
@@ -125,7 +150,7 @@ export class RuleBasedPlanner {
           reason: "indexed AND intersection",
         };
 
-      return combined;
+      return best([combined, ...branches]);
     }
 
     return best(this.enumerator.enumerate(query, schema, predicate));

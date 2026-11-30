@@ -81,11 +81,7 @@ function predicate(schema: CollectionDefinition, value: QueryPredicate, depth: n
     case "in": {
       const definition = field(schema, value.field);
 
-      if (
-        !Array.isArray(value.values) ||
-        value.values.length == 0 ||
-        value.values.length > MAX_IN_VALUES
-      )
+      if (!Array.isArray(value.values) || value.values.length > MAX_IN_VALUES)
         throw new Error("Invalid IN value list");
 
       for (const item of value.values) validateValue(value.field, definition, item);

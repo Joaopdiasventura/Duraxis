@@ -50,6 +50,8 @@ export class CommitCoordinator {
 
   public async commit(transaction: Transaction): Promise<void> {
     await transaction.prepareSequencesForCommit();
+    await transaction.prepareMutationReferences();
+
     const admission = transaction.resources.reserve({ queuedOperations: 1 });
     const cache: PreparationCache = {
       objects: new Map(),
@@ -214,6 +216,8 @@ export class CommitCoordinator {
         catalog,
         staged,
         () => transaction.captureTimestamp(),
+        undefined,
+        cache.scope,
       );
 
       for (const [name, schema] of prepared.schemaChanges) {

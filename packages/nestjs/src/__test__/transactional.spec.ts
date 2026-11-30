@@ -363,6 +363,44 @@ async function compile(): Promise<TestingModule> {
 }
 
 describe("declarative transactions", () => {
+  it("routes mutation repositories and specialized builders through captured contexts", async () => {
+    const module = await compile();
+    try {
+      const repository = module.get<Repository<User>>(getDuraxisRepositoryToken(User));
+      const transactions = module.get<TransactionManager>(getDuraxisTransactionManagerToken());
+      await repository.insert({ id: "bulk1", name: "before" });
+      await repository.insert({ id: "bulk2", name: "before" });
+      await transactions.execute({}, "mutation", async () => {
+        expect(await repository.updateByIds(["bulk1", "bulk2"], { name: "updated" })).toMatchObject(
+          { modifiedCount: 2 },
+        );
+        expect(
+          await repository.createQueryBuilder().delete().where("id", "eq", "bulk2").execute(),
+        ).toMatchObject({ deletedCount: 1 });
+      });
+      expect((await repository.findById("bulk1"))?.name).toBe("updated");
+      expect(await repository.findById("bulk2")).toBeNull();
+      await expect(
+        transactions.execute({ readOnly: true }, "readOnlyMutation", () =>
+          repository
+            .createQueryBuilder()
+            .update({ name: "bad" })
+            .where("id", "eq", "bulk1")
+            .execute(),
+        ),
+      ).rejects.toBeInstanceOf(ReadOnlyTransactionError);
+      await expect(
+        transactions.execute({}, "rollbackMutation", async () => {
+          await repository.deleteByIds(["bulk1"]);
+          throw new Error("rollback mutation");
+        }),
+      ).rejects.toThrow("rollback mutation");
+      expect(await repository.findById("bulk1")).not.toBeNull();
+    } finally {
+      await module.close();
+    }
+  });
+
   it("routes relational operations through the NestJS transaction proxy", async () => {
     const module = await Test.createTestingModule({
       imports: [

@@ -288,7 +288,28 @@ export class SecondaryIndexManager {
         const operations: BatchOperation[] = [];
         const released = new Map<string, string>();
 
-        for (const change of changes) {
+        const indexChanges = changes.filter((change) => {
+          const before =
+            change.previous === undefined
+              ? undefined
+              : valuesFor(schema, index, change.previous, change.recordId);
+
+          const after =
+            change.next === undefined
+              ? undefined
+              : valuesFor(schema, index, change.next, change.recordId);
+
+          if (before === undefined || after === undefined) return before !== after;
+
+          return (
+            compareBytes(
+              entryKey(index, before, change.recordId),
+              entryKey(index, after, change.recordId),
+            ) !== 0
+          );
+        });
+
+        for (const change of indexChanges) {
           if (change.previous === undefined) continue;
 
           const values = valuesFor(schema, index, change.previous, change.recordId);
@@ -302,7 +323,7 @@ export class SecondaryIndexManager {
         }
 
         const planned = new Map<string, string>();
-        for (const change of changes) {
+        for (const change of indexChanges) {
           if (change.next === undefined) continue;
 
           const values = valuesFor(schema, index, change.next, change.recordId);

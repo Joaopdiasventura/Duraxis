@@ -31,6 +31,7 @@ export interface LogicalIndexRange {
 }
 
 export interface LogicalQuery {
+  readonly accessPolicy?: import("../planner/access-policy.js").AccessPolicy;
   readonly lock?: LockOptions;
   readonly collection: string;
   readonly where?: QueryPredicate;

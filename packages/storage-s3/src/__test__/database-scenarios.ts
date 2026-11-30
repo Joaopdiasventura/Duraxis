@@ -10,6 +10,50 @@ class User {
 }
 
 export function defineDatabaseScenarios(fixture: () => () => S3StorageDriver): void {
+  it("executes atomic indexed bulk mutations through independent S3 clients", async () => {
+    const create = fixture();
+    const first = new DuraxisDatabase({ storage: create() });
+    const second = new DuraxisDatabase({ storage: create() });
+    try {
+      await first.defineCollection({
+        name: "mutation_accounts",
+        fields: {
+          id: { type: "number", primary: true },
+          tenant: { type: "string" },
+          balance: { type: "number" },
+        },
+        indexes: [{ name: "tenant", field: "tenant", unique: false }],
+      });
+      await first.transaction(async (tx) => {
+        for (let id = 0; id < 8; id++)
+          await tx.insertDocument("mutation_accounts", {
+            id,
+            tenant: id % 2 ? "a" : "b",
+            balance: 0,
+          });
+      });
+      expect(
+        await first.transaction((tx) =>
+          tx.updateMany(
+            "mutation_accounts",
+            { type: "comparison", field: "tenant", operator: "eq", value: "a" },
+            { balance: 10 },
+          ),
+        ),
+      ).toMatchObject({ modifiedCount: 4 });
+      expect((await second.getDocument("mutation_accounts", 1))?.balance).toBe(10);
+      expect(
+        await second.transaction((tx) => tx.deleteByIds("mutation_accounts", [0, 2, 4]), {
+          concurrency: TransactionConcurrency.PESSIMISTIC_WRITE,
+        }),
+      ).toMatchObject({ deletedCount: 3 });
+      expect(await first.getDocument("mutation_accounts", 2)).toBeNull();
+    } finally {
+      await first.close({ closeStorage: true });
+      await second.close({ closeStorage: true });
+    }
+  });
+
   it("commits independent pessimistic records across independent storage clients", async () => {
     const create = fixture();
     const first = new DuraxisDatabase({ storage: create() }),

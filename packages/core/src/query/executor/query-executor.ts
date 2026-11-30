@@ -129,6 +129,8 @@ export class QueryExecutor {
     forceDeterministicSort = false,
     executionLimit: number | undefined = query.limit,
   ): QueryOperator {
+    if (query.accessPolicy === "require-index") context.requireIndexedAccess();
+
     validateQuery(query, context.catalog, context.limits);
     let operator = source;
 

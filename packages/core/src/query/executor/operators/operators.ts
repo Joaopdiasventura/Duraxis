@@ -467,3 +467,90 @@ export class Difference extends SetOperator {
     }
   }
 }
+
+export class EmptyResult implements QueryOperator {
+  public readonly name = "EmptyResult";
+  public async *execute(): AsyncIterable<QueryRow> {}
+}
+
+export class PrimaryMultiLookup implements QueryOperator {
+  public readonly name = "PrimaryMultiLookup";
+
+  public constructor(
+    readonly collection: string,
+    readonly ids: readonly PrimaryKeyValue[],
+  ) {}
+
+  public async *execute(context: QueryContext): AsyncIterable<QueryRow> {
+    const memory = context.resources.reserve({});
+    const seen = new Set<string>();
+
+    let bytes = 0;
+
+    try {
+      for (const id of this.ids) {
+        context.assertActive();
+
+        const key = primaryIdentity(id);
+
+        if (seen.has(key)) continue;
+
+        memory.resize({ workingBytes: (bytes += key.length * 2 + 64) });
+        seen.add(key);
+
+        const document = await context.getDocument(this.collection, id);
+
+        if (document) yield { id, document };
+      }
+    } finally {
+      memory.release();
+    }
+  }
+}
+
+export class PrimaryRangeScan implements QueryOperator {
+  public readonly name = "PrimaryRangeScan";
+
+  public constructor(
+    readonly collection: string,
+    readonly range: import("../../model/query.js").LogicalIndexRange,
+  ) {}
+
+  public execute(context: QueryContext): AsyncIterable<QueryRow> {
+    return context.scanPrimaryRange(this.collection, this.range);
+  }
+}
+
+export class SecondaryMultiLookup implements QueryOperator {
+  public readonly name = "SecondaryMultiLookup";
+
+  public constructor(
+    readonly collection: string,
+    readonly index: string,
+    readonly prefix: readonly IndexScalar[],
+    readonly values: readonly IndexScalar[],
+  ) {}
+
+  public async *execute(context: QueryContext): AsyncIterable<QueryRow> {
+    const seen = new Set<string>();
+    const memory = context.resources.reserve({});
+
+    let bytes = 0;
+
+    try {
+      for (const value of this.values) {
+        const key = JSON.stringify(value);
+
+        if (seen.has(key)) continue;
+
+        memory.resize({ workingBytes: (bytes += key.length * 2 + 64) });
+
+        seen.add(key);
+
+        yield* context.scanIndex(this.collection, this.index, { prefix: [...this.prefix, value] });
+      }
+    } finally {
+      memory.release();
+    }
+  }
+}

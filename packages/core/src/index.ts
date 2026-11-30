@@ -228,3 +228,36 @@ export {
   DeadlockPreventionError,
   LockOwnershipLostError,
 } from "./concurrency/record-lock-manager.js";
+
+export { IndexRequiredError, validateIndexedAccess } from "./query/planner/access-policy.js";
+export type { AccessPolicy } from "./query/planner/access-policy.js";
+export {
+  MultipleRecordsFoundError,
+  DuplicateMutationTargetError,
+  ChunkedMutationError,
+} from "./mutations/mutation.types.js";
+export type {
+  BatchInput,
+  DocumentSelector,
+  DocumentUpdate,
+  MutationOptions,
+  BatchMutationOptions,
+  ReturningMode,
+  MutationResult,
+  UpdateResult,
+  DeleteResult,
+} from "./mutations/mutation.types.js";
+export {
+  PrimaryMultiLookup,
+  PrimaryRangeScan,
+  SecondaryMultiLookup,
+  EmptyResult,
+} from "./query/executor/operators/operators.js";
+
+export { consumeMutationChunks } from "./mutations/mutation-batch.js";
+
+export { mutationResult } from "./mutations/mutation.types.js";
+
+export type { MutationExplainResult } from "./mutations/mutation.types.js";
+
+export { iterateBatchInput } from "./mutations/batch-input.js";

@@ -10,6 +10,18 @@ interface AccessBase {
 
 export type PhysicalAccess =
   | (AccessBase & { readonly type: "collection-scan" })
+  | (AccessBase & { readonly type: "empty" })
+  | (AccessBase & {
+      readonly type: "primary-multi-lookup";
+      readonly ids: readonly PrimaryKeyValue[];
+    })
+  | (AccessBase & { readonly type: "primary-range-scan"; readonly range: LogicalIndexRange })
+  | (AccessBase & {
+      readonly type: "secondary-multi-lookup";
+      readonly index: string;
+      readonly prefix: readonly IndexScalar[];
+      readonly values: readonly IndexScalar[];
+    })
   | (AccessBase & { readonly type: "primary-lookup"; readonly id: PrimaryKeyValue })
   | (AccessBase & {
       readonly type: "unique-index-lookup";
@@ -32,6 +44,7 @@ export type PhysicalAccess =
   | (AccessBase & { readonly type: "intersection"; readonly inputs: readonly PhysicalAccess[] });
 
 export interface PhysicalPlan {
+  readonly accessPolicy?: import("./access-policy.js").AccessPolicy;
   readonly format: 1;
   readonly collection: string;
   readonly access: PhysicalAccess;
