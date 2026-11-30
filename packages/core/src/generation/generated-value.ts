@@ -1,12 +1,33 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { types } from "node:util";
+import { estimateBytes } from "../resources/resource-manager.js";
 import { PrimaryKeyCodec } from "./primary-key.js";
 
 export type GeneratedStrategy = "uuid" | "uuidv7" | "increment";
+
 export type DefaultExpression =
   { readonly kind: "now" } | { readonly kind: "uuid"; readonly version: 4 | 7 };
-export type DefaultValue = string | number | boolean | null | DefaultExpression;
+
+export type JsonValue =
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
+type JsonDefaultValue =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly JsonDefaultValue[]
+  | { readonly [key: string]: JsonDefaultValue };
+
+export type DefaultValue = JsonDefaultValue | DefaultExpression;
+
 export interface GenerationRule {
-  readonly type: "string" | "number" | "boolean" | "date";
+  readonly type: "string" | "number" | "boolean" | "date" | "json";
+  readonly minLength?: number;
+  readonly maxLength?: number;
+  readonly min?: number;
+  readonly max?: number;
+  readonly integer?: boolean;
   readonly nullable?: boolean;
   readonly required?: boolean;
   readonly primary?: boolean;
@@ -15,6 +36,7 @@ export interface GenerationRule {
   readonly generated?: GeneratedStrategy;
   readonly onUpdate?: { readonly kind: "now" };
 }
+
 export interface GenerationContext {
   readonly operation: "insert" | "update";
   readonly now: Date;
@@ -44,6 +66,11 @@ export function normalizeColumnValue(rule: GenerationRule, value: unknown): unkn
     return null;
   }
 
+  if (rule.type === "json") {
+    validateJsonValue(value);
+    return value;
+  }
+
   if (rule.type === "date") {
     const date =
       value instanceof Date ? value : typeof value === "string" ? new Date(value) : undefined;
@@ -61,6 +88,26 @@ export function normalizeColumnValue(rule: GenerationRule, value: unknown): unkn
   if (typeof value !== rule.type || (typeof value === "number" && !Number.isFinite(value)))
     throw new TypeError(`Invalid ${rule.type} column value`);
 
+  if (typeof value === "string" && (rule.minLength !== undefined || rule.maxLength !== undefined)) {
+    let length = 0;
+
+    for (const _character of value) length++;
+
+    if (
+      (rule.minLength !== undefined && length < rule.minLength) ||
+      (rule.maxLength !== undefined && length > rule.maxLength)
+    )
+      throw new TypeError("String length is outside column constraints");
+  }
+
+  if (
+    typeof value === "number" &&
+    ((rule.min !== undefined && value < rule.min) ||
+      (rule.max !== undefined && value > rule.max) ||
+      (rule.integer && !Number.isInteger(value)))
+  )
+    throw new TypeError("Number is outside column constraints");
+
   if (rule.primary && (rule.type === "number" || rule.type === "string"))
     PrimaryKeyCodec.normalize(rule.type, value);
 
@@ -72,6 +119,7 @@ export function normalizeColumnValue(rule: GenerationRule, value: unknown): unkn
 
   if (rule.generated === "uuid" || rule.generated === "uuidv7") {
     const version = rule.generated === "uuid" ? 4 : 7;
+
     if (
       typeof value !== "string" ||
       !new RegExp(
@@ -91,6 +139,11 @@ export function validateGenerationRule(rule: GenerationRule): void {
     Object.keys(rule).some(
       (key) =>
         ![
+          "minLength",
+          "maxLength",
+          "min",
+          "max",
+          "integer",
           "type",
           "name",
           "nullable",
@@ -103,9 +156,37 @@ export function validateGenerationRule(rule: GenerationRule): void {
           "onUpdate",
         ].includes(key),
     ) ||
-    !["string", "number", "boolean", "date"].includes(rule.type)
+    !["string", "number", "boolean", "date", "json"].includes(rule.type)
   )
     throw new TypeError("Invalid column type");
+
+  for (const key of ["minLength", "maxLength"] as const)
+    if (
+      rule[key] !== undefined &&
+      (rule.type !== "string" || !Number.isSafeInteger(rule[key]) || rule[key]! < 0)
+    )
+      throw new TypeError(`Invalid ${key} constraint`);
+
+  for (const key of ["min", "max"] as const)
+    if (rule[key] !== undefined && (rule.type !== "number" || !Number.isFinite(rule[key])))
+      throw new TypeError(`Invalid ${key} constraint`);
+
+  if (rule.integer !== undefined && (rule.type !== "number" || typeof rule.integer !== "boolean"))
+    throw new TypeError("Invalid integer constraint");
+
+  if (
+    (rule.minLength !== undefined &&
+      rule.maxLength !== undefined &&
+      rule.minLength > rule.maxLength) ||
+    (rule.min !== undefined && rule.max !== undefined && rule.min > rule.max)
+  )
+    throw new TypeError("Invalid constraint range");
+
+  if (
+    rule.type === "json" &&
+    (rule.primary || (rule as GenerationRule & { unique?: boolean }).unique)
+  )
+    throw new TypeError("JSON columns cannot be primary or unique");
 
   for (const key of ["nullable", "required", "primary", "immutable"] as const)
     if (rule[key] !== undefined && typeof rule[key] !== "boolean")
@@ -141,18 +222,21 @@ export function validateGenerationRule(rule: GenerationRule): void {
   if (rule.default !== undefined) {
     const value = rule.default;
 
-    if (value && typeof value === "object") {
+    if (rule.type !== "json" && value && typeof value === "object") {
+      const expression = value as DefaultExpression;
       const keys = Object.keys(value).sort().join(",");
 
-      if (value.kind === "now" && keys === "kind" && rule.type === "date") return;
+      if (expression.kind === "now" && keys === "kind" && rule.type === "date") return;
 
       if (
-        value.kind === "uuid" &&
+        expression.kind === "uuid" &&
         keys === "kind,version" &&
-        [4, 7].includes(value.version) &&
+        [4, 7].includes(expression.version) &&
         rule.type === "string"
-      )
+      ) {
+        normalizeColumnValue(rule, "00000000-0000-4000-8000-000000000000");
         return;
+      }
 
       throw new TypeError("Invalid default expression");
     }
@@ -241,13 +325,15 @@ export async function generateDocumentValues(
           const value = rule.default;
 
           document[name] =
-            value && typeof value === "object"
-              ? value.kind === "now"
-                ? operationTime.toISOString()
-                : value.version === 4
-                  ? randomUUID()
-                  : uuidV7(operationTime)
-              : value;
+            rule.type === "json"
+              ? structuredClone(value)
+              : value && typeof value === "object"
+                ? (value as DefaultExpression).kind === "now"
+                  ? operationTime.toISOString()
+                  : (value as { version?: number }).version === 4
+                    ? randomUUID()
+                    : uuidV7(operationTime)
+                : value;
         }
       } else if (rule.generated === "increment")
         await context.sequence(name, document[name] as number);
@@ -261,4 +347,65 @@ export async function generateDocumentValues(
   }
 
   return document;
+}
+
+export function validateJsonValue(value: unknown): asserts value is JsonValue {
+  estimateBytes(value, undefined, undefined, (item) => {
+    if (item === null || typeof item === "string" || typeof item === "boolean") return;
+
+    if (typeof item === "number" && Number.isFinite(item)) return;
+
+    if (!item || typeof item !== "object" || types.isProxy(item))
+      throw new TypeError("Invalid JSON value");
+
+    if ("toJSON" in item) throw new TypeError("JSON serialization hooks are not supported");
+
+    const array = Array.isArray(item);
+    const prototype = Object.getPrototypeOf(item);
+
+    if (
+      prototype !== (array ? Array.prototype : Object.prototype) &&
+      !(!array && prototype === null)
+    )
+      throw new TypeError("JSON requires plain objects and arrays");
+
+    let count = 0;
+
+    for (const key of Reflect.ownKeys(item)) {
+      if (array && key === "length") continue;
+
+      if (
+        typeof key !== "string" ||
+        ["__proto__", "constructor", "prototype", "toJSON"].includes(key)
+      )
+        throw new TypeError("Unsafe JSON property");
+
+      const descriptor = Object.getOwnPropertyDescriptor(item, key)!;
+
+      if (!("value" in descriptor) || !descriptor.enumerable)
+        throw new TypeError("JSON requires enumerable data properties");
+
+      if (array && (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= item.length))
+        throw new TypeError("Invalid JSON array property");
+
+      count++;
+    }
+
+    if (array && count !== item.length) throw new TypeError("Sparse JSON arrays are not supported");
+  });
+}
+
+export function cloneDefaultValue(value: DefaultValue): DefaultValue {
+  const cloned = structuredClone(value);
+
+  const freeze = (item: JsonDefaultValue): void => {
+    if (item && typeof item === "object") {
+      for (const child of Object.values(item)) freeze(child);
+      Object.freeze(item);
+    }
+  };
+
+  freeze(cloned);
+
+  return cloned;
 }

@@ -1,3 +1,4 @@
+import { normalizeColumnValue } from "@duraxis/core";
 import { InvalidColumnError } from "../errors/index.js";
 import type { ColumnMetadata } from "../metadata/entity-metadata.js";
 
@@ -6,30 +7,13 @@ export class ValueTransformer {
     column: ColumnMetadata<TEntity>,
     value: unknown,
   ): unknown {
-    if (value === null) {
-      if (!column.nullable)
-        throw new InvalidColumnError(`Column ${column.property} is not nullable`);
-      return null;
-    }
+    if (column.type === "date" && value !== null && !(value instanceof Date))
+      return this.invalid(column, "valid Date");
 
-    switch (column.type) {
-      case "string":
-        return typeof value != "string" ? this.invalid(column, "string") : value;
-
-      case "number":
-        return typeof value != "number" || !Number.isFinite(value)
-          ? this.invalid(column, "finite number")
-          : Object.is(value, -0)
-            ? 0
-            : value;
-
-      case "boolean":
-        return typeof value != "boolean" ? this.invalid(column, "boolean") : value;
-
-      case "date":
-        return !(value instanceof Date) || !Number.isFinite(value.getTime())
-          ? this.invalid(column, "valid Date")
-          : value.toISOString();
+    try {
+      return normalizeColumnValue(column, value);
+    } catch (error) {
+      throw new InvalidColumnError(error instanceof Error ? error.message : "Invalid column value");
     }
   }
 

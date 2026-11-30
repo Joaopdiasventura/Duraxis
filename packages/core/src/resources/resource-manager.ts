@@ -214,13 +214,21 @@ export function databaseScope(limits: ResourceLimits): ResourceScope {
   });
 }
 
-export function estimateBytes(value: unknown, maximum = 128 * 1024 * 1024, maxDepth = 64): number {
+export function estimateBytes(
+  value: unknown,
+  maximum = 128 * 1024 * 1024,
+  maxDepth = 64,
+  inspect?: (value: unknown) => void,
+): number {
   let bytes = 0;
 
   const ancestors = new Set<object>();
 
   const visit = (item: unknown, depth: number): void => {
     if (depth > maxDepth) throw new ResourceExhaustedError("documentDepth", maxDepth);
+
+    inspect?.(item);
+
     if (typeof item == "string") bytes += item.length * 2 + 24;
     else if (item == null || typeof item != "object") bytes += 16;
     else if (item instanceof Uint8Array) bytes += item.byteLength + 64;

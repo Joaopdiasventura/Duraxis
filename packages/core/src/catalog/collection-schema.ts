@@ -10,7 +10,7 @@ import {
 } from "../generation/generated-value.js";
 import { InvalidForeignKeyDefinitionError } from "../errors/foreign-key.error.js";
 
-export type FieldType = "string" | "number" | "boolean" | "date";
+export type FieldType = "string" | "number" | "boolean" | "date" | "json";
 export type IndexOrder = "ASC" | "DESC";
 export type IndexScalar = string | number | boolean | Date | null;
 
@@ -89,6 +89,18 @@ export function fieldDefinition(
       : undefined;
 }
 
+function canonicalDefault(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalDefault);
+
+  return value && typeof value === "object"
+    ? Object.fromEntries(
+        Object.entries(value)
+          .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+          .map(([key, child]) => [key, canonicalDefault(child)]),
+      )
+    : value;
+}
+
 function canonicalRule(rule: FieldDefinition): FieldDefinition {
   const normalized = {
     ...structuredClone(rule),
@@ -100,19 +112,13 @@ function canonicalRule(rule: FieldDefinition): FieldDefinition {
     Object.entries(normalized)
       .filter(([, value]) => value !== undefined)
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([key, value]) => [
-        key,
-        value && typeof value === "object"
-          ? Object.fromEntries(
-              Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-            )
-          : value,
-      ]),
+      .map(([key, value]) => [key, key === "default" ? canonicalDefault(value) : value]),
   ) as unknown as FieldDefinition;
 }
 
 export function normalizeCollection(schema: CollectionDefinition): CollectionDefinition {
   validateCollection(schema);
+
   const fields = schema.fields
     ? Object.fromEntries(
         Object.entries(schema.fields)
@@ -200,7 +206,7 @@ export function validateCollection(schema: CollectionDefinition): void {
       if (!isValidSchemaName(name) || !field || typeof field != "object")
         throw new Error(`Invalid field definition: ${name}`);
 
-      if (!["string", "number", "boolean", "date"].includes(field.type))
+      if (!["string", "number", "boolean", "date", "json"].includes(field.type))
         throw new Error(`Invalid field type: ${name}`);
 
       validateGenerationRule(field);
@@ -245,6 +251,8 @@ export function validateCollection(schema: CollectionDefinition): void {
 
       indexed.add(part.field);
 
+      if (fields?.[part.field]?.type === "json") throw new Error("JSON columns cannot be indexed");
+
       if (fields && schema.allowAdditionalFields !== true && !Object.hasOwn(fields, part.field))
         throw new Error(`Unknown indexed field: ${part.field}`);
     }
@@ -287,8 +295,10 @@ export function validateCollection(schema: CollectionDefinition): void {
     if (!definition)
       throw new InvalidForeignKeyDefinitionError(`Unknown foreign key field: ${foreignKey.field}`);
 
-    if (definition.type === "boolean")
-      throw new InvalidForeignKeyDefinitionError("Foreign keys cannot use boolean fields");
+    if (definition.type === "boolean" || definition.type === "json")
+      throw new InvalidForeignKeyDefinitionError(
+        "Foreign keys require string, number, or date fields",
+      );
 
     if (foreignKey.onDelete == "SET_NULL" && !definition.nullable)
       throw new InvalidForeignKeyDefinitionError(

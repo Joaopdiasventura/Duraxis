@@ -1,3 +1,4 @@
+import { cloneDefaultValue } from "../generation/generated-value.js";
 import { BPlusTreeNodeCache } from "../indexes/bptree/bptree-node-cache.js";
 import { explainMutationPlan } from "../mutations/mutation-explain.js";
 import { createMutationMetrics, type MutationMetrics } from "../mutations/mutation-metrics.js";
@@ -134,7 +135,7 @@ function immutableCollection(definition: CollectionDefinition): CollectionDefini
             Object.freeze({
               ...field,
               ...(field.default && typeof field.default === "object"
-                ? { default: Object.freeze({ ...field.default }) }
+                ? { default: cloneDefaultValue(field.default) }
                 : {}),
               ...(field.onUpdate ? { onUpdate: Object.freeze({ ...field.onUpdate }) } : {}),
             }),

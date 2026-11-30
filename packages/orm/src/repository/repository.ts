@@ -81,6 +81,14 @@ export class Repository<TEntity extends object> {
     );
   }
 
+  public updateById(
+    id: PrimaryKeyValue,
+    changes: WriteInput<TEntity>,
+    options: MutationOptions = {},
+  ): Promise<RepositoryMutationResult<TEntity>> {
+    return this.update(id, changes, options);
+  }
+
   public updateOne(
     where: Where<TEntity>,
     changes: WriteInput<TEntity>,
@@ -88,6 +96,7 @@ export class Repository<TEntity extends object> {
   ): Promise<RepositoryMutationResult<TEntity>> {
     return this.executeMutation("updateOne", this.#queryMapper.where(where), changes, options);
   }
+
   public updateMany(
     where: Where<TEntity>,
     changes: WriteInput<TEntity>,
@@ -95,18 +104,21 @@ export class Repository<TEntity extends object> {
   ): Promise<RepositoryMutationResult<TEntity>> {
     return this.executeMutation("updateMany", this.#queryMapper.where(where), changes, options);
   }
+
   public deleteOne(
     where: Where<TEntity>,
     options: MutationOptions = {},
   ): Promise<RepositoryMutationResult<TEntity>> {
     return this.executeMutation("deleteOne", this.#queryMapper.where(where), undefined, options);
   }
+
   public deleteMany(
     where: Where<TEntity>,
     options: MutationOptions = {},
   ): Promise<RepositoryMutationResult<TEntity>> {
     return this.executeMutation("deleteMany", this.#queryMapper.where(where), undefined, options);
   }
+
   public updateByIds(
     ids: BatchInput<PrimaryKeyValue>,
     changes: WriteInput<TEntity>,
@@ -122,6 +134,7 @@ export class Repository<TEntity extends object> {
       changes,
     );
   }
+
   public deleteByIds(
     ids: BatchInput<PrimaryKeyValue>,
     options: BatchMutationOptions = {},
@@ -135,18 +148,21 @@ export class Repository<TEntity extends object> {
       true,
     );
   }
+
   public updateBatch(
     operations: BatchInput<BatchUpdate<TEntity>>,
     options: BatchMutationOptions = {},
   ): Promise<RepositoryMutationResult<TEntity>> {
     return this.executeBatch(operations, true, options);
   }
+
   public deleteBatch(
     operations: BatchInput<BatchDelete<TEntity>>,
     options: BatchMutationOptions = {},
   ): Promise<RepositoryMutationResult<TEntity>> {
     return this.executeBatch(operations, false, options);
   }
+
   private mutationResult({
     entities,
     ...counts
@@ -156,6 +172,7 @@ export class Repository<TEntity extends object> {
       ...(entities ? { entities: entities.map((row) => this.hydrate(row)) } : {}),
     };
   }
+
   private async executeMutation(
     operation: "updateOne" | "updateMany" | "deleteOne" | "deleteMany",
     predicate: QueryPredicate,
@@ -163,7 +180,9 @@ export class Repository<TEntity extends object> {
     options: MutationOptions,
   ): Promise<RepositoryMutationResult<TEntity>> {
     this.runtime.assertUsable();
+
     let result: MutationResult | undefined;
+
     await this.write(async (tx) => {
       result =
         operation === "updateOne" || operation === "updateMany"
@@ -175,8 +194,10 @@ export class Repository<TEntity extends object> {
             )
           : await tx[operation](this.metadata.collection, predicate, options);
     });
+
     return this.mutationResult(result!);
   }
+
   private async executeBatch(
     input: BatchInput<BatchDelete<TEntity> | BatchUpdate<TEntity>>,
     update: boolean,
@@ -187,29 +208,37 @@ export class Repository<TEntity extends object> {
     this.runtime.assertUsable();
     if (options.mode && options.mode !== "atomic" && options.mode !== "chunked")
       throw new Error("Invalid batch mode");
+
     if (options.mode === "chunked" && this.runtime.transaction)
       throw new Error("Chunked mutations are forbidden inside a transaction");
+
     const batchSize = options.batchSize ?? 256;
+
     if (
       !Number.isSafeInteger(batchSize) ||
       batchSize < 1 ||
       batchSize > this.runtime.database.resourceLimits.maxPendingWrites
     )
       throw new RangeError("Invalid batchSize");
+
     const repository = this;
+
     async function* mapped(): AsyncIterable<CoreBatchDelete | CoreBatchUpdate> {
       for await (const operation of input) {
         options.signal?.throwIfAborted();
+
         if (
           !operation ||
           typeof operation !== "object" ||
           Object.hasOwn(operation, "id") === Object.hasOwn(operation, "where")
         )
           throw new TypeError("Exactly one selector is required");
+
         const selector =
           operation.where !== undefined
             ? { where: repository.#queryMapper.where(operation.where) }
             : { id: operation.id! };
+
         yield update && !deduplicate && "changes" in operation
           ? {
               ...selector,
@@ -219,11 +248,13 @@ export class Repository<TEntity extends object> {
           : selector;
       }
     }
+
     const run = async (
       operations: BatchInput<CoreBatchDelete | CoreBatchUpdate>,
       chunkOptions: BatchMutationOptions,
     ): Promise<MutationResult> => {
       let result: MutationResult | undefined;
+
       await this.write(async (tx) => {
         if (deduplicate) {
           const ids = (async function* () {
@@ -232,6 +263,7 @@ export class Repository<TEntity extends object> {
               yield operation.id;
             }
           })();
+
           result = update
             ? await tx.updateByIds(
                 this.metadata.collection,
@@ -250,11 +282,15 @@ export class Repository<TEntity extends object> {
             : await tx.deleteBatch(this.metadata.collection, operations, chunkOptions);
         }
       });
+
       return result!;
     };
+
     if (options.mode !== "chunked") return this.mutationResult(await run(mapped(), options));
+
     let committedChunks = 0,
       committedOperations = 0;
+
     let result: MutationResult = {
       matchedCount: 0,
       modifiedCount: 0,
@@ -262,19 +298,27 @@ export class Repository<TEntity extends object> {
       skippedCount: 0,
       missingCount: 0,
     };
+
     let chunk: (CoreBatchDelete | CoreBatchUpdate)[] = [];
+
     let budget = this.runtime.database.createMaterializationBudget<
       CoreBatchDelete | CoreBatchUpdate
     >();
+
     const returnedBudget = this.runtime.database.createMaterializationBudget<unknown>();
+
     const flush = async () => {
       const remaining =
         options.maxAffectedRows === undefined
           ? undefined
           : options.maxAffectedRows - result.matchedCount;
+
       const next = await run(chunk, { ...options, mode: "atomic", maxAffectedRows: remaining });
+
       committedChunks++;
+
       committedOperations += chunk.length;
+
       result = {
         matchedCount: result.matchedCount + next.matchedCount,
         modifiedCount: result.modifiedCount + next.modifiedCount,
@@ -288,21 +332,31 @@ export class Repository<TEntity extends object> {
           ? { entities: [...(result.entities ?? []), ...(next.entities ?? [])] }
           : {}),
       };
+
       for (const value of next.ids ?? next.entities ?? []) returnedBudget.add(value);
+
       chunk = [];
+
       budget.close();
+
       budget = this.runtime.database.createMaterializationBudget<
         CoreBatchDelete | CoreBatchUpdate
       >();
     };
+
     try {
       for await (const operation of mapped()) {
         options.signal?.throwIfAborted();
+
         budget.add(operation);
+
         chunk.push(operation);
+
         if (chunk.length === batchSize) await flush();
       }
+
       if (chunk.length) await flush();
+
       return this.mutationResult(result);
     } catch (cause) {
       throw new ChunkMutationError(committedChunks, committedOperations, result, cause);

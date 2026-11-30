@@ -10,7 +10,8 @@ import {
 } from "./entity-metadata.js";
 
 const NAME = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
-const TYPES = new Set(["string", "number", "boolean", "date"]);
+
+const TYPES = new Set(["string", "number", "boolean", "date", "json"]);
 
 function requireName(name: unknown, label: string): asserts name is string {
   if (typeof name != "string" || !NAME.test(name))
@@ -130,6 +131,8 @@ export function buildEntityMetadata<TEntity extends object>(
             `Index ${name} references unknown column property: ${part.property}`,
           );
 
+        if (column.type === "json")
+          throw new InvalidMetadataError("JSON columns cannot be indexed");
         if (seen.has(part.property))
           throw new InvalidMetadataError(`Index ${name} repeats property: ${part.property}`);
 

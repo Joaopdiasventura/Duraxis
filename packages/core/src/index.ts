@@ -220,7 +220,12 @@ export { primaryColumn, primaryType } from "./catalog/collection-schema.js";
 
 export { primaryIdentity, decodePrimaryIdentity } from "./generation/primary-key.js";
 
-export { validateGenerationRule } from "./generation/generated-value.js";
+export {
+  cloneDefaultValue,
+  normalizeColumnValue,
+  validateJsonValue,
+  validateGenerationRule,
+} from "./generation/generated-value.js";
 
 export { SCHEMA_TRANSFORMATION } from "./transactions/transaction.js";
 
@@ -241,3 +246,5 @@ export type { MutationMetrics } from "./mutations/mutation-metrics.js";
 
 export { explainMutationPlan } from "./mutations/mutation-explain.js";
 export type { MutationExplainResult } from "./mutations/mutation-explain.js";
+
+export type { JsonValue } from "./generation/generated-value.js";
