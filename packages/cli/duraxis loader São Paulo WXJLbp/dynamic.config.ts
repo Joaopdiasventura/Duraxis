@@ -1,0 +1,1 @@
+export default { entities: [], migrations: { directory: "./migrations", snapshots: "./snapshots" }, driver() { throw new Error("must not open"); }, entities: async () => [(await import("./entities.js")).User] };

@@ -1,0 +1,1 @@
+import { Entity, PrimaryColumn } from "@duraxis/orm"; @Entity("common_users") export class CommonUser { @PrimaryColumn({ type: "string" }) id!: string; }

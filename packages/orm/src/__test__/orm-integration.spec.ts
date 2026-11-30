@@ -20,7 +20,6 @@ import {
   OrmClosedError,
   OrmNotInitializedError,
   PrimaryColumn,
-  RecordNotFoundError,
   SchemaViolationError,
   InvalidQueryError,
   TransactionManagerClosedError,
@@ -109,18 +108,25 @@ describe("DuraxisORM repositories and queries", () => {
       DuplicateRecordError,
     );
     expect((await repository.findById("1"))?.name).toBe("User 1");
-    const updated = await repository.update("1", { age: null, name: undefined });
+    const updateResult = await repository.update(
+      "1",
+      { age: null, name: undefined },
+      { returning: "entities" },
+    );
+    const updated = updateResult.entities![0]!;
+    expect(updateResult).toMatchObject({ matchedCount: 1, modifiedCount: 1 });
     expect(updated.age).toBeNull();
     expect(updated.name).toBe("User 1");
-    await expect(repository.update("missing", { age: 10 })).rejects.toBeInstanceOf(
-      RecordNotFoundError,
-    );
+    expect(await repository.update("missing", { age: 10 })).toMatchObject({
+      matchedCount: 0,
+      modifiedCount: 0,
+    });
     await repository.save({ ...user("1", 21), name: "saved" });
     expect((await repository.findById("1"))?.name).toBe("saved");
     await repository.upsert(user("2", 30));
     expect((await repository.findById("2"))?.age).toBe(30);
-    expect(await repository.delete("2")).toBe(true);
-    expect(await repository.delete("2")).toBe(false);
+    expect(await repository.delete("2")).toMatchObject({ deletedCount: 1 });
+    expect(await repository.delete("2")).toMatchObject({ deletedCount: 0 });
   });
 
   it("maps typed comparisons, logical operators, ordering, projection and count", async () => {

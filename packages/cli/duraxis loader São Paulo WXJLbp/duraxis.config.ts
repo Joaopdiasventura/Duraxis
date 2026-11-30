@@ -1,0 +1,1 @@
+import { User } from "./entities.js"; export default { defaultConnection: "named", connections: { named: { entities: [], migrations: { directory: "./migrations", snapshots: "./snapshots" }, driver() { throw new Error("must not open"); }, entities: [User] } } };

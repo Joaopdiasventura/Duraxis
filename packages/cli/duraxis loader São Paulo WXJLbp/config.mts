@@ -1,0 +1,1 @@
+import { modern } from "./modern.mjs"; export default { entities: [], migrations: { directory: "./migrations", snapshots: "./snapshots" }, driver() { throw new Error("must not open"); }, entities: modern ? [] : null };

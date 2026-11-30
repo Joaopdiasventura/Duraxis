@@ -1,0 +1,1 @@
+import common = require("./common.cjs"); export = { entities: [], migrations: { directory: "./migrations", snapshots: "./snapshots" }, driver() { throw new Error("must not open"); }, entities: common === "commonjs" ? [] : null };

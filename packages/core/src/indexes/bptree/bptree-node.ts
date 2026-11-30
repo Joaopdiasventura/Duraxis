@@ -49,6 +49,7 @@ export type BatchOperation =
     };
 
 export interface BPlusTreeNodeIO {
+  readonly resources?: import("../../resources/resource-manager.js").ResourceScope;
   read(ref: NodeId): Promise<BPlusTreeNode>;
   write(node: BPlusTreeNode): Promise<NodeId>;
 }

@@ -1,0 +1,1 @@
+throw new Error("TypeScript must not override JavaScript");

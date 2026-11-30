@@ -1,0 +1,1 @@
+const common: string = "commonjs"; export = common;

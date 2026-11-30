@@ -1,0 +1,1 @@
+import { direct } from "file:///C:/Users/Jo%C3%A3oVentura/projects/duraxis/packages/cli/duraxis%20loader%20S%C3%A3o%20Paulo%20WXJLbp/direct.ts?mode=test"; export default { entities: [], migrations: { directory: "./migrations", snapshots: "./snapshots" }, driver() { throw new Error("must not open"); }, entities: direct ? [] : null };
