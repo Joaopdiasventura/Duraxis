@@ -79,14 +79,13 @@ export interface CollectionDefinition {
 
 export type DocumentRecord = Record<string, unknown>;
 
-// Unbound metadata operations have no database policy. Admission supplies the
-// effective limits; immutable normalized versions can be shared thereafter.
 const SCHEMA_LIMITS: Readonly<ResourceLimits> = {
   ...DEFAULT_RESOURCE_LIMITS,
   maxDocumentBytes: Number.MAX_SAFE_INTEGER,
   maxTransactionWorkingBytes: Number.MAX_SAFE_INTEGER,
   maxDocumentDepth: Number.MAX_SAFE_INTEGER - 4,
 };
+
 const normalizedSchemas = new WeakSet<object>();
 const defaultWorkingBytes = new WeakMap<object, number>();
 const schemaSignatures = new WeakMap<object, string>();
@@ -96,27 +95,35 @@ export function collectionSchemaSignature(
 ): string | undefined {
   if (!schema) return undefined;
   if (!normalizedSchemas.has(schema)) schema = normalizeCollection(schema);
+
   let signature = schemaSignatures.get(schema);
+
   if (signature === undefined) {
     signature = serializeDocumentJson(schema, Number.MAX_SAFE_INTEGER);
     if (normalizedSchemas.has(schema)) schemaSignatures.set(schema, signature);
   }
+
   return signature;
 }
 
 export function collectionDefaultWorkingBytes(schema: CollectionDefinition): number {
   let size = defaultWorkingBytes.get(schema);
+
   if (size === undefined) {
     size = 0;
+
     for (const rule of Object.values(schema.fields ?? {}))
       if (rule.default !== undefined)
         size += estimateBytes(rule.default, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER);
+
     if (normalizedSchemas.has(schema)) defaultWorkingBytes.set(schema, size);
   }
+
   return size;
 }
 
 const NAME = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
+
 export const RECORD_PREFIX = "@duraxis/records/";
 
 export function isValidSchemaName(name: unknown): name is string {
@@ -126,12 +133,16 @@ export function isValidSchemaName(name: unknown): name is string {
 export function validateCollectionList(definitions: readonly CollectionDefinition[]): void {
   if (types.isProxy(definitions) || !Array.isArray(definitions))
     throw new TypeError("Collection definitions must be an array");
+
   inspectJsonValue(definitions, true);
 }
 
 export function indexFields(index: SecondaryIndexDefinition): readonly IndexFieldDefinition[] {
-  if (index.fields != null) return index.fields;
-  return index.field == null ? [] : [{ field: index.field, order: "ASC" }];
+  return index.fields != null
+    ? index.fields
+    : index.field == null
+      ? []
+      : [{ field: index.field, order: "ASC" }];
 }
 
 export function fieldDefinition(
@@ -147,17 +158,23 @@ export function fieldDefinition(
 
 function canonicalDefault(value: unknown): unknown {
   const result = cloneJsonValue(value);
+
   if (!result || typeof result !== "object") return result;
+
   const pending: object[] = [result];
+
   while (pending.length) {
     const item = pending.pop()!;
     const entries = Object.entries(item).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
     if (!Array.isArray(item)) {
       for (const [key] of entries) delete (item as Record<string, unknown>)[key];
       for (const [key, child] of entries) (item as Record<string, unknown>)[key] = child;
     }
+
     for (const [, child] of entries) if (child && typeof child === "object") pending.push(child);
   }
+
   return result;
 }
 
@@ -439,7 +456,7 @@ export function validateDocument(
   document: DocumentRecord,
   limits: Readonly<ResourceLimits> = DEFAULT_RESOURCE_LIMITS,
 ): DocumentRecord {
-  return normalizeOwnedDocument(schema, snapshotDocumentInput(document, limits), limits);
+  return normalizeOwnedDocument(schema, snapshotDocumentInput(document, limits), limits, true);
 }
 
 // Internal counterpart for values already owned by the transaction. Every
@@ -448,6 +465,7 @@ export function normalizeOwnedDocument(
   schema: CollectionDefinition,
   document: DocumentRecord,
   limits: Readonly<ResourceLimits>,
+  jsonValidated = false,
 ): DocumentRecord {
   if (!normalizedSchemas.has(schema)) schema = normalizeCollection(schema, limits);
   inspectJsonValue(document);
@@ -462,12 +480,19 @@ export function normalizeOwnedDocument(
     const definition = fieldDefinition(schema, name);
 
     if (definition && value === undefined) continue;
-    if (definition) result[name] = normalizeFieldValue(name, definition, value, limits);
+
+    if (definition)
+      result[name] =
+        jsonValidated && definition.type === "json" && value !== null && !types.isDate(value)
+          ? value
+          : normalizeFieldValue(name, definition, value, limits);
     else {
       if (fields && schema.allowAdditionalFields === false)
         throw new Error(`Unknown document field: ${name}`);
 
-      validateJsonValue(value, limits);
+      if (!jsonValidated || value === undefined || types.isDate(value))
+        validateJsonValue(value, limits);
+
       result[name] = value;
     }
   }
@@ -526,23 +551,50 @@ export function encodeDocument(
   document: DocumentRecord,
   limits: Readonly<ResourceLimits> = DEFAULT_RESOURCE_LIMITS,
 ): Uint8Array {
-  validateJsonValue(document, limits);
-  return encodeOwnedDocument(document, limits);
+  const encoding = measureDocumentEncoding(document, limits);
+  return encodeOwnedDocument(document, limits, encoding);
 }
 
 export function encodeOwnedDocument(
   document: DocumentRecord,
   limits: Readonly<ResourceLimits>,
+  encoding?: { bytes: number; depth: number },
 ): Uint8Array {
   if (!document || typeof document != "object" || Array.isArray(document))
     throw new Error("Document must be an object");
 
-  const serialized = serializeDocumentJson(document, limits.maxDocumentBytes);
+  encoding ??= measureDocumentEncoding(document, limits);
+
+  const serialized =
+    encoding.depth <= 128 && encoding.bytes * 3 <= limits.maxDocumentBytes
+      ? JSON.stringify(document)
+      : serializeDocumentJson(document, limits.maxDocumentBytes);
+
   if (typeof serialized != "string") throw new Error("Document is not serializable");
 
   if (Buffer.byteLength(serialized) > limits.maxDocumentBytes)
     throw new ResourceExhaustedError("documentBytes", limits.maxDocumentBytes);
+
   return new TextEncoder().encode(serialized);
+}
+
+export function measureDocumentEncoding(
+  document: DocumentRecord,
+  limits: Readonly<ResourceLimits>,
+): { bytes: number; depth: number } {
+  let depth = 0;
+
+  const bytes = estimateBytes(
+    document,
+    limits.maxTransactionWorkingBytes,
+    limits.maxDocumentDepth,
+    (item, level) => {
+      inspectJsonValue(item);
+      depth = Math.max(depth, level);
+    },
+  );
+
+  return { bytes, depth };
 }
 
 export function decodeDocument(bytes: Uint8Array): DocumentRecord {

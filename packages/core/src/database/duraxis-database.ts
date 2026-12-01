@@ -1015,9 +1015,9 @@ export class DuraxisDatabase {
                   this.resourceLimits,
                 );
 
-                if (captured) changes = captured.document;
+          if (captured) changes = captured.document;
 
-                try {
+          try {
             if (closed) return Promise.reject(new Error("Transaction context closed"));
 
             try {

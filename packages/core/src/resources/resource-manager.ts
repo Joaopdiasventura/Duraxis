@@ -232,7 +232,7 @@ export function estimateBytes(
 
   const ancestors = new Set<object>();
 
-  type Frame = { object: object; keys: IterableIterator<string>; depth: number };
+  type Frame = { object: object; keys: string[]; offset: number; depth: number };
   const stack: Frame[] = [];
   let item = value,
     depth = 0;
@@ -259,30 +259,38 @@ export function estimateBytes(
       if (ancestors.has(item)) throw new TypeError("Cyclic values are not supported");
       ancestors.add(item);
       bytes += 64;
-      const object = item;
-      function* keys(): IterableIterator<string> {
-        for (const key in object) if (Object.hasOwn(object, key)) yield key;
-      }
-      stack.push({ object, keys: keys(), depth });
+      stack.push({ object: item, keys: Object.keys(item), offset: 0, depth });
     }
+
     if (bytes > maximum) throw new ResourceExhaustedError("workingBytes", maximum);
+
     while (stack.length) {
       const frame = stack[stack.length - 1]!;
-      const next = frame.keys.next();
-      if (next.done) {
+
+      if (frame.offset === frame.keys.length) {
         ancestors.delete(frame.object);
         stack.pop();
         continue;
       }
-      if (next.value === "__proto__") throw new TypeError("Unsafe object property");
-      const descriptor = Object.getOwnPropertyDescriptor(frame.object, next.value)!;
+
+      const key = frame.keys[frame.offset++]!;
+
+      if (key === "__proto__") throw new TypeError("Unsafe object property");
+
+      const descriptor = Object.getOwnPropertyDescriptor(frame.object, key)!;
+
       if (!("value" in descriptor)) throw new TypeError("Document accessors are not supported");
-      bytes += next.value.length * 2 + 32;
+
+      bytes += key.length * 2 + 32;
+
       if (bytes > maximum) throw new ResourceExhaustedError("workingBytes", maximum);
+
       item = descriptor.value;
       depth = frame.depth + 1;
+
       break;
     }
+
     if (!stack.length) break;
   }
 

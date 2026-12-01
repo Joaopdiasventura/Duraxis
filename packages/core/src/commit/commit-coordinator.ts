@@ -1,4 +1,4 @@
-import { jsonValuesEqual } from "../generation/generated-value.js";
+import { normalizeColumnValue, jsonValuesEqual } from "../generation/generated-value.js";
 import type { BPlusTreeNodeIO } from "../indexes/bptree/bptree-node.js";
 import { sha256 } from "../integrity/integrity.js";
 import {
@@ -215,7 +215,9 @@ export class CommitCoordinator {
                     transaction.limits.maxDocumentDepth,
                   ) * 4,
               });
+
               try {
+                normalizeColumnValue(primaryColumn(schema)[1], row.id, transaction.limits);
                 validateDocument(schema, row.document, transaction.limits);
               } finally {
                 validation.release();

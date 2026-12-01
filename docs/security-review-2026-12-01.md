@@ -1,5 +1,7 @@
 # Document security, resources and schema consistency review
 
+This report records the original security implementation and its measurements. See the [primary-key and performance follow-up](write-path-review-2026-12-01.md) for the subsequent identity-validation fix, profiling and updated comparisons against `a016c22`.
+
 The starting implementation was commit `dac2bda`. The repository, including its existing JSON-column validation and distributed commit protocol, was reviewed before changes. Standard JSON, the B+Tree, WAL, conditional control-head publication and existing resource scopes are retained. No dependency, native extension or storage format was added.
 
 ## Findings and fixes

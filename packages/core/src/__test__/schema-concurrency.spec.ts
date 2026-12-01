@@ -28,6 +28,87 @@ async function fixture() {
 }
 
 describe("schema publication against concurrent snapshots", () => {
+  it.each([
+    ["number", 1, { min: 2 }],
+    ["number", 3, { max: 2 }],
+    ["number", -1, { generated: "increment" }],
+    ["string", "😀", { minLength: 2 }],
+    ["string", "abc", { maxLength: 2 }],
+    ["string", "plain", { generated: "uuid" }],
+  ] as const)(
+    "atomically rejects constraints on existing %s identity %s",
+    async (type, id, constraint) => {
+      const storage = new MemoryStorageDriver();
+      const db = new DuraxisDatabase({ storage });
+      const initial: CollectionDefinition = {
+        name: "identities",
+        fields: { id: { type, primary: true }, value: { type: "number" } },
+        indexes: [],
+      };
+      await db.defineCollection(initial);
+      await db.transaction((tx) => tx.insertDocument("identities", { id, value: 1 }));
+      await expect(
+        db.transaction(async (tx) => {
+          tx.alterCollection("identities", {
+            ...initial,
+            fields: { ...initial.fields, id: { type, primary: true, ...constraint } },
+          });
+          tx.putMetadata("migration", new Uint8Array([1]));
+          await tx.defineCollection({
+            name: "unpublished",
+            fields: { id: { type: "number", primary: true } },
+            indexes: [],
+          });
+        }),
+      ).rejects.toThrow();
+      const reopened = new DuraxisDatabase({ storage });
+      expect(await reopened.getCollectionDefinitions()).toEqual(
+        await db.getCollectionDefinitions(),
+      );
+      expect((await reopened.getCollectionDefinitions()).map((s) => s.name)).toEqual([
+        "identities",
+      ]);
+      expect(await reopened.getDocument("identities", id)).toEqual({ value: 1 });
+      expect(await reopened.transaction((tx) => tx.getMetadata("migration"))).toBeNull();
+      await reopened.verifyIntegrity();
+      await Promise.all([db.close(), reopened.close()]);
+    },
+  );
+
+  it.each([true, false])(
+    "revalidates identities after concurrent schema-only advancement (valid=%s)",
+    async (valid) => {
+      const { first, second, storage } = await fixture();
+      const ready = barrier(),
+        proceed = barrier();
+      const tightening: CollectionDefinition = {
+        ...schema,
+        fields: { ...schema.fields, id: { type: "number", primary: true, max: 10 } },
+      };
+      const migration = first.transaction(async (tx) => {
+        tx.alterCollection("items", tightening);
+        ready.release();
+        await proceed.promise;
+      });
+      const result = migration.then(
+        () => true,
+        () => false,
+      );
+      await ready.promise;
+      await second.transaction((tx) =>
+        tx.insertDocument("items", { id: valid ? 2 : 20, score: 1 }),
+      );
+      proceed.release();
+      expect(await result).toBe(valid);
+      const reopened = new DuraxisDatabase({ storage });
+      expect((await reopened.getCollectionDefinitions())[0]?.fields?.id.max).toBe(
+        valid ? 10 : undefined,
+      );
+      await reopened.verifyIntegrity();
+      await Promise.all([first.close(), second.close(), reopened.close()]);
+    },
+  );
+
   it.each(["insert", "update"])(
     "rejects tightening when a concurrent %s commits invalid data",
     async (operation) => {

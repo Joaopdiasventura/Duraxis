@@ -39,9 +39,14 @@ function create(prefix = "isolated"): S3StorageDriver {
 }
 
 describe("S3 driver with the real Duraxis engines and fake S3 transport", () => {
-  it.each(["writer", "migration"])(
-    "rechecks schema assumptions after a %s loses publication CAS",
-    async (kind) => {
+  it.each([
+    ["writer", "score"],
+    ["migration", "score"],
+    ["writer", "id"],
+    ["migration", "id"],
+  ] as const)(
+    "rechecks %s assumptions for %s constraints after publication CAS",
+    async (kind, field) => {
       const prefix = randomUUID();
       const first = new DuraxisDatabase({ storage: create(prefix) });
       const second = new DuraxisDatabase({ storage: create(prefix) });
@@ -55,7 +60,10 @@ describe("S3 driver with the real Duraxis engines and fake S3 transport", () => 
       };
       const target = {
         ...schema,
-        fields: { ...schema.fields, score: { type: "number" as const, min: 0 } },
+        fields: {
+          ...schema.fields,
+          [field]: { ...schema.fields[field], min: field === "id" ? 3 : 0 },
+        },
       };
       let release!: () => void, ready!: () => void;
       const gate = new Promise<void>((resolve) => {
@@ -97,7 +105,9 @@ describe("S3 driver with the real Duraxis engines and fake S3 transport", () => 
         await rejected;
         expect(first.getMetrics().concurrency.controlCasConflicts).toBeGreaterThan(0);
         const published = (await second.getCollectionDefinitions())[0]!;
-        expect(published.fields?.score.min).toBe(kind === "writer" ? 0 : undefined);
+        expect((published.fields?.[field] as { min?: number }).min).toBe(
+          kind === "writer" ? (field === "id" ? 3 : 0) : undefined,
+        );
         expect(await second.getDocument("cas_schema", 1)).toBeNull();
         await second.verifyIntegrity();
       } finally {

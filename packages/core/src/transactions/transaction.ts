@@ -64,6 +64,7 @@ import {
   validateCollectionList,
   normalizeOwnedDocument,
   encodeOwnedDocument,
+  measureDocumentEncoding,
   normalizeCollection,
   fieldDefinition,
   recordKey,
@@ -1282,11 +1283,9 @@ export class Transaction {
       const id =
         rawId === undefined ? undefined : PrimaryKeyCodec.fromStored(primaryType(schema), rawId);
 
-      if (
-        id !== undefined &&
-        (await this.getDocument(collection, PrimaryKeyCodec.normalize(primaryType(schema), id)))
-      )
-        return this.writeDocument(collection, data, "update", id as PrimaryKeyValue);
+      const previous = id === undefined ? null : await this.get(recordKey(collection, id));
+
+      if (previous) return this.writeDocument(collection, data, "update", id!, undefined, previous);
 
       return this.writeDocument(collection, data, "insert");
     });
@@ -1384,7 +1383,7 @@ export class Transaction {
       });
 
       try {
-        const normalized = normalizeOwnedDocument(schema, document, this.limits);
+        const normalized = normalizeOwnedDocument(schema, document, this.limits, true);
 
         this.stageDocumentBatch(
           new Map([
@@ -1406,6 +1405,7 @@ export class Transaction {
     operation: "insert" | "update",
     suppliedId?: PrimaryKeyValue,
     protectedPrevious?: DocumentRecord,
+    previousRaw?: Uint8Array,
   ): Promise<DocumentWriteResult> {
     this.assertActive();
 
@@ -1431,7 +1431,7 @@ export class Transaction {
       let previous = protectedPrevious;
 
       if (operation === "update" && !previous) {
-        const raw = await this.get(recordKey(collection, suppliedId!));
+        const raw = previousRaw ?? (await this.get(recordKey(collection, suppliedId!)));
 
         if (raw) {
           budget.resize({
@@ -1505,17 +1505,6 @@ export class Transaction {
         previousWithId,
       );
 
-      budget.resize({
-        workingBytes: Math.max(
-          generationBytes,
-          estimateBytes(
-            document,
-            this.limits.maxTransactionWorkingBytes,
-            this.limits.maxDocumentDepth,
-          ) * 4,
-        ),
-      });
-
       const rawId = document[primary];
       const id = PrimaryKeyCodec.fromStored(primaryType(schema), rawId);
 
@@ -1530,7 +1519,10 @@ export class Transaction {
 
       delete document[primary];
 
-      const normalized = normalizeOwnedDocument(schema, document, this.limits);
+      const normalized = normalizeOwnedDocument(schema, document, this.limits, true);
+      const encoding = measureDocumentEncoding(normalized, this.limits);
+
+      budget.resize({ workingBytes: Math.max(generationBytes, encoding.bytes * 4) });
 
       if (previous && jsonValuesEqual(normalized, previous)) return { id, document: normalized };
 
@@ -1542,7 +1534,7 @@ export class Transaction {
       const pending = new Map<string, PendingWrite>([
         [
           recordKey(collection, id),
-          { type: "put", data: encodeOwnedDocument(normalized, this.limits) },
+          { type: "put", data: encodeOwnedDocument(normalized, this.limits, encoding) },
         ],
       ]);
 

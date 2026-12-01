@@ -338,13 +338,13 @@ export async function generateOwnedDocumentValues(
         configurable: true,
       });
 
-  const normalizedJson = new Set<string>();
   for (const [name, rule] of Object.entries(rules)) {
     if (document[name] !== undefined) {
       try {
-        document[name] = normalizeColumnValue(rule, document[name], context.limits);
-
-        if (rule.type === "json") normalizedJson.add(name);
+        document[name] =
+          rule.type === "json" && document[name] !== null && !types.isDate(document[name])
+            ? document[name]
+            : normalizeColumnValue(rule, document[name], context.limits);
       } catch (cause) {
         if (cause instanceof ResourceExhaustedError) throw cause;
 
@@ -406,12 +406,11 @@ export async function generateOwnedDocumentValues(
     }
   }
 
-  for (const [name, rule] of Object.entries(rules)) {
+  for (const [name, rule] of Object.entries(rules))
     if (document[name] === undefined) {
       if (rule.required || rule.primary) throw new Error(`Missing required column: ${name}`);
-    } else if (!normalizedJson.has(name))
+    } else if (rule.type !== "json" || document[name] === null || types.isDate(document[name]))
       document[name] = normalizeColumnValue(rule, document[name], context.limits);
-  }
 
   return document;
 }
@@ -458,7 +457,7 @@ export function inspectJsonValue(item: unknown, metadata = false): void {
     const descriptor = Object.getOwnPropertyDescriptor(item, key)!;
 
     if (!("value" in descriptor) || !descriptor.enumerable)
-      throw new TypeError("JSON requires enumerable data properties");
+      throw new TypeError("JSON requires enumerable data properties; accessors are not supported");
 
     if (array && (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= item.length))
       throw new TypeError("Invalid JSON array property");
@@ -473,10 +472,19 @@ export function snapshotDocumentInput(
   input: Readonly<Record<string, unknown>>,
   limits: Readonly<ResourceLimits> = DEFAULT_RESOURCE_LIMITS,
 ): Record<string, unknown> {
+  measureDocumentInput(input, limits);
+
+  return cloneDocumentInput(input);
+}
+
+function measureDocumentInput(
+  input: Readonly<Record<string, unknown>>,
+  limits: Readonly<ResourceLimits>,
+): number {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new TypeError("Document must be an object");
 
-  estimateBytes(
+  return estimateBytes(
     input,
     limits.maxTransactionWorkingBytes,
     limits.maxDocumentDepth,
@@ -492,7 +500,9 @@ export function snapshotDocumentInput(
       inspectJsonValue(item);
     },
   );
+}
 
+function cloneDocumentInput(input: Readonly<Record<string, unknown>>): Record<string, unknown> {
   const result: Record<string, unknown> = Object.create(null);
 
   for (const [key, value] of Object.entries(input)) {
@@ -570,7 +580,7 @@ export function captureDocumentInput(
   resources: ResourceScope,
   limits: Readonly<ResourceLimits>,
 ): { document: Record<string, unknown>; release(): void } {
-  const size = estimateBytes(input, limits.maxTransactionWorkingBytes, limits.maxDocumentDepth);
+  const size = measureDocumentInput(input, limits);
 
   if (size * 4 > limits.maxTransactionWorkingBytes)
     throw new ResourceExhaustedError("workingBytes", limits.maxTransactionWorkingBytes);
@@ -578,7 +588,7 @@ export function captureDocumentInput(
   const reservation = resources.reserve({ workingBytes: size * 4 });
 
   try {
-    return { document: snapshotDocumentInput(input, limits), release: () => reservation.release() };
+    return { document: cloneDocumentInput(input), release: () => reservation.release() };
   } catch (error) {
     reservation.release();
     throw error;
