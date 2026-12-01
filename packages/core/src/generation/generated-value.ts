@@ -1,7 +1,25 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { types } from "node:util";
-import { estimateBytes } from "../resources/resource-manager.js";
+import {
+  DEFAULT_RESOURCE_LIMITS,
+  ResourceExhaustedError,
+  type ResourceLimits,
+  type ResourceScope,
+  estimateBytes,
+} from "../resources/resource-manager.js";
 import { PrimaryKeyCodec } from "./primary-key.js";
+
+const immutableRules = new WeakSet<object>();
+
+export function rememberGenerationRule(rule: GenerationRule): void {
+  immutableRules.add(rule);
+}
+
+const UNBOUND_LIMITS: Readonly<ResourceLimits> = {
+  ...DEFAULT_RESOURCE_LIMITS,
+  maxTransactionWorkingBytes: Number.MAX_SAFE_INTEGER,
+  maxDocumentDepth: Number.MAX_SAFE_INTEGER,
+};
 
 export type GeneratedStrategy = "uuid" | "uuidv7" | "increment";
 
@@ -38,6 +56,7 @@ export interface GenerationRule {
 }
 
 export interface GenerationContext {
+  readonly limits?: Readonly<ResourceLimits>;
   readonly operation: "insert" | "update";
   readonly now: Date;
   readonly sequence: (column: string, explicit?: number) => Promise<number>;
@@ -60,29 +79,44 @@ export function uuidV7(now: Date): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-export function normalizeColumnValue(rule: GenerationRule, value: unknown): unknown {
+export function normalizeColumnValue(
+  rule: GenerationRule,
+  value: unknown,
+  limits: Readonly<ResourceLimits> = DEFAULT_RESOURCE_LIMITS,
+): unknown {
+  if (value && typeof value === "object" && types.isProxy(value))
+    throw new TypeError("Proxy values are not supported");
+
   if (value === null) {
     if (!rule.nullable || rule.primary) throw new TypeError("Column is not nullable");
     return null;
   }
 
   if (rule.type === "json") {
-    validateJsonValue(value);
+    validateJsonValue(value, limits);
     return value;
   }
 
   if (rule.type === "date") {
-    const date =
-      value instanceof Date ? value : typeof value === "string" ? new Date(value) : undefined;
+    if (
+      types.isDate(value) &&
+      (Object.getPrototypeOf(value) !== Date.prototype || Reflect.ownKeys(value).length)
+    )
+      throw new TypeError("Date requires an unmodified Date object");
+    const date = types.isDate(value)
+      ? value
+      : typeof value === "string"
+        ? new Date(value)
+        : undefined;
 
     if (
       !date ||
-      !Number.isFinite(date.getTime()) ||
-      (typeof value === "string" && date.toISOString() !== value)
+      !Number.isFinite(Date.prototype.getTime.call(date)) ||
+      (typeof value === "string" && Date.prototype.toISOString.call(date) !== value)
     )
       throw new TypeError("Date column requires a canonical UTC timestamp");
 
-    return date.toISOString();
+    return Date.prototype.toISOString.call(date);
   }
 
   if (typeof value !== rule.type || (typeof value === "number" && !Number.isFinite(value)))
@@ -133,7 +167,14 @@ export function normalizeColumnValue(rule: GenerationRule, value: unknown): unkn
   return Object.is(value, -0) ? 0 : value;
 }
 
-export function validateGenerationRule(rule: GenerationRule): void {
+export function validateGenerationRule(
+  rule: GenerationRule,
+  limits: Readonly<ResourceLimits> = UNBOUND_LIMITS,
+): void {
+  estimateBytes(rule, limits.maxTransactionWorkingBytes, limits.maxDocumentDepth + 4, (item) => {
+    if (item !== undefined) inspectJsonValue(item, true);
+  });
+
   if (
     !rule ||
     Object.keys(rule).some(
@@ -241,11 +282,35 @@ export function validateGenerationRule(rule: GenerationRule): void {
       throw new TypeError("Invalid default expression");
     }
 
-    normalizeColumnValue(rule, value);
+    normalizeColumnValue(rule, value, limits);
   }
 }
 
 export async function generateDocumentValues(
+  rules: Readonly<Record<string, GenerationRule>>,
+  input: Readonly<Record<string, unknown>>,
+  context: GenerationContext,
+  previous?: Readonly<Record<string, unknown>>,
+): Promise<Record<string, unknown>> {
+  inspectJsonValue(rules, true);
+
+  rules = Object.fromEntries(
+    Object.entries(rules).map(([name, rule]) => {
+      if (immutableRules.has(rule)) return [name, rule];
+      const copy = cloneGenerationRule(rule);
+      validateGenerationRule(copy, context.limits);
+      return [name, copy];
+    }),
+  );
+
+  input = snapshotDocumentInput(input, context.limits);
+
+  if (previous) previous = snapshotDocumentInput(previous, context.limits);
+
+  return generateOwnedDocumentValues(rules, input, context, previous);
+}
+
+export async function generateOwnedDocumentValues(
   rules: Readonly<Record<string, GenerationRule>>,
   input: Readonly<Record<string, unknown>>,
   context: GenerationContext,
@@ -273,13 +338,16 @@ export async function generateDocumentValues(
         configurable: true,
       });
 
+  const normalizedJson = new Set<string>();
   for (const [name, rule] of Object.entries(rules)) {
-    validateGenerationRule(rule);
-
     if (document[name] !== undefined) {
       try {
-        document[name] = normalizeColumnValue(rule, document[name]);
+        document[name] = normalizeColumnValue(rule, document[name], context.limits);
+
+        if (rule.type === "json") normalizedJson.add(name);
       } catch (cause) {
+        if (cause instanceof ResourceExhaustedError) throw cause;
+
         throw new TypeError(
           `Invalid column ${name}: ${cause instanceof Error ? cause.message : "invalid value"}`,
         );
@@ -289,7 +357,7 @@ export async function generateDocumentValues(
     if (
       previous &&
       (rule.immutable || rule.primary) &&
-      JSON.stringify(document[name]) !== JSON.stringify(previous[name])
+      !jsonValuesEqual(document[name], previous[name])
     )
       throw new Error(`Immutable column cannot be changed: ${name}`);
   }
@@ -300,9 +368,7 @@ export async function generateDocumentValues(
 
     const keys = new Set([...Object.keys(document), ...Object.keys(previous)]);
 
-    const changed = [...keys].some(
-      (key) => JSON.stringify(document[key]) !== JSON.stringify(previous[key]),
-    );
+    const changed = [...keys].some((key) => !jsonValuesEqual(document[key], previous[key]));
 
     if (changed)
       for (const [name, rule] of Object.entries(rules)) {
@@ -326,7 +392,7 @@ export async function generateDocumentValues(
 
           document[name] =
             rule.type === "json"
-              ? structuredClone(value)
+              ? cloneJsonValue(value)
               : value && typeof value === "object"
                 ? (value as DefaultExpression).kind === "now"
                   ? operationTime.toISOString()
@@ -343,69 +409,225 @@ export async function generateDocumentValues(
   for (const [name, rule] of Object.entries(rules)) {
     if (document[name] === undefined) {
       if (rule.required || rule.primary) throw new Error(`Missing required column: ${name}`);
-    } else document[name] = normalizeColumnValue(rule, document[name]);
+    } else if (!normalizedJson.has(name))
+      document[name] = normalizeColumnValue(rule, document[name], context.limits);
   }
 
   return document;
 }
 
-export function validateJsonValue(value: unknown): asserts value is JsonValue {
-  estimateBytes(value, undefined, undefined, (item) => {
-    if (item === null || typeof item === "string" || typeof item === "boolean") return;
+export function validateJsonValue(
+  value: unknown,
+  limits: Readonly<ResourceLimits> = DEFAULT_RESOURCE_LIMITS,
+): asserts value is JsonValue {
+  estimateBytes(value, limits.maxTransactionWorkingBytes, limits.maxDocumentDepth, (item) =>
+    inspectJsonValue(item),
+  );
+}
 
-    if (typeof item === "number" && Number.isFinite(item)) return;
+export function inspectJsonValue(item: unknown, metadata = false): void {
+  if (item === null || typeof item === "string" || typeof item === "boolean") return;
 
-    if (!item || typeof item !== "object" || types.isProxy(item))
-      throw new TypeError("Invalid JSON value");
+  if (typeof item === "number" && Number.isFinite(item)) return;
 
-    if ("toJSON" in item) throw new TypeError("JSON serialization hooks are not supported");
+  if (!item || typeof item !== "object" || types.isProxy(item))
+    throw new TypeError("Invalid JSON value");
 
-    const array = Array.isArray(item);
-    const prototype = Object.getPrototypeOf(item);
+  const array = Array.isArray(item);
+  const prototype = Object.getPrototypeOf(item);
+
+  if (prototype !== (array ? Array.prototype : Object.prototype) && !(!array && prototype === null))
+    throw new TypeError("JSON requires plain objects and arrays");
+
+  if ("toJSON" in item) throw new TypeError("JSON serialization hooks are not supported");
+
+  let count = 0;
+
+  for (const key of Reflect.ownKeys(item)) {
+    if (array && key === "length") continue;
 
     if (
-      prototype !== (array ? Array.prototype : Object.prototype) &&
-      !(!array && prototype === null)
+      typeof key !== "string" ||
+      (metadata
+        ? ["__proto__", "toJSON"]
+        : ["__proto__", "constructor", "prototype", "toJSON"]
+      ).includes(key)
     )
-      throw new TypeError("JSON requires plain objects and arrays");
+      throw new TypeError("Unsafe JSON property");
 
-    let count = 0;
+    const descriptor = Object.getOwnPropertyDescriptor(item, key)!;
 
-    for (const key of Reflect.ownKeys(item)) {
-      if (array && key === "length") continue;
+    if (!("value" in descriptor) || !descriptor.enumerable)
+      throw new TypeError("JSON requires enumerable data properties");
 
-      if (
-        typeof key !== "string" ||
-        ["__proto__", "constructor", "prototype", "toJSON"].includes(key)
-      )
-        throw new TypeError("Unsafe JSON property");
+    if (array && (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= item.length))
+      throw new TypeError("Invalid JSON array property");
 
-      const descriptor = Object.getOwnPropertyDescriptor(item, key)!;
+    count++;
+  }
 
-      if (!("value" in descriptor) || !descriptor.enumerable)
-        throw new TypeError("JSON requires enumerable data properties");
+  if (array && count !== item.length) throw new TypeError("Sparse JSON arrays are not supported");
+}
 
-      if (array && (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= item.length))
-        throw new TypeError("Invalid JSON array property");
+export function snapshotDocumentInput(
+  input: Readonly<Record<string, unknown>>,
+  limits: Readonly<ResourceLimits> = DEFAULT_RESOURCE_LIMITS,
+): Record<string, unknown> {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    throw new TypeError("Document must be an object");
 
-      count++;
+  estimateBytes(
+    input,
+    limits.maxTransactionWorkingBytes,
+    limits.maxDocumentDepth,
+    (item, depth) => {
+      if (depth === 1 && item === undefined) return;
+      if (depth === 1 && types.isDate(item)) {
+        if (Reflect.ownKeys(item).length || Object.getPrototypeOf(item) !== Date.prototype)
+          throw new TypeError("Date requires an unmodified Date object");
+
+        return;
+      }
+
+      inspectJsonValue(item);
+    },
+  );
+
+  const result: Record<string, unknown> = Object.create(null);
+
+  for (const [key, value] of Object.entries(input)) {
+    if (value === undefined) {
+      result[key] = undefined;
+      continue;
     }
 
-    if (array && count !== item.length) throw new TypeError("Sparse JSON arrays are not supported");
-  });
+    result[key] = types.isDate(value)
+      ? new Date(Date.prototype.getTime.call(value))
+      : cloneJsonValue(value);
+  }
+
+  return result;
+}
+
+export function cloneJsonValue<T>(value: T): T {
+  if (types.isDate(value)) return new Date(Date.prototype.getTime.call(value)) as T;
+
+  if (!value || typeof value !== "object") return (Object.is(value, -0) ? 0 : value) as T;
+
+  const result = Array.isArray(value) ? [] : {};
+
+  type Frame = { source: object; target: Record<string, unknown>; keys: string[]; offset: number };
+
+  const pending: Frame[] = [{ source: value, target: result, keys: Object.keys(value), offset: 0 }];
+
+  while (pending.length) {
+    const frame = pending[pending.length - 1]!;
+
+    if (frame.offset === frame.keys.length) {
+      pending.pop();
+      continue;
+    }
+
+    const key = frame.keys[frame.offset++]!;
+    const child = Object.getOwnPropertyDescriptor(frame.source, key)!.value;
+
+    if (types.isDate(child)) frame.target[key] = new Date(Date.prototype.getTime.call(child));
+    else if (child && typeof child === "object") {
+      const copy = Array.isArray(child) ? [] : {};
+      frame.target[key] = copy;
+      pending.push({ source: child, target: copy, keys: Object.keys(child), offset: 0 });
+    } else frame.target[key] = Object.is(child, -0) ? 0 : child;
+  }
+
+  return result as T;
 }
 
 export function cloneDefaultValue(value: DefaultValue): DefaultValue {
-  const cloned = structuredClone(value);
+  validateJsonValue(value, {
+    ...DEFAULT_RESOURCE_LIMITS,
+    maxTransactionWorkingBytes: Number.MAX_SAFE_INTEGER,
+    maxDocumentDepth: Number.MAX_SAFE_INTEGER,
+  });
 
-  const freeze = (item: JsonDefaultValue): void => {
+  const cloned = cloneJsonValue(value);
+
+  const pending: unknown[] = [cloned];
+
+  while (pending.length) {
+    const item = pending.pop();
+
     if (item && typeof item === "object") {
-      for (const child of Object.values(item)) freeze(child);
+      for (const child of Object.values(item)) pending.push(child);
       Object.freeze(item);
     }
-  };
-
-  freeze(cloned);
+  }
 
   return cloned;
+}
+
+export function captureDocumentInput(
+  input: Readonly<Record<string, unknown>>,
+  resources: ResourceScope,
+  limits: Readonly<ResourceLimits>,
+): { document: Record<string, unknown>; release(): void } {
+  const size = estimateBytes(input, limits.maxTransactionWorkingBytes, limits.maxDocumentDepth);
+
+  if (size * 4 > limits.maxTransactionWorkingBytes)
+    throw new ResourceExhaustedError("workingBytes", limits.maxTransactionWorkingBytes);
+
+  const reservation = resources.reserve({ workingBytes: size * 4 });
+
+  try {
+    return { document: snapshotDocumentInput(input, limits), release: () => reservation.release() };
+  } catch (error) {
+    reservation.release();
+    throw error;
+  }
+}
+
+export function cloneGenerationRule<T extends Partial<GenerationRule>>(rule: T): T {
+  estimateBytes(rule, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, (item) => {
+    if (item !== undefined) inspectJsonValue(item, true);
+  });
+
+  if (rule.type === "json" && rule.default !== undefined)
+    validateJsonValue(rule.default, UNBOUND_LIMITS);
+
+  return cloneJsonValue(rule);
+}
+
+export function jsonValuesEqual(left: unknown, right: unknown): boolean {
+  const pending: Array<[unknown, unknown]> = [[left, right]];
+
+  while (pending.length) {
+    let [a, b] = pending.pop()!;
+
+    if (types.isDate(a)) a = Date.prototype.toISOString.call(a);
+
+    if (types.isDate(b)) b = Date.prototype.toISOString.call(b);
+
+    if (a === b) continue;
+
+    if (
+      !a ||
+      !b ||
+      typeof a !== "object" ||
+      typeof b !== "object" ||
+      Array.isArray(a) !== Array.isArray(b)
+    )
+      return false;
+
+    const keys = Object.keys(a),
+      other = Object.keys(b);
+
+    if (keys.length !== other.length) return false;
+
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i]!;
+      if (key !== other[i]) return false;
+      pending.push([(a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]]);
+    }
+  }
+
+  return true;
 }

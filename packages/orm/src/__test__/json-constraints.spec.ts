@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AsyncDiskStorageDriver } from "@duraxis/storage-disk";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { DuraxisDatabase } from "@duraxis/core";
+import { DuraxisDatabase, ResourceExhaustedError } from "@duraxis/core";
 import { describe, expect, it } from "vitest";
 import { Column, Entity, PrimaryColumn, Index, DuraxisORM, exportSchema } from "../index.js";
 
@@ -92,4 +92,57 @@ describe.each(["memory", "disk"])("JSON ORM on %s", (driver) => {
       await rm(directory, { recursive: true, force: true });
     }
   });
+});
+
+it("captures ORM writes before transaction acquisition and preserves Core resource errors", async () => {
+  const database = new DuraxisDatabase({
+    storage: new MemoryStorageDriver(),
+    resources: { maxDocumentBytes: 4096, maxDocumentDepth: 100 },
+  });
+  const orm = new DuraxisORM({ database, entities: [Product], schema: { mode: "create" } });
+  await orm.initialize();
+  try {
+    const products = orm.getRepository(Product);
+    const input = { id: 1, name: "one", score: 1, metadata: { nested: [] as string[] } };
+    const insert = products.insert(input);
+    input.metadata.nested.push("changed");
+    expect((await insert).metadata).toEqual({ nested: [] });
+    await expect(
+      products.save({ id: 1, metadata: { text: "x".repeat(5000) } }),
+    ).rejects.toBeInstanceOf(ResourceExhaustedError);
+    try {
+      await products.updateBatch([{ id: 1, changes: { metadata: { text: "x".repeat(5000) } } }], {
+        mode: "chunked",
+        batchSize: 1,
+      });
+      throw new Error("expected resource rejection");
+    } catch (error) {
+      expect((error as Error).cause).toBeInstanceOf(ResourceExhaustedError);
+    }
+    let calls = 0;
+    await expect(
+      products.updateBatch(
+        [
+          {
+            id: 1,
+            changes: {
+              metadata: {
+                toJSON() {
+                  calls++;
+                  return {};
+                },
+              },
+            },
+          },
+        ],
+        { mode: "chunked", batchSize: 1 },
+      ),
+    ).rejects.toThrow();
+    expect(calls).toBe(0);
+    expect((await products.findById(1))?.metadata).toEqual({ nested: [] });
+    expect(database.getMetrics().resources.current.workingBytes).toBe(0);
+  } finally {
+    await orm.close();
+    await database.close();
+  }
 });

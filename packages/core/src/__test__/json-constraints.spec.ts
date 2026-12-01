@@ -270,16 +270,16 @@ describe("JSON and declarative constraints", () => {
       db.transaction((tx) => tx[SCHEMA_TRANSFORMATION](schema.name, 1, { data: { a: { b: {} } } })),
     ).rejects.toThrow();
     expect((await db.getDocument(schema.name, 1))?.data).toEqual({});
-    await db.transaction((tx) =>
-      tx.alterCollection(schema.name, {
-        ...schema,
-        fields: { ...schema.fields, data: { type: "json", default: { a: { b: {} } } } },
-      }),
-    );
     await expect(
-      db.transaction((tx) => tx.insertDocument(schema.name, { id: 2 })),
+      db.transaction((tx) =>
+        tx.alterCollection(schema.name, {
+          ...schema,
+          fields: { ...schema.fields, data: { type: "json", default: { a: { b: {} } } } },
+        }),
+      ),
     ).rejects.toThrow();
-    expect(await db.getDocument(schema.name, 2)).toBeNull();
+    await db.transaction((tx) => tx.insertDocument(schema.name, { id: 2 }));
+    expect(await db.getDocument(schema.name, 2)).toEqual({ data: [] });
     await db.close();
   });
 });

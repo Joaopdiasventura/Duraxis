@@ -1,3 +1,4 @@
+import { cloneGenerationRule } from "@duraxis/core";
 import { validateGenerationRule } from "@duraxis/core";
 import { InvalidMetadataError, MissingPrimaryKeyError } from "../errors/index.js";
 import { ownDraft, type DecoratorDraft } from "./decorator-metadata.js";
@@ -25,7 +26,9 @@ export function decoratorHierarchy(entity: Function): readonly DecoratorDraft[] 
 
   while (typeof current == "function" && current != Function.prototype) {
     const draft = ownDraft(current);
+
     if (draft) result.unshift(draft);
+
     current = Object.getPrototypeOf(current);
   }
 
@@ -46,8 +49,10 @@ export function buildEntityMetadata<TEntity extends object>(
 
   const drafts = decoratorHierarchy(entity);
   const columns: ColumnMetadata<TEntity>[] = [];
+
   const byProperty = new Map<string, ColumnMetadata<TEntity>>();
   const byField = new Map<string, ColumnMetadata<TEntity>>();
+
   const primaryKeys: string[] = [];
 
   for (const draft of drafts) {
@@ -76,7 +81,7 @@ export function buildEntityMetadata<TEntity extends object>(
       }
 
       const metadata: ColumnMetadata<TEntity> = {
-        ...structuredClone(column.options),
+        ...cloneGenerationRule(column.options),
         property: column.property as EntityProperty<TEntity>,
         field,
         type: column.options.type,
@@ -85,6 +90,7 @@ export function buildEntityMetadata<TEntity extends object>(
       };
 
       if (column.options.primary) primaryKeys.push(column.property);
+
       columns.push(metadata);
       byProperty.set(column.property, metadata);
       byField.set(field, metadata);

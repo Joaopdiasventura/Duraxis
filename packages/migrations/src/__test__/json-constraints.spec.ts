@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DuraxisDatabase, type CollectionDefinition, type FieldDefinition } from "@duraxis/core";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import {
@@ -21,6 +21,13 @@ const schema: CollectionDefinition = {
 };
 describe("JSON and constraint migrations", () => {
   it("round trips snapshots and hashes JSON defaults canonically", () => {
+    const trap = vi.fn(() => {
+      throw new Error("user code executed");
+    });
+    expect(() =>
+      schemaHash(new Proxy([schema], { get: trap, getPrototypeOf: trap, ownKeys: trap })),
+    ).toThrow();
+    expect(trap).not.toHaveBeenCalled();
     const snapshot = createSnapshot(null, null, [schema]);
     validateSnapshot(JSON.parse(JSON.stringify(snapshot)));
     expect(Array.isArray(snapshot.collections[0]?.fields?.data.default)).toBe(true);

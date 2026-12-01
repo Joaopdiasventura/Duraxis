@@ -1,4 +1,5 @@
-import { normalizeColumnValue } from "@duraxis/core";
+import { types } from "node:util";
+import { normalizeColumnValue, ResourceExhaustedError } from "@duraxis/core";
 import { InvalidColumnError } from "../errors/index.js";
 import type { ColumnMetadata } from "../metadata/entity-metadata.js";
 
@@ -7,12 +8,16 @@ export class ValueTransformer {
     column: ColumnMetadata<TEntity>,
     value: unknown,
   ): unknown {
-    if (column.type === "date" && value !== null && !(value instanceof Date))
+    if (column.type === "json") return value;
+
+    if (column.type === "date" && value !== null && !types.isDate(value))
       return this.invalid(column, "valid Date");
 
     try {
       return normalizeColumnValue(column, value);
     } catch (error) {
+      if (error instanceof ResourceExhaustedError) throw error;
+
       throw new InvalidColumnError(error instanceof Error ? error.message : "Invalid column value");
     }
   }

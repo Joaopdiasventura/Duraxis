@@ -88,6 +88,7 @@ export type { IndexKeyPart, EncodedIndexBounds } from "./indexes/index-key.js";
 
 export {
   validateCollection,
+  validateCollectionList,
   normalizeCollection,
   validateDocument,
   indexFields,
@@ -222,6 +223,8 @@ export { primaryIdentity, decodePrimaryIdentity } from "./generation/primary-key
 
 export {
   cloneDefaultValue,
+  captureDocumentInput,
+  cloneGenerationRule,
   normalizeColumnValue,
   validateJsonValue,
   validateGenerationRule,
@@ -248,3 +251,5 @@ export { explainMutationPlan } from "./mutations/mutation-explain.js";
 export type { MutationExplainResult } from "./mutations/mutation-explain.js";
 
 export type { JsonValue } from "./generation/generated-value.js";
+
+export { iterateBatch } from "./mutations/mutation-batch.js";
