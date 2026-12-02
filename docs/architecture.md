@@ -19,7 +19,7 @@ sequenceDiagram
   else CAS rejected
     T->>T: Validate against latest generation and retry if compatible
   else response lost
-    T-->>T: Outcome unknown; reconcile before retrying business action
+    T-->>T: Outcome unknown - reconcile before retrying business action
   end
 ```
 
@@ -31,9 +31,80 @@ Documents and primary/secondary index roots are committed together. The B+ tree 
 
 Transactions read a captured snapshot and see their own staged writes. Optimistic transactions are the default; conflict checks cover observed dependencies and writes, with conservative conflicts for predicates. Do not assume unrestricted serializability, range locks, or that an arbitrary external side effect is rolled back. Pessimistic record ownership uses leases and fencing, not general predicate locks. Schema changes and foreign-key effects are validated during commit. The ORM maps decorated entities and relations onto Core; NestJS supplies injected repositories and transaction context. Their setup and lifetime rules are in their package READMEs.
 
+### Copy-on-write B+ tree
+
+```mermaid
+flowchart LR
+  Old[Old root] --> OldBranch[Old branch]
+  OldBranch --> Shared[Unchanged leaf]
+  OldBranch --> OldLeaf[Old leaf]
+  New[New root] --> NewBranch[New branch]
+  NewBranch --> Shared
+  NewBranch --> NewLeaf[Replacement leaf]
+```
+
+An update writes replacement nodes on the changed path; the old root remains readable by snapshots. Splits and merges can replace additional nodes. Index verification checks the resulting structure and document/index consistency.
+
+### Query execution
+
+```mermaid
+flowchart LR
+  Query[Logical query] --> Validate[Validate]
+  Validate --> Plan[Rule-based planner]
+  Plan -->|select access path| Compile[Compile physical plan]
+  Compile --> Execute[Execute and filter]
+  Execute --> Result[Projection and results]
+```
+
+The selected path depends on the predicate and available indexes; sorting, pagination and resource budgets apply where required. An index is not guaranteed for every query.
+
+### ORM and NestJS transactions
+
+```mermaid
+sequenceDiagram
+  participant Service as Nest provider
+  participant Context as Transaction context
+  participant ORM as ORM repository
+  participant Core as Core transaction
+  Service->>Context: Invoke transactional method
+  Context->>Core: Start or join by propagation
+  Service->>ORM: Read or mutate
+  ORM->>Core: Use transaction-scoped operations
+  Context->>Core: Commit or roll back
+```
+
+Transactions cover Duraxis operations, not external side effects. Propagation and provider lifecycle restrictions are described in the NestJS package guide.
+
 ## Recovery and maintenance
 
-Core commit records link published generations and support history verification and commit-status lookup. This is distinct from the disk driver's physical checksummed journal (write-ahead log), which recovers local storage operations on open. Recovery cannot prove a timed-out remote write failed. Checkpoints and reachability-based garbage collection require appropriate exclusive ownership; destructive shared-storage GC is unsupported because remote snapshot reachability is not established. See [production hardening](PRODUCTION-HARDENING.md).
+Core commit records link published generations and support history verification and commit-status lookup. This is distinct from the disk driver's physical checksummed journal (write-ahead log), which recovers local storage operations on open. Recovery cannot prove a timed-out remote write failed. Checkpoints and reachability-based garbage collection require appropriate exclusive ownership; destructive shared-storage GC is unsupported because remote snapshot reachability is not established. See [production hardening](production-hardening.md).
+
+### Snapshot reachability and garbage collection
+
+```mermaid
+flowchart TD
+  Head[Published head] --> Roots[Manifest and index roots]
+  Snapshot[Protected local snapshots] --> Roots
+  Roots --> Reachable[Reachable immutable objects]
+  Scan[Reachability scan] --> Reachable
+  Scan --> Candidates[Unreachable candidates]
+  Candidates --> Delete[Delete when supported and safe]
+```
+
+The diagram is a logical view; snapshots can have different roots. Shared-storage destructive GC is disabled because remote snapshots cannot yet be proven reachable. Ownership cleanup is separate from object deletion.
+
+### Migration lifecycle
+
+```mermaid
+flowchart LR
+  Model[Entity schema or manual migration] --> Generate[Create migration and snapshot]
+  Generate --> Review[Review and commit]
+  Review --> Apply[Apply before startup]
+  Apply --> Check[Check history and schema]
+  Check --> Start[Start application]
+```
+
+Migrations and their history are transactional, but deployment coordination and stopping incompatible writers remain operational responsibilities. See the migrations and CLI package guides.
 
 ## Driver boundaries
 

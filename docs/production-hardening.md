@@ -4,7 +4,7 @@ Duraxis is early-stage. This guide describes controls present in the implementat
 
 ## Storage and failure handling
 
-Read [engine and storage architecture](ARCHITECTURE.md) and the chosen driver README. Memory is volatile. Disk requires exclusive directory ownership; inspect the driver's reported durability and follow its documented recovery procedure after a crash. S3 requires conditional object semantics, correct bucket permissions and a stable prefix. S3-compatible services must be independently verified. Restrict access to the backing directory or bucket: checksums and namespaces are not authentication or tenant isolation against direct storage writers.
+Read [engine and storage architecture](architecture.md) and the chosen driver README. Memory is volatile. Disk requires exclusive directory ownership; inspect the driver's reported durability and follow its documented recovery procedure after a crash. S3 requires conditional object semantics, correct bucket permissions and a stable prefix. S3-compatible services must be independently verified. Restrict access to the backing directory or bucket: checksums and namespaces are not authentication or tenant isolation against direct storage writers.
 
 A failed conditional publish and a timed-out publish have different meanings. Handle `CommitOutcomeUnknownError` by retaining the transaction identity and using the documented outcome/status APIs; an unknown status is not proof of rollback. Do not blindly replay non-idempotent business actions. The distributed lease recovery option requires an explicit clock-skew assumption; review [distributed concurrency](distributed-concurrency.md) before enabling it.
 

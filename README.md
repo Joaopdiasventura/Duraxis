@@ -2,7 +2,7 @@
 
 Duraxis is a modular embedded database engine for Node.js, written in TypeScript. It separates an object storage contract and drivers from a transactional document engine, an optional ORM, migrations, and NestJS integration. Immutable indexes and conditional publication permit cooperating instances to use shared storage without a separate database server.
 
-Duraxis is **early-stage software** (`0.x`): APIs and persisted formats may change, and production readiness depends on your driver, workload, failure model, and operational controls. Evaluate recovery and backups before relying on it for important data. See [production hardening](docs/PRODUCTION-HARDENING.md) and [distributed concurrency](docs/distributed-concurrency.md).
+Duraxis is **early-stage software** (`0.x`): APIs and persisted formats may change, and production readiness depends on your driver, workload, failure model, and operational controls. Evaluate recovery and backups before relying on it for important data. See [production hardening](docs/production-hardening.md) and [distributed concurrency](docs/distributed-concurrency.md).
 
 ## Architecture
 
@@ -48,12 +48,12 @@ import { MemoryStorageDriver } from "@duraxis/storage-memory";
 const database = new DuraxisDatabase({ storage: new MemoryStorageDriver() });
 await database.defineCollection({
   name: "users",
-  fields: { email: { type: "string", required: true } },
+  fields: { id: { type: "string", primary: true }, email: { type: "string", required: true } },
   allowAdditionalFields: false,
   indexes: [{ name: "email", unique: true, field: "email" }],
 });
-await database.transaction((tx) => {
-  tx.putDocument("users", "user-1", { email: "user@example.com" });
+await database.transaction(async (tx) => {
+  await tx.insertDocument("users", { id: "user-1", email: "user@example.com" });
 });
 const user = await database.getDocument("users", "user-1");
 await database.close();
@@ -63,7 +63,7 @@ The memory driver is volatile. Use the disk or S3 package when persistence is re
 
 ## Documentation and contributing
 
-Start with the [documentation index](docs/README.md), [test guide](docs/TESTING.md), and [benchmark guide](benchmarks/README.md). For local development use Node.js from `.node-version` and pnpm 12.16.1:
+Start with the [documentation index](docs/README.md), [test guide](docs/testing.md), and [benchmark guide](benchmarks/README.md). For local development use Node.js from `.node-version` and pnpm 12.16.1:
 
 ```bash
 pnpm install --frozen-lockfile
@@ -74,4 +74,4 @@ pnpm test:run
 pnpm pack:check:built
 ```
 
-Releases use independent Changesets; see the [release guide](docs/RELEASING.md). Licensed under [ISC](LICENSE).
+Releases use independent Changesets; see the [release guide](docs/releasing.md). Licensed under [ISC](LICENSE).
