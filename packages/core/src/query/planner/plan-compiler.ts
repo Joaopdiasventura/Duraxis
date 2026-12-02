@@ -20,6 +20,9 @@ import { BatchedIndexJoin } from "../executor/operators/batched-index-join.js";
 import { Filter } from "../executor/operators/operators.js";
 import { planJoins } from "../model/join-schema.js";
 import { validateQuery } from "../validation/query-validator.js";
+import { physicalAggregation, safeAggregateAccess } from "./aggregation-planner.js";
+import { drivingPredicate } from "../model/join-schema.js";
+import { IndexOnlyAccess } from "../executor/operators/index-only.js";
 
 export class PlanCompiler {
   public compile(
@@ -49,6 +52,43 @@ export class PlanCompiler {
 
     let operator = this.access(plan.access, schema, 0, new Set());
 
+    if (plan.aggregation) {
+      const query = {
+        collection: plan.collection,
+        alias: plan.alias,
+        joins: plan.joins,
+        where: plan.residualPredicate,
+        aggregation: plan.aggregation,
+        orderBy: plan.requiredOrdering,
+        limit: plan.limit,
+      };
+
+      validateQuery(query, catalog);
+
+      const where = drivingPredicate(query.where, query.alias ?? query.collection);
+
+      if (!safeAggregateAccess(plan.access, schema, where))
+        throw new Error("Unsafe aggregation index population");
+
+      const expected = physicalAggregation(query, schema, plan.access, where);
+
+      if (
+        expected.strategy !== plan.aggregation.strategy ||
+        expected.inputIndexOnly !== plan.aggregation.inputIndexOnly ||
+        (expected.inputIndexOnly && (plan.joins ?? []).every((join) => join.indexOnly)) !==
+          plan.aggregation.indexOnly ||
+        JSON.stringify(expected.groupOrder) !== JSON.stringify(plan.aggregation.groupOrder)
+      )
+        throw new Error("Invalid physical aggregation strategy or coverage");
+
+      if (plan.aggregation.inputIndexOnly)
+        operator = new IndexOnlyAccess(
+          plan.access,
+          operator,
+          plan.accessPolicy === "require-index",
+        );
+    }
+
     if (plan.drivingPredicate)
       operator = new Filter(operator, plan.drivingPredicate, plan.collection);
 
@@ -59,6 +99,9 @@ export class PlanCompiler {
         joins: plan.joins,
         joinBatchSize: plan.joins?.[0]?.batchSize,
         joinCacheEntries: plan.joins?.[0]?.cacheEntries,
+        ...(plan.aggregation
+          ? { aggregation: plan.aggregation, where: plan.residualPredicate }
+          : {}),
       },
       catalog,
     );
@@ -72,7 +115,8 @@ export class PlanCompiler {
         physical.strategy !== "batched-index-join" ||
         physical.batchSize !== join.batchSize ||
         physical.cacheEntries !== join.cacheEntries ||
-        physical.sourceCollection !== join.sourceCollection
+        physical.sourceCollection !== join.sourceCollection ||
+        physical.indexOnly !== join.indexOnly
       )
         throw new Error("Invalid physical join index");
 

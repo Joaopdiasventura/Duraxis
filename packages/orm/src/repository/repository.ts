@@ -572,10 +572,7 @@ export class Repository<TEntity extends object> {
   ): Promise<number> {
     const query = this.#queryMapper.map(options);
 
-    let count = 0;
-    for await (const _row of this.sourceQuery(query, options.signal)) count++;
-
-    return count;
+    return this.aggregateCount(query, options.signal);
   }
 
   public createQueryBuilder<A extends string = "root">(
@@ -604,13 +601,11 @@ export class Repository<TEntity extends object> {
           });
           return explainMutationPlan(explained.plan, operation, !!lock);
         },
+        streamRaw: (query, signal) => this.streamRaw(query, signal),
+        rawMany: (query, signal) => this.rawMany(query, signal),
         queryRows: (query, signal) => this.queryRows(query, signal),
         queryPage: (query, signal) => this.queryPage(query, signal),
-        count: async (query, signal) => {
-          let count = 0;
-          for await (const _row of this.sourceQuery(query, signal)) count++;
-          return count;
-        },
+        count: (query, signal) => this.aggregateCount(query, signal),
         hydrate: (row) => this.hydrate(row),
         explain: (query) => this.runtime.database.explain(query),
       },
@@ -644,6 +639,57 @@ export class Repository<TEntity extends object> {
     return graph.joins.length
       ? { ...query, alias: graph.rootAlias, joins: graph.joins, resultMode: "roots" }
       : query;
+  }
+
+  private streamRaw(
+    query: LogicalQuery,
+    signal?: AbortSignal,
+  ): AsyncIterable<import("@duraxis/core").RawRow> {
+    this.runtime.assertUsable();
+    return (this.runtime.transaction ?? this.runtime.database).queryRaw(query, { signal });
+  }
+
+  private async rawMany(
+    query: LogicalQuery,
+    signal?: AbortSignal,
+  ): Promise<readonly import("@duraxis/core").RawRow[]> {
+    const result: import("@duraxis/core").RawRow[] = [];
+
+    const memory =
+      this.runtime.database.createMaterializationBudget<import("@duraxis/core").RawRow>();
+
+    try {
+      for await (const row of this.streamRaw(query, signal)) {
+        memory.add(row);
+        result.push(row);
+      }
+
+      return result;
+    } finally {
+      memory.close();
+    }
+  }
+
+  private async aggregateCount(query: LogicalQuery, signal?: AbortSignal): Promise<number> {
+    const expression: import("@duraxis/core").AggregateExpression = query.joins?.length
+      ? { type: "aggregate", function: "countDistinct", field: "$id" }
+      : { type: "aggregate", function: "count", field: undefined };
+
+    for await (const row of this.streamRaw(
+      {
+        ...query,
+        resultMode: undefined,
+        limit: undefined,
+        cursor: undefined,
+        projection: undefined,
+        orderBy: undefined,
+        aggregation: { select: [{ alias: "count", expression }], groupBy: [] },
+      },
+      signal,
+    ))
+      return row.count as number;
+
+    return 0;
   }
 
   private async queryRows(query: LogicalQuery, signal?: AbortSignal): Promise<readonly QueryRow[]> {

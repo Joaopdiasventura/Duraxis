@@ -8,7 +8,7 @@ import { StorageKeyManager } from "../../security/storage-key-manager.js";
 
 import type { BPlusTreeNode, BPlusTreeNodeIO, NodeId } from "./bptree-node.js";
 
-import { decodeNode, encodeNode } from "./bptree-codec.js";
+import { decodeNode, encodeNode, MAX_NODE_BYTES } from "./bptree-codec.js";
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 
@@ -39,7 +39,7 @@ export class BPlusTreeNodeStore implements BPlusTreeNodeIO {
   public async read(ref: NodeId): Promise<BPlusTreeNode> {
     this.validateReference(ref);
 
-    const stored = await this.storage.get(ref);
+    const stored = await this.storage.get(ref, { maxBytes: MAX_NODE_BYTES });
 
     if (!stored) throw new Error(`Missing B+tree node: ${ref}`);
 

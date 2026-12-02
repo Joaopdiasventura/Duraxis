@@ -117,3 +117,7 @@ String length limits are inclusive and count Unicode code points without truncat
 Limits must be non-negative safe integers. Numeric limits are inclusive and finite;
 `integer: true` uses `Number.isInteger()`, without rounding or clamping. All constraints
 apply to explicit, default, and generated values through Core validation.
+
+## Native aggregation
+
+Core exports declarative `count`, `countDistinct`, `sum`, `avg`, `min` and `max` expressions. Use `queryRaw` to stream raw records or `queryRawAll` to materialize within resource limits. Scalar, hash and ordered streaming operators share snapshot and transaction overlays with joins; covered index paths avoid persisted document reads. See [aggregation API, planning and semantics](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/aggregations.md).

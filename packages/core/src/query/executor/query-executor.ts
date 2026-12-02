@@ -8,6 +8,9 @@ import type { QueryContext } from "../context/query-context.js";
 import { compareIndexScalars } from "../../indexes/index-key.js";
 import { fieldDefinition, type IndexScalar } from "../../catalog/collection-schema.js";
 import type { QueryRow } from "./predicate.js";
+import { executeRaw, type AggregateFactory } from "./raw-executor.js";
+import type { RawRow } from "../model/aggregation.js";
+import type { PhysicalPlan } from "../planner/physical-plan.js";
 import { joinSchema } from "../model/join-schema.js";
 import { JoinedRoots } from "./operators/batched-index-join.js";
 import type { CollectionDefinition } from "../../catalog/collection-schema.js";
@@ -107,6 +110,36 @@ export interface QueryExecutorOptions {
 
 export class QueryExecutor {
   public constructor(private readonly options: QueryExecutorOptions = {}) {}
+
+  public raw(
+    context: QueryContext,
+    query: LogicalQuery,
+    source: QueryOperator,
+    plan: PhysicalPlan,
+    factory?: AggregateFactory,
+  ): AsyncIterable<RawRow> {
+    if (!plan.aggregation || !query.aggregation)
+      throw new Error("Raw execution requires an aggregation plan");
+
+    if (
+      !["scalar", "hash", "stream", "projection"].includes(plan.aggregation.strategy) ||
+      (plan.aggregation.strategy === "scalar" && query.aggregation.groupBy.length) ||
+      (plan.aggregation.strategy === "projection" &&
+        (query.aggregation.groupBy.length ||
+          query.aggregation.select.some((selection) => selection.expression.type !== "field")))
+    )
+      throw new Error("Incompatible physical aggregation strategy");
+
+    return executeRaw(
+      context,
+      query,
+      source,
+      plan.aggregation,
+      plan.requiresSort,
+      this.options.maxSortRowsInMemory,
+      factory,
+    );
+  }
 
   public access(path: AccessPath): QueryOperator {
     switch (path.type) {
@@ -225,6 +258,9 @@ export class QueryExecutor {
     query: LogicalQuery,
     source: QueryOperator,
   ): AsyncIterable<QueryRow> {
+    if (query.aggregation)
+      throw new Error("Aggregate queries require raw execution; entity hydration is incompatible");
+
     let operator = this.semanticPipeline(context, query, source);
     if (query.projection) operator = new Projection(operator, query.projection);
     return operator.execute(context);
@@ -235,6 +271,9 @@ export class QueryExecutor {
     query: LogicalQuery,
     source: QueryOperator,
   ): Promise<QueryPage> {
+    if (query.aggregation)
+      throw new Error("Aggregate queries do not support entity or cursor pagination");
+
     if (query.joins?.length && query.resultMode !== "roots")
       throw new Error("Joined cursor pagination requires resultMode roots");
 

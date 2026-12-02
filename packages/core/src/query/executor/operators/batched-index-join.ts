@@ -112,6 +112,46 @@ export class BatchedIndexJoin implements QueryOperator {
       operator: BatchedIndexJoin,
       batch: readonly QueryRow[],
     ): AsyncIterable<QueryRow> {
+      if (operator.join.indexOnly && batch.length === 1 && operator.join.index !== "$primary") {
+        const row = batch[0]!,
+          values = keyFor(row, false);
+
+        let found = false;
+
+        if (values) {
+          const cached = cache.get(identity(values));
+
+          if (cached) {
+            for (const target of cached.rows) {
+              context.assertActive();
+              found = true;
+
+              yield bind(row, target);
+            }
+          } else
+            for await (const target of context.lookupMany(
+              operator.join.collection,
+              operator.join.index,
+              [values],
+              true,
+            )) {
+              context.assertActive();
+
+              if (
+                operator.join.on &&
+                !evaluatePredicate(targetSchema, target.document, operator.join.on, target.id)
+              )
+                continue;
+
+              found = true;
+              yield bind(row, target);
+            }
+        }
+
+        if (!found && operator.join.type === "left") yield bind(row, null);
+        return;
+      }
+
       const keys = new Map<string, readonly IndexScalar[]>();
 
       for (const row of batch) {
@@ -138,6 +178,7 @@ export class BatchedIndexJoin implements QueryOperator {
         operator.join.collection,
         operator.join.index,
         missing,
+        operator.join.indexOnly,
       )) {
         context.assertActive();
 

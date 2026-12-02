@@ -32,3 +32,10 @@ node benchmarks/run.mjs validation paths mutations concurrency
 ```
 
 The paths suite enforces at least 10 iterations. Smoke settings establish that scripts execute, not meaningful performance baselines. The concurrency suite uses its own fixed arguments in the runner. Raw results can contain operational details; review artifacts before sharing.
+
+## Aggregation matrix
+
+`node benchmarks/run.mjs aggregations` is opt-in and compares manual JavaScript, scalar, hash, stream and index-only aggregation. Defaults cover 1K, 100K and 1M records, cardinalities 10/1000, 0/1024-byte payloads and selectivities 1/0.01. Configure `BENCH_SIZES`, `BENCH_CARDINALITIES`, `BENCH_DOCUMENT_BYTES`, `BENCH_SELECTIVITIES`, `BENCH_REPEATS`, `BENCH_WARMUP`, `BENCH_DRIVER=memory|disk|s3` and `BENCH_OUTPUT_DIR`. The full default matrix is expensive. Seed time is reported separately.
+
+Manual and document-producing operators use the same planned access path; index-only uses the covered plan. Each result is checked for equality. Measurements include p50/p95/p99, throughput, CPU, 5ms-sampled peak heap/RSS, storage reads/bytes, entries examined, documents fetched and time to first result. Fully covered cases assert zero persisted documents fetched. Cache state is query-local; OS/provider caches are uncontrolled. Live S3 requires the existing explicit integration opt-in and bucket and retains its unique prefix. S3 storage-operation counts are logical driver calls, not HTTP retry counts. See [aggregation measurements and limitations](../docs/aggregation-benchmarks-2026-12-02.md).
+`node benchmarks/run.mjs aggregation-operators` isolates ordered grouping CPU with a generated input stream and no persisted I/O. Configure `BENCH_SIZE`, a single `BENCH_CARDINALITIES` value and `BENCH_REPEATS`; optional `BASELINE_CORE_PATH` loads a prior built Core module. Results include build hashes and exact result checks. This suite is also opt-in.

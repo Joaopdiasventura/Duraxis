@@ -1,0 +1,136 @@
+{
+  "date": "2026-12-02",
+  "note": "Local exploratory before/after StreamAggregate CPU investigation; no persisted I/O. Before bundle was an uncommitted implementation snapshot. Full I/O benchmark timing is a separate measurement.",
+  "runs": [
+    {
+      "size": 1000000,
+      "cardinality": 1000,
+      "repeats": 5,
+      "storage": "synthetic ordered input; no persisted records",
+      "baselineSha256": "b103de9a1be25e23037f28b2e0e314fcee6d580e6aa681da8184b2b824c94b3d",
+      "currentSha256": "3d8127891b3c4a55d8b0b665a5ae22c246a7eab1c61ebb3f3e03f08883dac6e5"
+    },
+    {
+      "strategy": "before",
+      "p50": 3462.176599999999,
+      "samples": [
+        {
+          "latencyMs": 4195.8436,
+          "timeToFirstResultMs": 2.510099999999966,
+          "cpu": {
+            "user": 4547000,
+            "system": 156000
+          },
+          "groups": 1000,
+          "n": 1000000,
+          "total": 49999950
+        },
+        {
+          "latencyMs": 4183.535400000001,
+          "timeToFirstResultMs": 7.110800000000381,
+          "cpu": {
+            "user": 4547000,
+            "system": 141000
+          },
+          "groups": 1000,
+          "n": 1000000,
+          "total": 49999950
+        },
+        {
+          "latencyMs": 3393.0739999999987,
+          "timeToFirstResultMs": 7.116299999999683,
+          "cpu": {
+            "user": 3437000,
+            "system": 219000
+          },
+          "groups": 1000,
+          "n": 1000000,
+          "total": 49999950
+        },
+        {
+          "latencyMs": 3090.2435000000023,
+          "timeToFirstResultMs": 6.197500000000218,
+          "cpu": {
+            "user": 3266000,
+            "system": 156000
+          },
+          "groups": 1000,
+          "n": 1000000,
+          "total": 49999950
+        },
+        {
+          "latencyMs": 3462.176599999999,
+          "timeToFirstResultMs": 4.969900000000052,
+          "cpu": {
+            "user": 3781000,
+            "system": 187000
+          },
+          "groups": 1000,
+          "n": 1000000,
+          "total": 49999950
+        }
+      ]
+    },
+    {
+      "strategy": "current",
+      "p50": 414.7654000000002,
+      "samples": [
+        {
+          "latencyMs": 372.85949999999866,
+          "timeToFirstResultMs": 0.9664000000011583,
+          "cpu": {
+            "user": 391000,
+            "system": 0
+          },
+          "groups": 1000,
+          "n": 1000000,
+          "total": 49999950
+        },
+        {
+          "latencyMs": 362.15320000000065,
+          "timeToFirstResultMs": 1.6103000000002794,
+          "cpu": {
+            "user": 375000,
+            "system": 0
+          },
+          "groups": 1000,
+          "n": 1000000,
+          "total": 49999950
+        },
+        {
+          "latencyMs": 414.7654000000002,
+          "timeToFirstResultMs": 1.949799999998504,
+          "cpu": {
+            "user": 438000,
+            "system": 0
+          },
+          "groups": 1000,
+          "n": 1000000,
+          "total": 49999950
+        },
+        {
+          "latencyMs": 430.71630000000005,
+          "timeToFirstResultMs": 2.1551999999974214,
+          "cpu": {
+            "user": 422000,
+            "system": 32000
+          },
+          "groups": 1000,
+          "n": 1000000,
+          "total": 49999950
+        },
+        {
+          "latencyMs": 536.152100000003,
+          "timeToFirstResultMs": 0.9796000000023923,
+          "cpu": {
+            "user": 516000,
+            "system": 15000
+          },
+          "groups": 1000,
+          "n": 1000000,
+          "total": 49999950
+        }
+      ]
+    }
+  ]
+}

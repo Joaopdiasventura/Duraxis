@@ -54,12 +54,17 @@ flowchart LR
   Plan -->|select access path| Compile[Compile physical plan]
   Compile --> Drive[Driving access and root predicates]
   Drive --> Join[Native batched index join stages]
-  Join --> Execute[Residual filter and optional root aggregation]
-  Execute --> Order[Ordering and cursor pagination]
-  Order --> Result[Projection and results]
+  Join --> Execute[Residual WHERE]
+  Execute --> Entity[Distinct roots and entity pagination]
+  Execute --> Aggregate[Scalar, hash or stream aggregate]
+  Aggregate --> Having[HAVING and raw ordering]
+  Having --> Raw[Limit and raw projection]
+  Entity --> Result[Entity projection and results]
 ```
 
 The selected driving path depends on the predicate and available indexes; sorting, pagination and resource budgets apply where required. Join targets require a usable primary or secondary index prefix. All join stages share a captured snapshot, transaction overlay and query page cache. ORM relation loading compiles to these Core operators. See [native joins](batched-index-joins.md) for cardinality, hydration, locking and memory semantics.
+
+Raw aggregations preserve joined row cardinality and can decode covered index entries without fetching documents. Their bounded operators share resource and snapshot ownership with entity queries. See [native aggregation](aggregations.md) for planning proofs, value semantics and restrictions.
 
 ### ORM and NestJS transactions
 

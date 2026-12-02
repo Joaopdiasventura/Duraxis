@@ -11,9 +11,15 @@ const suites = {
   paths: ["--expose-gc", "benchmarks/document-paths.mjs"],
   mutations: ["benchmarks/mutations.mjs"],
   joins: ["--expose-gc", "benchmarks/joins.mjs"],
+  aggregations: ["--expose-gc", "benchmarks/aggregations.mjs"],
+  "aggregation-operators": ["--expose-gc", "benchmarks/aggregation-operators.mjs"],
   concurrency: ["scripts/stress/concurrency-baseline.mjs", "50", "4", "optimistic"],
 };
-const selected = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(suites);
+const selected = process.argv.slice(2).length
+  ? process.argv.slice(2)
+  : Object.keys(suites).filter(
+      (suite) => !["aggregations", "aggregation-operators"].includes(suite),
+    );
 if (selected.some((suite) => !Object.hasOwn(suites, suite)))
   throw new Error(`Choose suites: ${Object.keys(suites).join(", ")}`);
 const repetitions = Number(process.env.BENCH_RUN_REPETITIONS ?? 1);
@@ -39,6 +45,11 @@ const configKeys = [
   "BENCH_TAG_FANOUT",
   "BENCH_BATCHES",
   "BENCH_WORKLOAD",
+  "BENCH_MODE",
+  "BENCH_WARMUP",
+  "BENCH_CARDINALITIES",
+  "BENCH_DOCUMENT_BYTES",
+  "BENCH_SELECTIVITIES",
   "BENCH_LABEL",
   "BENCH_CORE_PATH",
   "BASELINE_CORE_PATH",

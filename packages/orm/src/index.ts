@@ -25,6 +25,8 @@ export { DuraxisORM } from "./database/duraxis-orm.js";
 export type { DuraxisOrmOptions } from "./database/orm-options.js";
 export { Repository } from "./repository/repository.js";
 export { QueryBuilder } from "./query/query-builder.js";
+export { count, countDistinct, sum, avg, min, max } from "@duraxis/core";
+export type { AggregateExpression, AggregateFunction, RawRow } from "@duraxis/core";
 export { OrmTransactionManager } from "./transactions/orm-transaction.js";
 export type { TransactionContext } from "./transactions/transaction-context.js";
 

@@ -10,6 +10,86 @@ class User {
 }
 
 export function defineDatabaseScenarios(fixture: () => () => S3StorageDriver): void {
+  it("aggregates covered entries and transaction overlays without S3 document GETs", async () => {
+    const storage = fixture()(),
+      db = new DuraxisDatabase({ storage });
+    const get = storage.get.bind(storage);
+    let documentReads = 0;
+    storage.get = async (key, options) => {
+      if (key.includes("/objects/")) documentReads++;
+      return get(key, options);
+    };
+    try {
+      await db.defineCollection({
+        name: "aggregate_entries",
+        fields: {
+          id: { type: "number", primary: true },
+          owner: { type: "number", required: true },
+          amount: { type: "number", required: true, nullable: true },
+        },
+        indexes: [
+          {
+            name: "owner_amount",
+            unique: false,
+            fields: [
+              { field: "owner", order: "DESC" },
+              { field: "amount", order: "ASC" },
+            ],
+          },
+        ],
+      });
+      await db.transaction(async (tx) => {
+        for (const id of [1, 2, 3, 4])
+          await tx.insertDocument("aggregate_entries", {
+            id,
+            owner: id % 2,
+            amount: id === 4 ? null : id,
+          });
+      });
+      const query = {
+        collection: "aggregate_entries",
+        aggregation: {
+          groupBy: ["owner"],
+          select: [
+            { alias: "owner", expression: { type: "field" as const, field: "owner" } },
+            {
+              alias: "n",
+              expression: {
+                type: "aggregate" as const,
+                function: "count" as const,
+                field: undefined,
+              },
+            },
+            {
+              alias: "total",
+              expression: { type: "aggregate" as const, function: "sum" as const, field: "amount" },
+            },
+          ],
+        },
+        orderBy: [{ field: "owner", direction: "ASC" as const }],
+      };
+      documentReads = 0;
+      expect(await db.queryRawAll(query)).toEqual([
+        { owner: 0, n: 2, total: 2 },
+        { owner: 1, n: 2, total: 4 },
+      ]);
+      expect(documentReads).toBe(0);
+      await db.transaction(async (tx) => {
+        await tx.upsertDocument("aggregate_entries", { id: 1, owner: 0, amount: 10 });
+        await tx.deleteDocument("aggregate_entries", 2);
+        documentReads = 0;
+        const rows = [];
+        for await (const row of tx.queryRaw(query)) rows.push(row);
+        expect(rows).toEqual([
+          { owner: 0, n: 2, total: 10 },
+          { owner: 1, n: 1, total: 3 },
+        ]);
+        expect(documentReads).toBe(0);
+      });
+    } finally {
+      await db.close();
+    }
+  });
   it("executes native multi-stage indexed joins with transaction overlays on S3", async () => {
     const db = new DuraxisDatabase({ storage: fixture()() });
     try {

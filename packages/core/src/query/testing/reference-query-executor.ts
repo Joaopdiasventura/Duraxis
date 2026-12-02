@@ -4,6 +4,9 @@ import {
   type QueryPage,
 } from "../executor/query-executor.js";
 import type { QueryRow } from "../executor/predicate.js";
+import type { RawRow } from "../model/aggregation.js";
+import { ReferenceAggregate } from "./reference-aggregate.js";
+import { RuleBasedPlanner } from "../planner/rule-based-planner.js";
 import type { LogicalQuery, LogicalJoin } from "../model/query.js";
 import type { QueryContext } from "../context/query-context.js";
 import { CollectionScan, type QueryOperator } from "../executor/operators/operators.js";
@@ -105,6 +108,17 @@ export class ReferenceQueryExecutor {
 
   public execute(context: QueryContext, query: LogicalQuery): AsyncIterable<QueryRow> {
     return this.executor.execute(context, query, this.source(query));
+  }
+  public raw(context: QueryContext, query: LogicalQuery): AsyncIterable<RawRow> {
+    const plan = new RuleBasedPlanner().plan(query, context.catalog, context.limits);
+
+    return this.executor.raw(
+      context,
+      query,
+      this.source(query),
+      { ...plan, requiresSort: !!query.orderBy?.length },
+      (input, schema) => new ReferenceAggregate(input, query.aggregation!, schema),
+    );
   }
 
   public page(context: QueryContext, query: LogicalQuery): Promise<QueryPage> {

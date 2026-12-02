@@ -5,6 +5,7 @@ import { validateQuery } from "../validation/query-validator.js";
 import { drivingPredicate, planJoins } from "../model/join-schema.js";
 import { AccessPathEnumerator, type AccessCandidate } from "./access-path-enumerator.js";
 import type { PhysicalPlan } from "./physical-plan.js";
+import { chooseAggregateAccess, physicalAggregation } from "./aggregation-planner.js";
 
 function deepFreeze<T>(value: T): T {
   if (value && typeof value == "object" && !Object.isFrozen(value)) {
@@ -48,7 +49,8 @@ export class RuleBasedPlanner {
     const rootField = (field: string) =>
       field.startsWith(`${rootAlias}.`) ? field.slice(rootAlias.length + 1) : field;
 
-    const pushed = joins.length ? drivingPredicate(query.where, rootAlias) : query.where;
+    const pushed =
+      joins.length || query.aggregation ? drivingPredicate(query.where, rootAlias) : query.where;
 
     const accessQuery = joins.length
       ? {
@@ -60,12 +62,41 @@ export class RuleBasedPlanner {
         }
       : query;
 
-    const selected = this.choose(accessQuery, schema, pushed);
+    const inputQuery = query.aggregation
+      ? {
+          ...accessQuery,
+          where: pushed,
+          orderBy: undefined,
+          limit: undefined,
+          projection: undefined,
+        }
+      : accessQuery;
+
+    const selected = query.aggregation
+      ? chooseAggregateAccess(
+          query,
+          schema,
+          [
+            this.choose(inputQuery, schema, pushed),
+            ...this.enumerator.enumerate(inputQuery, schema, pushed),
+          ],
+          pushed,
+        )
+      : this.choose(accessQuery, schema, pushed);
+
+    const aggregation = query.aggregation
+      ? physicalAggregation(query, schema, selected.access, pushed)
+      : undefined;
+
+    if (aggregation)
+      Object.assign(aggregation, {
+        indexOnly: aggregation.inputIndexOnly && joins.every((join) => join.indexOnly),
+      });
 
     if (query.accessPolicy === "require-index") assertIndexedAccess(selected.access);
     const required = query.orderBy ?? [];
 
-    const requiresSort =
+    let requiresSort =
       required.length > 0 &&
       (!selected.access.deterministicOrdering ||
         selected.access.producedOrdering.length != required.length ||
@@ -74,10 +105,34 @@ export class RuleBasedPlanner {
             item.field != required[index]!.field || item.direction != required[index]!.direction,
         ));
 
+    if (aggregation) {
+      const resultOrder = aggregation.groupOrder.map((order) => ({
+        ...order,
+        field:
+          aggregation.select.find(
+            (selection) =>
+              selection.expression.type === "field" && selection.expression.field === order.field,
+          )?.alias ?? "",
+      }));
+
+      requiresSort =
+        required.length > 0 &&
+        !(
+          aggregation.strategy === "stream" &&
+          required.length <= resultOrder.length &&
+          required.every(
+            (order, i) =>
+              order.field === resultOrder[i]!.field &&
+              order.direction === resultOrder[i]!.direction,
+          )
+        );
+    }
+
     return deepFreeze({
       format: 1,
       accessPolicy: query.accessPolicy ?? "allow-scan",
       collection: query.collection,
+      ...(aggregation ? { aggregation, ...(query.alias ? { alias: query.alias } : {}) } : {}),
       ...(query.resultMode ? { resultMode: query.resultMode } : {}),
       ...(joins.length
         ? {
