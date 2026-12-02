@@ -143,7 +143,7 @@ Declare serviços em `providers` do módulo consumidor e registre entidades com 
 Para conexões nomeadas, explicite `connectionName` no decorator transacional. Chamadas por
 `this` aplicam as opções do método interno, inclusive propagação e regras de rollback.
 
-Veja a [decisão de arquitetura](../../docs/NESTJS_TRANSACTIONS.md) para a análise do ciclo de vida.
+See [distributed concurrency](../../docs/distributed-concurrency.md) for transaction lifecycle and ownership details.
 
 Transações declarativas dependem de metadados e inicialização do Nest; o pacote não é marcado
 como livre de efeitos colaterais. Ele não adiciona coordenação distribuída. Requer Node.js
