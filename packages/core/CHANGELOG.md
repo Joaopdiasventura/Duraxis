@@ -1,5 +1,23 @@
 # @duraxis/core changelog
 
+## 1.0.0
+
+### Major Changes
+
+- 6fbcb83: Add native scalar, hash and ordered streaming aggregation with typed declarative expressions, raw rows, HAVING, result-alias ordering and bounded raw terminals. Plan covered primary/secondary and batched join index reads without fetching persisted documents, preserving snapshot overlays and relational cardinality. Entity counts use native aggregation and retain distinct-root semantics.
+
+  Breaking changes: raw selections use explicit aliases and dedicated raw terminals; invalid aggregate/entity, mutation, lock and cursor combinations are rejected. Query resource limits include live aggregate groups and distinct entries. Index string encoding rejects unpaired UTF-16 surrogates to prevent lossy keys. NestJS transaction repository proxies replay raw query operations and bind their terminals to the current transaction.
+
+### Minor Changes
+
+- c671c64: Add native batched index joins with composite-prefix lookup traversal, bounded record-read concurrency and caches, shared snapshots and transaction overlays, root graph pagination, and join-aware explain output.
+
+  ORM query builders accumulate typed entity aliases and support inner/left relationship joins, nested and multiple joins, joined filters/order/projections, and explicit indexed equality joins. Repository relations now execute through one Core join query. Remove the public RelationLoader execution API. QueryBuilder's alias generic and mutation builder interfaces change. Joined pessimistic locking and joined mutation builders are rejected. Missing target indexes and indexes unavailable in the captured snapshot are rejected instead of scanning.
+
+  NestJS transaction-aware repositories preserve the root alias and replay join methods and batch/cache options against the resolved transaction repository.
+
+  Share versioned decorator metadata between ESM and CommonJS exports so mixed-module entities can be discovered and joined by packaged applications.
+
 ## 0.8.0
 
 ### Minor Changes
