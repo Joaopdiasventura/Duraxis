@@ -162,7 +162,7 @@ export function captureCursorKeyring(value: CursorKeyring): CursorKeyring {
     ...value,
     keys: Object.fromEntries(entries.map(([id, key]) => [id, storageDataView(key)])),
   });
-  
+
   return Object.freeze({
     ...ring,
     keys: Object.freeze(

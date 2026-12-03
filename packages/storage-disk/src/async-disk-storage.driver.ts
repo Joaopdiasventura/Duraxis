@@ -1074,7 +1074,7 @@ export class AsyncDiskStorageDriver implements StorageDriver {
       },
       () => this.fault("after-directory-create", context),
     );
-    
+
     this.durableDirectories.add(directory);
   }
 

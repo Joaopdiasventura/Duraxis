@@ -454,7 +454,7 @@ export class S3StorageDriver implements StorageDriver {
         yield entry;
       }
     }
-    
+
     if (batch.length)
       for (const entry of await inspect()) {
         options.signal?.throwIfAborted();

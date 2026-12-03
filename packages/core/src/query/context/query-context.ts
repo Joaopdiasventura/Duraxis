@@ -774,7 +774,7 @@ export class QueryContext {
       if (write.type != "put") continue;
 
       this.metrics.recordsExamined++;
-      
+
       const document = decodeDocument(write.data);
       const values: IndexScalar[] = [];
 
