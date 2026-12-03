@@ -91,7 +91,7 @@ export class SecondaryIndexOnlyRangeScan extends SecondaryIndexOnlyScan {
 export class LateMaterialization implements QueryOperator {
   public readonly name = "LateMaterialization";
   public readonly ordering;
-  
+
   public constructor(
     readonly input: QueryOperator,
     readonly collection: string,
@@ -101,13 +101,13 @@ export class LateMaterialization implements QueryOperator {
 
   public async *execute(context: QueryContext): AsyncIterable<QueryRow> {
     const scope = context.resources.child({});
-    
+
     const memory = scope.reserve({});
     const candidateMemory = scope.reserve({});
-    
+
     let candidateBytes = 0;
     let ids: PrimaryKeyValue[] = [];
-    
+
     const identity = (id: PrimaryKeyValue) =>
       id instanceof Date ? `d${id.getTime()}` : `${typeof id}:${id}`;
     async function* fetch(): AsyncIterable<QueryRow> {
