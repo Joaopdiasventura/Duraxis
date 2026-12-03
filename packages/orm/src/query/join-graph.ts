@@ -47,6 +47,28 @@ export class JoinGraph {
     const dot = path.indexOf(".");
     const alias = dot < 0 ? this.rootAlias : path.slice(0, dot);
 
+    const nullable = this.joins.some((join) => join.alias === alias && join.type === "left");
+
+    if (nullable && value === null && (operator === "eq" || operator === "ne"))
+      return {
+        type: "comparison" as const,
+        field: this.field(path),
+        operator: operator as "eq" | "ne",
+        value: null,
+      };
+
+    if (nullable && operator === "in" && Array.isArray(value) && value.includes(null)) {
+      const mapped = new QueryMapper(this.metadata(alias)).comparison(
+        dot < 0 ? path : path.slice(dot + 1),
+        operator,
+        value.filter((item) => item !== null),
+      );
+
+      if (mapped.type !== "in") throw new Error("Expected IN comparison");
+
+      return { ...mapped, field: this.field(path), values: [...mapped.values, null] };
+    }
+
     const predicate = new QueryMapper(this.metadata(alias)).comparison(
       dot < 0 ? path : path.slice(dot + 1),
       operator,

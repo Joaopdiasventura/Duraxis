@@ -573,6 +573,7 @@ export class Transaction {
       owns: (collection: string, id: PrimaryKeyValue) => boolean;
     },
   ): Promise<QueryPage> {
+    if (input.aggregation) throw new Error("Aggregate queries do not support pessimistic locking");
     if (input.joins?.length) throw new Error("Joined queries do not support pessimistic locking");
 
     const query = { ...structuredClone({ ...input, lock: undefined }), lock: input.lock };
@@ -885,6 +886,45 @@ export class Transaction {
     this.queryContexts.add(context);
 
     return context;
+  }
+
+  public queryRaw(
+    query: LogicalQuery,
+    options?: QueryExecutorOptions,
+  ): AsyncIterable<import("../query/model/aggregation.js").RawRow> {
+    if (query.lock || query.cursor)
+      throw new Error("Raw queries cannot use pessimistic locks or cursors");
+
+    const transaction = this;
+
+    const iterator = (async function* () {
+      transaction.assertActive();
+
+      const context = transaction.createQueryContext(query.accessPolicy);
+
+      context.bindCancellation(() => iterator.return(undefined));
+
+      let unbind = () => {};
+
+      try {
+        unbind = transaction.bindSignal(context, options?.signal);
+
+        const plan = transaction.planner.plan(query, context.catalog, context.limits);
+        const source = transaction.planCompiler.compile(plan, context.catalog);
+
+        yield* new QueryExecutor(transaction.queryOptions(options)).raw(
+          context,
+          query,
+          source,
+          plan,
+        );
+      } finally {
+        unbind();
+        context.close();
+      }
+    })();
+
+    return iterator;
   }
 
   public query(query: LogicalQuery, options?: QueryExecutorOptions): AsyncIterable<QueryRow>;

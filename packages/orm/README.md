@@ -67,3 +67,7 @@ Initialize the ORM before obtaining a repository. Memory storage is volatile. `c
 - `exportSchema` produces normalized schema definitions for migrations. `create` creates missing structures; `validate` checks existing schema; `validate-managed` also rejects unexpected indexes in managed collections. None automatically runs migrations.
 
 JSON columns accept standard JSON values, reject unsafe or unsupported JavaScript values, and update as whole values. They cannot be keys, indexes, scalar filters or sort fields. Constraints and defaults are validated by Core. For details see [document validation](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/document-validation.md), [configuration](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/cli-setup.md), and [production hardening](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/production-hardening.md).
+
+## Typed raw aggregation
+
+`repository.createQueryBuilder("comment").select("comment.nodeId", "nodeId").addSelect(count(), "count").groupBy("comment.nodeId").getRawMany()` infers the raw result fields. Import aggregate expressions from `@duraxis/orm`. Use `having` and `orderBy` with selected result aliases, or `streamRaw` for incremental results. Raw joins retain relational cardinality; entity `getCount()` still counts distinct roots. See [aggregation examples and limits](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/aggregations.md).

@@ -135,6 +135,25 @@ export { QueryExecutor } from "./query/executor/query-executor.js";
 export type { QueryPage, QueryExecutorOptions } from "./query/executor/query-executor.js";
 export { evaluatePredicate, compareRows } from "./query/executor/predicate.js";
 export type { QueryRow } from "./query/executor/predicate.js";
+export { count, countDistinct, sum, avg, min, max } from "./query/model/aggregation.js";
+export type {
+  RawRow,
+  RawSelection,
+  LogicalAggregation,
+  AggregateExpression,
+  AggregateFunction,
+  FieldExpression,
+  AggregateStrategy,
+} from "./query/model/aggregation.js";
+export {
+  ScalarAggregate,
+  HashAggregate,
+  StreamAggregate,
+  RawProjection,
+} from "./query/executor/operators/aggregate.js";
+export type { RawOperator } from "./query/executor/operators/aggregate.js";
+export { IndexOnlyAccess } from "./query/executor/operators/index-only.js";
+export { decodeSecondaryIndexKey } from "./indexes/index-key.js";
 export { BatchedIndexJoin, JoinedRoots } from "./query/executor/operators/batched-index-join.js";
 
 export {
@@ -177,6 +196,7 @@ export type {
   PhysicalAccess,
   PhysicalPlan,
   PhysicalJoin,
+  PhysicalAggregation,
   ExplainResult,
   ExecutionOperatorDescription,
 } from "./query/planner/physical-plan.js";

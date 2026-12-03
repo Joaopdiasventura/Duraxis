@@ -18,9 +18,11 @@ export function explainPhysicalPlan(plan: PhysicalPlan): ExplainResult {
   const operators: string[] = [];
 
   inspect(plan.access, indexes, operators);
+  if (plan.aggregation?.indexOnly) operators.push("index-only");
 
   let operatorTree: ExecutionOperatorDescription = {
     operator: plan.access.type,
+    ...(plan.aggregation ? { indexOnly: plan.aggregation.inputIndexOnly } : {}),
     collection: plan.collection,
     alias: plan.alias,
   };
@@ -39,6 +41,7 @@ export function explainPhysicalPlan(plan: PhysicalPlan): ExplainResult {
     operators.push(`${join.type}:batched-index-join`);
     operatorTree = {
       operator: `${join.type}:batched-index-join`,
+      ...(plan.aggregation ? { indexOnly: join.indexOnly } : {}),
       collection: join.collection,
       alias: join.alias,
       input: operatorTree,
@@ -48,6 +51,16 @@ export function explainPhysicalPlan(plan: PhysicalPlan): ExplainResult {
   if (plan.residualPredicate) {
     operators.push("filter");
     wrap("filter");
+  }
+  if (plan.aggregation) {
+    operators.push(`${plan.aggregation.strategy}-aggregate`);
+
+    wrap(`${plan.aggregation.strategy}-aggregate`);
+
+    if (plan.aggregation.having) {
+      operators.push("having");
+      wrap("having");
+    }
   }
 
   if (plan.joins?.length && plan.resultMode === "roots") {
@@ -68,13 +81,32 @@ export function explainPhysicalPlan(plan: PhysicalPlan): ExplainResult {
   if (plan.limit != null) operators.push("limit");
   if (plan.projection) operators.push("projection");
 
+  if (plan.aggregation) {
+    operators.push("raw-projection");
+    wrap("raw-projection");
+  }
+
   return {
     plan,
     operatorTree,
     materialization: [
       ...(plan.joins?.length ? ["bounded join batches and LRU caches"] : []),
       ...(plan.resultMode === "roots" && plan.joins?.length ? ["one complete root graph"] : []),
-      ...(plan.requiresSort ? ["global sort with configured spill policy"] : []),
+      ...(plan.aggregation?.strategy === "hash"
+        ? ["bounded hash groups and distinct accumulators"]
+        : []),
+      ...(plan.aggregation?.strategy === "stream"
+        ? ["one group and its bounded distinct accumulators"]
+        : []),
+      ...(plan.requiresSort
+        ? [
+            plan.aggregation
+              ? plan.limit !== undefined
+                ? "bounded raw top-K sort"
+                : "bounded raw sort (no spill)"
+              : "global sort with configured spill policy",
+          ]
+        : []),
     ],
     selectedIndexes: [...indexes].sort(),
     operators,

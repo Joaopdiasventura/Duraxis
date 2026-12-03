@@ -25,6 +25,12 @@ const WRITE_METHODS = new Set<PropertyKey>([
 ]);
 
 const BUILDER_METHODS = new Set<PropertyKey>([
+  "addSelect",
+  "groupBy",
+  "addGroupBy",
+  "having",
+  "andHaving",
+  "orHaving",
   "innerJoin",
   "leftJoin",
   "innerJoinAndSelect",
@@ -48,6 +54,9 @@ const BUILDER_METHODS = new Set<PropertyKey>([
 ]);
 
 const BUILDER_TERMINALS = new Set<PropertyKey>([
+  "getRawMany",
+  "getRawOne",
+  "streamRaw",
   "execute",
   "getMany",
   "getOne",

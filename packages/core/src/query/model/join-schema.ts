@@ -1,4 +1,9 @@
 import {
+  aggregateInputFields,
+  predicateFields,
+  provesPresence,
+} from "../planner/aggregation-planner.js";
+import {
   fieldDefinition,
   indexFields,
   isValidSchemaName,
@@ -14,13 +19,13 @@ export function joinSchema(
 ): CollectionDefinition {
   const root = catalog.get(query.collection)!;
 
-  if (!query.joins?.length) return root;
+  if (!query.joins?.length && !(query.aggregation && query.alias)) return root;
 
   const fields: Record<string, FieldDefinition> = { ...root.fields };
 
   for (const [alias, collection] of [
     [query.alias ?? query.collection, query.collection],
-    ...query.joins.map((j) => [j.alias, j.collection]),
+    ...(query.joins ?? []).map((j) => [j.alias, j.collection]),
   ] as const) {
     const schema = catalog.get(collection!);
 
@@ -88,15 +93,75 @@ export function planJoins(
     const primary =
       join.keys.length === 1 && fieldDefinition(target, join.keys[0]!.target)?.primary;
 
-    const index = primary
-      ? undefined
-      : target.indexes.find((index) => {
-          const fields = indexFields(index).slice(0, join.keys.length);
+    const pushed = join.type === "inner" ? targetPredicate(query.where, join.alias) : undefined;
 
-          return (
-            fields.length === join.keys.length && fields.every((part) => targets.has(part.field))
-          );
-        });
+    const on =
+      pushed && join.on
+        ? { type: "and" as const, predicates: [join.on, pushed] }
+        : (pushed ?? join.on);
+
+    const needed = query.aggregation
+      ? [
+          ...aggregateInputFields(query)
+            .filter((field) => field.startsWith(`${join.alias}.`))
+            .map((field) => field.slice(join.alias.length + 1)),
+          ...query
+            .joins!.filter((next) => next.source === join.alias)
+            .flatMap((next) => next.keys.map((key) => key.source)),
+          ...join.keys.map((key) => key.target),
+          ...predicateFields(on),
+        ]
+      : [];
+
+    const covers = (fields: readonly string[]) =>
+      needed.every((field) => fieldDefinition(target, field)?.primary || fields.includes(field));
+
+    const eligible = target.indexes.filter((index) => {
+      const parts = indexFields(index),
+        prefix = parts.slice(0, join.keys.length);
+
+      return (
+        prefix.length === join.keys.length &&
+        prefix.every((part) =>
+          join.keys.some(
+            (key) =>
+              key.target === part.field ||
+              (fieldDefinition(target, key.target)?.primary &&
+                fieldDefinition(target, part.field)?.primary),
+          ),
+        ) &&
+        (!query.aggregation ||
+          parts
+            .slice(join.keys.length)
+            .every(
+              (part) =>
+                fieldDefinition(target, part.field)?.required ||
+                fieldDefinition(target, part.field)?.primary ||
+                provesPresence(on, part.field),
+            ))
+      );
+    });
+
+    if (query.aggregation)
+      eligible.sort(
+        (a, b) =>
+          Number(covers(indexFields(b).map((part) => part.field))) -
+            Number(covers(indexFields(a).map((part) => part.field))) ||
+          indexFields(a).length - indexFields(b).length,
+      );
+
+    const index = primary
+      ? query.aggregation &&
+        !covers([]) &&
+        eligible[0] &&
+        covers(indexFields(eligible[0]).map((part) => part.field))
+        ? eligible[0]
+        : undefined
+      : eligible[0];
+
+    const indexOnly = query.aggregation
+      ? covers(index ? indexFields(index).map((part) => part.field) : [])
+      : undefined;
 
     if (!primary && !index)
       throw new Error(`Join requires an indexed target prefix: ${join.collection}`);
@@ -104,19 +169,21 @@ export function planJoins(
     const keys = index
       ? indexFields(index)
           .slice(0, join.keys.length)
-          .map((part) => join.keys.find((key) => key.target === part.field)!)
+          .map((part) =>
+            join.keys.find(
+              (key) =>
+                key.target === part.field ||
+                (fieldDefinition(target, key.target)?.primary &&
+                  fieldDefinition(target, part.field)?.primary),
+            )!,
+          )
       : join.keys;
 
     aliases.set(join.alias, join.collection);
 
-    const pushed = join.type === "inner" ? targetPredicate(query.where, join.alias) : undefined;
-    const on =
-      pushed && join.on
-        ? { type: "and" as const, predicates: [join.on, pushed] }
-        : (pushed ?? join.on);
-
     return {
       ...join,
+      ...(indexOnly !== undefined ? { indexOnly } : {}),
       ...(on ? { on } : {}),
       keys,
       strategy: "batched-index-join",

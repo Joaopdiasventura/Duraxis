@@ -1,3 +1,4 @@
+import type { AggregateExpression, RawRow, RawSelection } from "@duraxis/core";
 import { JoinGraph } from "./join-graph.js";
 import type { EntityClass } from "../metadata/entity-metadata.js";
 import { MutationQueryBuilder } from "./mutation-query-builder.js";
@@ -23,10 +24,10 @@ import type {
   Where,
 } from "./where-operator.js";
 
-type Aliases = Record<string, object>;
+type Aliases = Record<string, object | null>;
 
 type Qualified<A extends Aliases> = {
-  [K in keyof A & string]: `${K}.${EntityProperty<A[K]>}`;
+  [K in keyof A & string]: `${K}.${EntityProperty<NonNullable<A[K]>>}`;
 }[keyof A & string];
 
 type Property<T extends object, A extends Aliases> = EntityProperty<T> | Qualified<A>;
@@ -39,8 +40,8 @@ export type PropertyValue<
   ? T[P]
   : P extends `${infer Alias}.${infer Key}`
     ? Alias extends keyof A
-      ? Key extends keyof A[Alias]
-        ? A[Alias][Key]
+      ? Key extends keyof NonNullable<A[Alias]>
+        ? NonNullable<A[Alias]>[Key] | (null extends A[Alias] ? null : never)
         : never
       : never
     : never;
@@ -57,7 +58,7 @@ type RelationKeys<T extends object> = {
 }[EntityProperty<T>];
 
 type RelationPath<A extends Aliases> = {
-  [K in keyof A & string]: `${K}.${RelationKeys<A[K]>}`;
+  [K in keyof A & string]: `${K}.${RelationKeys<NonNullable<A[K]>>}`;
 }[keyof A & string];
 
 type RelationEntity<
@@ -65,8 +66,8 @@ type RelationEntity<
   P extends RelationPath<A>,
 > = P extends `${infer Alias}.${infer Key}`
   ? Alias extends keyof A
-    ? Key extends keyof A[Alias]
-      ? Related<A[Alias][Key]>
+    ? Key extends keyof NonNullable<A[Alias]>
+      ? Related<NonNullable<A[Alias]>[Key]>
       : never
     : never
   : never;
@@ -89,6 +90,41 @@ type ExplicitKeys<T extends object, A extends Aliases, Target extends object> = 
   };
 }[Extract<ScalarPath<T, A>, Qualified<A>>];
 
+type RawInput = string | AggregateExpression;
+
+type ValidRaw<T extends object, A extends Aliases, E extends RawInput> = E extends string
+  ? E extends Property<T, A>
+    ? E
+    : never
+  : E extends AggregateExpression<infer F, infer K>
+    ? K extends undefined
+      ? F extends "count"
+        ? E
+        : never
+      : K extends (F extends "count" ? Property<T, A> : ScalarPath<T, A>)
+        ? F extends "sum" | "avg"
+          ? NonNullable<PropertyValue<T, A, Extract<K, Property<T, A>>>> extends number
+            ? E
+            : never
+          : E
+        : never
+    : never;
+
+type RawValue<T extends object, A extends Aliases, E extends RawInput> = E extends string
+  ? E extends Property<T, A>
+    ? | Exclude<PropertyValue<T, A, E>, undefined>
+      | (undefined extends PropertyValue<T, A, E> ? null : never)
+    : never
+  : E extends AggregateExpression<infer F, infer K>
+    ? F extends "count" | "countDistinct"
+      ? number
+      : F extends "sum" | "avg"
+        ? number | null
+        : K extends Property<T, A>
+          ? NonNullable<PropertyValue<T, A, K>> | null
+          : never
+    : never;
+
 export interface QueryBuilderExecutor<TEntity extends object> {
   readonly mutate?: (
     operation: "updateMany" | "deleteMany",
@@ -101,6 +137,8 @@ export interface QueryBuilderExecutor<TEntity extends object> {
     operation: "update" | "delete",
     lock?: LockOptions,
   ) => Promise<MutationExplainResult>;
+  readonly streamRaw: (query: LogicalQuery, signal?: AbortSignal) => AsyncIterable<RawRow>;
+  readonly rawMany: (query: LogicalQuery, signal?: AbortSignal) => Promise<readonly RawRow[]>;
   readonly queryRows: (query: LogicalQuery, signal?: AbortSignal) => Promise<readonly QueryRow[]>;
   readonly queryPage: (query: LogicalQuery, signal?: AbortSignal) => Promise<QueryPage>;
   readonly count: (query: LogicalQuery, signal?: AbortSignal) => Promise<number>;
@@ -109,6 +147,9 @@ export interface QueryBuilderExecutor<TEntity extends object> {
 }
 
 interface BuilderState {
+  readonly rawSelect?: readonly RawSelection[];
+  readonly groupBy?: readonly string[];
+  readonly having?: QueryPredicate;
   readonly joinBatchSize?: number;
   readonly joinCacheEntries?: number;
   readonly lock?: LockOptions;
@@ -120,7 +161,11 @@ interface BuilderState {
   readonly signal?: AbortSignal;
 }
 
-export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
+export class QueryBuilder<
+  TEntity extends object,
+  TAlias extends Aliases = {},
+  TRaw extends object = {},
+> {
   public constructor(
     private readonly mapper: QueryMapper<TEntity>,
     private readonly executor: QueryBuilderExecutor<TEntity>,
@@ -132,7 +177,7 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
   public withJoinOptions(options: {
     readonly batchSize?: number;
     readonly cacheEntries?: number;
-  }): QueryBuilder<TEntity, TAlias> {
+  }): QueryBuilder<TEntity, TAlias, TRaw> {
     return this.with({ joinBatchSize: options.batchSize, joinCacheEntries: options.cacheEntries });
   }
 
@@ -145,7 +190,7 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
   public innerJoin<P extends RelationPath<TAlias>, A extends string>(
     path: P,
     alias: A extends keyof TAlias ? never : A,
-  ): QueryBuilder<TEntity, TAlias & Record<A, RelationEntity<TAlias, P>>>;
+  ): QueryBuilder<TEntity, TAlias & Record<A, RelationEntity<TAlias, P>>, TRaw>;
 
   public innerJoin<
     TTarget extends object,
@@ -156,19 +201,20 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
     alias: A extends keyof TAlias ? never : A,
     source: P,
     target: CompatibleTarget<TTarget, PropertyValue<TEntity, TAlias, P>>,
-  ): QueryBuilder<TEntity, TAlias & Record<A, TTarget>>;
+  ): QueryBuilder<TEntity, TAlias & Record<A, TTarget>, TRaw>;
 
   public innerJoin<TTarget extends object, A extends string>(
     entity: EntityClass<TTarget>,
     alias: A extends keyof TAlias ? never : A,
     keys: readonly ExplicitKeys<TEntity, TAlias, TTarget>[],
-  ): QueryBuilder<TEntity, TAlias & Record<A, TTarget>>;
+  ): QueryBuilder<TEntity, TAlias & Record<A, TTarget>, TRaw>;
+
   public innerJoin(
     path: string | EntityClass,
     alias: string,
     source?: string | readonly { readonly source: string; readonly target: string }[],
     target?: string,
-  ): QueryBuilder<TEntity, Aliases> {
+  ): unknown {
     if (!this.graph) throw new Error("Join queries require a repository query builder");
 
     const graph =
@@ -182,13 +228,13 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
       this.collection,
       this.state,
       graph,
-    ) as QueryBuilder<TEntity, Aliases>;
+    ) as QueryBuilder<TEntity, Aliases, TRaw>;
   }
 
   public leftJoin<P extends RelationPath<TAlias>, A extends string>(
     path: P,
     alias: A extends keyof TAlias ? never : A,
-  ): QueryBuilder<TEntity, TAlias & Record<A, RelationEntity<TAlias, P>>>;
+  ): QueryBuilder<TEntity, TAlias & Record<A, RelationEntity<TAlias, P> | null>, TRaw>;
 
   public leftJoin<
     TTarget extends object,
@@ -199,20 +245,20 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
     alias: A extends keyof TAlias ? never : A,
     source: P,
     target: CompatibleTarget<TTarget, PropertyValue<TEntity, TAlias, P>>,
-  ): QueryBuilder<TEntity, TAlias & Record<A, TTarget>>;
+  ): QueryBuilder<TEntity, TAlias & Record<A, TTarget | null>, TRaw>;
 
   public leftJoin<TTarget extends object, A extends string>(
     entity: EntityClass<TTarget>,
     alias: A extends keyof TAlias ? never : A,
     keys: readonly ExplicitKeys<TEntity, TAlias, TTarget>[],
-  ): QueryBuilder<TEntity, TAlias & Record<A, TTarget>>;
+  ): QueryBuilder<TEntity, TAlias & Record<A, TTarget | null>, TRaw>;
 
   public leftJoin(
     path: string | EntityClass,
     alias: string,
     source?: string | readonly { readonly source: string; readonly target: string }[],
     target?: string,
-  ): QueryBuilder<TEntity, Aliases> {
+  ): unknown {
     if (!this.graph) throw new Error("Join queries require a repository query builder");
 
     const graph =
@@ -226,20 +272,20 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
       this.collection,
       this.state,
       graph,
-    ) as QueryBuilder<TEntity, Aliases>;
+    ) as QueryBuilder<TEntity, Aliases, TRaw>;
   }
 
   public innerJoinAndSelect<P extends RelationPath<TAlias>, A extends string>(
     path: P,
     alias: A extends keyof TAlias ? never : A,
-  ): QueryBuilder<TEntity, TAlias & Record<A, RelationEntity<TAlias, P>>>;
+  ): QueryBuilder<TEntity, TAlias & Record<A, RelationEntity<TAlias, P>>, TRaw>;
 
   public innerJoinAndSelect(
     path: string | EntityClass,
     alias: string,
     source?: string,
     target?: string,
-  ): QueryBuilder<TEntity, Aliases> {
+  ): unknown {
     if (!this.graph) throw new Error("Join queries require a repository query builder");
 
     const graph =
@@ -253,19 +299,19 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
       this.collection,
       this.state,
       graph,
-    ) as QueryBuilder<TEntity, Aliases>;
+    ) as QueryBuilder<TEntity, Aliases, TRaw>;
   }
 
   public leftJoinAndSelect<P extends RelationPath<TAlias>, A extends string>(
     path: P,
     alias: A extends keyof TAlias ? never : A,
-  ): QueryBuilder<TEntity, TAlias & Record<A, RelationEntity<TAlias, P>>>;
+  ): QueryBuilder<TEntity, TAlias & Record<A, RelationEntity<TAlias, P> | null>, TRaw>;
   public leftJoinAndSelect(
     path: string | EntityClass,
     alias: string,
     source?: string,
     target?: string,
-  ): QueryBuilder<TEntity, Aliases> {
+  ): unknown {
     if (!this.graph) throw new Error("Join queries require a repository query builder");
 
     const graph =
@@ -279,7 +325,7 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
       this.collection,
       this.state,
       graph,
-    ) as QueryBuilder<TEntity, Aliases>;
+    ) as QueryBuilder<TEntity, Aliases, TRaw>;
   }
 
   public update(changes: WriteInput<TEntity>): MutationQueryBuilder<TEntity> {
@@ -294,6 +340,8 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
     operation: "updateMany" | "deleteMany",
     changes?: WriteInput<TEntity>,
   ): MutationQueryBuilder<TEntity> {
+    this.assertEntityQuery();
+
     if (
       this.state.orderBy.length ||
       this.state.projection ||
@@ -328,7 +376,7 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
     ...value: QueryComparisonValue<PropertyValue<TEntity, TAlias, K>, O> extends never
       ? []
       : [QueryComparisonValue<PropertyValue<TEntity, TAlias, K>, O>]
-  ): QueryBuilder<TEntity, TAlias> {
+  ): QueryBuilder<TEntity, TAlias, TRaw> {
     return this.with({
       where: (this.graph ?? this.mapper).comparison(property, operator, value[0]),
     });
@@ -343,7 +391,7 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
     ...value: QueryComparisonValue<PropertyValue<TEntity, TAlias, K>, O> extends never
       ? []
       : [QueryComparisonValue<PropertyValue<TEntity, TAlias, K>, O>]
-  ): QueryBuilder<TEntity, TAlias> {
+  ): QueryBuilder<TEntity, TAlias, TRaw> {
     return this.combine(
       "and",
       (this.graph ?? this.mapper).comparison(property, operator, value[0]),
@@ -359,27 +407,28 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
     ...value: QueryComparisonValue<PropertyValue<TEntity, TAlias, K>, O> extends never
       ? []
       : [QueryComparisonValue<PropertyValue<TEntity, TAlias, K>, O>]
-  ): QueryBuilder<TEntity, TAlias> {
+  ): QueryBuilder<TEntity, TAlias, TRaw> {
     return this.combine("or", (this.graph ?? this.mapper).comparison(property, operator, value[0]));
   }
 
-  public andWhereGroup(where: Where<TEntity>): QueryBuilder<TEntity, TAlias> {
+  public andWhereGroup(where: Where<TEntity>): QueryBuilder<TEntity, TAlias, TRaw> {
     return this.combine("and", this.mapper.where(where));
   }
 
-  public orWhereGroup(where: Where<TEntity>): QueryBuilder<TEntity, TAlias> {
+  public orWhereGroup(where: Where<TEntity>): QueryBuilder<TEntity, TAlias, TRaw> {
     return this.combine("or", this.mapper.where(where));
   }
 
-  public notWhere(where: Where<TEntity>): QueryBuilder<TEntity, TAlias> {
+  public notWhere(where: Where<TEntity>): QueryBuilder<TEntity, TAlias, TRaw> {
     return this.combine("and", { type: "not", predicate: this.mapper.where(where) });
   }
 
-  public orderBy<K extends ScalarPath<TEntity, TAlias>>(
-    property: K,
-    direction: SortDirection,
-  ): QueryBuilder<TEntity, TAlias> {
-    const field = (this.graph ?? this.mapper).field(property);
+  public orderBy<
+    K extends (keyof TRaw extends never ? ScalarPath<TEntity, TAlias> : keyof TRaw & string),
+  >(property: K, direction: SortDirection): QueryBuilder<TEntity, TAlias, TRaw> {
+    const field = this.state.rawSelect
+      ? String(property)
+      : (this.graph ?? this.mapper).field(property);
 
     return this.with({
       orderBy: [
@@ -389,45 +438,215 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
     });
   }
 
-  public select(properties: readonly Property<TEntity, TAlias>[]): QueryBuilder<TEntity, TAlias> {
+  private rawExpression(expression: RawInput): RawSelection["expression"] {
+    if (typeof expression === "string")
+      return { type: "field", field: (this.graph ?? this.mapper).field(expression) };
+
+    return {
+      ...expression,
+      field:
+        expression.field === undefined
+          ? undefined
+          : (this.graph ?? this.mapper).field(expression.field),
+    };
+  }
+
+  public select<const E extends RawInput, A extends string>(
+    expression: E & ValidRaw<TEntity, TAlias, E>,
+    alias: A,
+  ): QueryBuilder<TEntity, TAlias, Record<A, RawValue<TEntity, TAlias, E>>>;
+
+  public select(
+    properties: readonly Property<TEntity, TAlias>[],
+  ): QueryBuilder<TEntity, TAlias, {}>;
+
+  public select(
+    expression: RawInput | readonly string[],
+    alias?: string,
+  ): QueryBuilder<TEntity, TAlias, object> {
+    if (Array.isArray(expression))
+      return new QueryBuilder(
+        this.mapper,
+        this.executor,
+        this.collection,
+        {
+          ...this.state,
+          rawSelect: undefined,
+          groupBy: undefined,
+          having: undefined,
+          projection: expression.map((property) => (this.graph ?? this.mapper).field(property)),
+        },
+        this.graph,
+      );
+
+    if (!alias) throw new Error("Raw selections require a result alias");
+
+    return new QueryBuilder(
+      this.mapper,
+      this.executor,
+      this.collection,
+      {
+        ...this.state,
+        projection: undefined,
+        rawSelect: [{ alias, expression: this.rawExpression(expression as RawInput) }],
+      },
+      this.graph,
+    );
+  }
+
+  public addSelect<const E extends RawInput, A extends string>(
+    expression: E & ValidRaw<TEntity, TAlias, E>,
+    alias: A extends keyof TRaw ? never : A,
+  ): QueryBuilder<TEntity, TAlias, TRaw & Record<A, RawValue<TEntity, TAlias, E>>> {
+    return new QueryBuilder(
+      this.mapper,
+      this.executor,
+      this.collection,
+      {
+        ...this.state,
+        projection: undefined,
+        rawSelect: [
+          ...(this.state.rawSelect ?? []),
+          { alias, expression: this.rawExpression(expression) },
+        ],
+      },
+      this.graph,
+    );
+  }
+
+  public groupBy<K extends ScalarPath<TEntity, TAlias>>(
+    field: K,
+  ): QueryBuilder<TEntity, TAlias, TRaw> {
+    return this.with({ groupBy: [(this.graph ?? this.mapper).field(field)] });
+  }
+
+  public addGroupBy<K extends ScalarPath<TEntity, TAlias>>(
+    field: K,
+  ): QueryBuilder<TEntity, TAlias, TRaw> {
     return this.with({
-      projection: properties.map((property) => {
-        const field = (this.graph ?? this.mapper).field(property);
-        if (field == "$id") throw new Error("Primary key is always selected");
-        return field;
-      }),
+      groupBy: [...(this.state.groupBy ?? []), (this.graph ?? this.mapper).field(field)],
     });
   }
 
-  public limit(limit: number): QueryBuilder<TEntity, TAlias> {
+  private havingPredicate(field: string, operator: string, value: unknown): QueryPredicate {
+    if (operator === "isNull" || operator === "isMissing") return { type: operator, field };
+
+    if (operator === "in")
+      return { type: "in", field, values: value as readonly import("@duraxis/core").IndexScalar[] };
+
+    return {
+      type: "comparison",
+      field,
+      operator: operator as import("@duraxis/core").ComparisonOperator,
+      value: value as import("@duraxis/core").IndexScalar,
+    };
+  }
+
+  public having<K extends keyof TRaw & string, O extends QueryComparisonOperator<TRaw[K]>>(
+    alias: K,
+    operator: O,
+    ...value: QueryComparisonValue<TRaw[K], O> extends never
+      ? []
+      : [QueryComparisonValue<TRaw[K], O>]
+  ): QueryBuilder<TEntity, TAlias, TRaw> {
+    return this.with({ having: this.havingPredicate(alias, operator, value[0]) });
+  }
+
+  public andHaving<K extends keyof TRaw & string, O extends QueryComparisonOperator<TRaw[K]>>(
+    alias: K,
+    operator: O,
+    ...value: QueryComparisonValue<TRaw[K], O> extends never
+      ? []
+      : [QueryComparisonValue<TRaw[K], O>]
+  ): QueryBuilder<TEntity, TAlias, TRaw> {
+    return this.combineHaving("and", this.havingPredicate(alias, operator, value[0]));
+  }
+
+  public orHaving<K extends keyof TRaw & string, O extends QueryComparisonOperator<TRaw[K]>>(
+    alias: K,
+    operator: O,
+    ...value: QueryComparisonValue<TRaw[K], O> extends never
+      ? []
+      : [QueryComparisonValue<TRaw[K], O>]
+  ): QueryBuilder<TEntity, TAlias, TRaw> {
+    return this.combineHaving("or", this.havingPredicate(alias, operator, value[0]));
+  }
+
+  private combineHaving(
+    type: "and" | "or",
+    predicate: QueryPredicate,
+  ): QueryBuilder<TEntity, TAlias, TRaw> {
+    return this.with({
+      having: this.state.having ? { type, predicates: [this.state.having, predicate] } : predicate,
+    });
+  }
+
+  public async getRawMany(): Promise<readonly TRaw[]> {
+    return this.executor.rawMany(this.rawQuery(), this.state.signal) as unknown as Promise<
+      readonly TRaw[]
+    >;
+  }
+
+  public async getRawOne(): Promise<TRaw | null> {
+    const query = this.rawQuery();
+    const rows = await this.executor.rawMany(
+      { ...query, limit: Math.min(query.limit ?? 1, 1) },
+      this.state.signal,
+    );
+    return (rows[0] as TRaw) ?? null;
+  }
+
+  public streamRaw(): AsyncIterable<TRaw> {
+    return this.executor.streamRaw(
+      this.rawQuery(),
+      this.state.signal,
+    ) as unknown as AsyncIterable<TRaw>;
+  }
+
+  private rawQuery(): LogicalQuery {
+    if (!this.state.rawSelect) throw new Error("Raw queries require select or addSelect");
+    return this.toLogicalQuery();
+  }
+
+  private assertEntityQuery(): void {
+    if (this.state.rawSelect || this.state.groupBy || this.state.having)
+      throw new Error("Raw aggregate queries cannot hydrate entities or execute mutations");
+  }
+
+  public limit(limit: number): QueryBuilder<TEntity, TAlias, TRaw> {
     return this.with({ limit });
   }
 
-  public cursor(cursor: string): QueryBuilder<TEntity, TAlias> {
+  public cursor(cursor: string): QueryBuilder<TEntity, TAlias, TRaw> {
     return this.with({ cursor });
   }
 
   public setLock(
     mode: "pessimistic_write",
     options: Omit<LockOptions, "mode"> = {},
-  ): QueryBuilder<TEntity, TAlias> {
+  ): QueryBuilder<TEntity, TAlias, TRaw> {
     return this.with({ lock: { ...options, mode } });
   }
 
-  public setOnLocked(onLocked: "wait" | "nowait" | "skip_locked"): QueryBuilder<TEntity, TAlias> {
+  public setOnLocked(
+    onLocked: "wait" | "nowait" | "skip_locked",
+  ): QueryBuilder<TEntity, TAlias, TRaw> {
     return this.with({ lock: { ...this.state.lock, mode: "pessimistic_write", onLocked } });
   }
 
-  public withSignal(signal: AbortSignal): QueryBuilder<TEntity, TAlias> {
+  public withSignal(signal: AbortSignal): QueryBuilder<TEntity, TAlias, TRaw> {
     return this.with({ signal });
   }
 
   public async getMany(): Promise<readonly TEntity[]> {
+    this.assertEntityQuery();
     const rows = await this.executor.queryRows(this.toLogicalQuery(), this.state.signal);
     return this.hydrate(rows);
   }
 
   public async getOne(): Promise<TEntity | null> {
+    this.assertEntityQuery();
+
     const rows = await this.executor.queryRows(
       { ...this.toLogicalQuery(), limit: 1 },
       this.state.signal,
@@ -437,12 +656,13 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
   }
 
   public async getCount(): Promise<number> {
+    this.assertEntityQuery();
     const query = this.toLogicalQuery();
 
     return this.executor.count(
       {
         ...query,
-        ...(query.joins?.length ? { resultMode: "root-ids" as const } : {}),
+        resultMode: undefined,
         limit: undefined,
         cursor: undefined,
         orderBy: undefined,
@@ -455,6 +675,8 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
   }
 
   public async getPage(): Promise<FindPage<TEntity>> {
+    this.assertEntityQuery();
+
     const page = await this.executor.queryPage(this.toLogicalQuery(), this.state.signal);
     return { items: this.hydrate(page.rows), nextCursor: page.nextCursor };
   }
@@ -464,8 +686,20 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
   }
 
   public toLogicalQuery(): LogicalQuery {
+    if ((this.state.groupBy?.length || this.state.having) && !this.state.rawSelect)
+      throw new Error("Grouping and HAVING require a raw selection");
+
     return {
       collection: this.collection,
+      ...(this.state.rawSelect
+        ? {
+            aggregation: {
+              select: this.state.rawSelect,
+              groupBy: this.state.groupBy ?? [],
+              ...(this.state.having ? { having: this.state.having } : {}),
+            },
+          }
+        : {}),
       ...(this.state.joinBatchSize !== undefined
         ? { joinBatchSize: this.state.joinBatchSize }
         : {}),
@@ -473,7 +707,11 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
         ? { joinCacheEntries: this.state.joinCacheEntries }
         : {}),
       ...(this.graph?.joins.length
-        ? { alias: this.graph.rootAlias, joins: this.graph.joins, resultMode: "roots" as const }
+        ? {
+            alias: this.graph.rootAlias,
+            joins: this.graph.joins,
+            resultMode: this.state.rawSelect ? ("rows" as const) : ("roots" as const),
+          }
         : {}),
       ...(this.state.lock ? { lock: this.state.lock } : {}),
       ...(this.state.where ? { where: this.state.where } : {}),
@@ -484,13 +722,16 @@ export class QueryBuilder<TEntity extends object, TAlias extends Aliases = {}> {
     };
   }
 
-  private combine(type: "and" | "or", predicate: QueryPredicate): QueryBuilder<TEntity, TAlias> {
+  private combine(
+    type: "and" | "or",
+    predicate: QueryPredicate,
+  ): QueryBuilder<TEntity, TAlias, TRaw> {
     return this.with({
       where: this.state.where ? { type, predicates: [this.state.where, predicate] } : predicate,
     });
   }
 
-  private with(changes: Partial<BuilderState>): QueryBuilder<TEntity, TAlias> {
+  private with(changes: Partial<BuilderState>): QueryBuilder<TEntity, TAlias, TRaw> {
     return new QueryBuilder(
       this.mapper,
       this.executor,

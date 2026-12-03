@@ -7,6 +7,7 @@ import { Injectable } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
 import { CommitOutcomeUnknownError, TransactionConflictError } from "@duraxis/core";
 import {
+  count,
   Column,
   Entity,
   JoinTable,
@@ -97,6 +98,13 @@ class RelationalTransactionalService {
       .where("tag.label", "eq", "Tag")
       .getOne();
     expect(joined?.tags?.[0]?.id).toBe("tag");
+    const raw = await this.posts
+      .createQueryBuilder("post")
+      .leftJoin("post.tags", "tag")
+      .select(count("tag.id"), "tags")
+      .having("tags", "gt", 0)
+      .getRawOne();
+    expect(raw).toEqual({ tags: 1 });
     if (rollback) throw new Error("rollback relation");
   }
 

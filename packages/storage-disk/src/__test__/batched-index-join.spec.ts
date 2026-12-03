@@ -41,6 +41,28 @@ it("retains indexed join semantics after reopening disk storage", async () => {
     });
     expect(page.rows[0]?.matches?.map((match) => match.child?.id)).toEqual([1, 2, 3]);
     expect((await db.queryAll(query)).map((row) => row.id)).toEqual([1, 2, 3, 4]);
+    const aggregate = {
+      collection: "people",
+      aggregation: {
+        groupBy: [],
+        select: [
+          {
+            alias: "n",
+            expression: {
+              type: "aggregate" as const,
+              function: "count" as const,
+              field: undefined,
+            },
+          },
+          {
+            alias: "total",
+            expression: { type: "aggregate" as const, function: "sum" as const, field: "$id" },
+          },
+        ],
+      },
+    };
+    expect((await db.explain(aggregate)).plan.aggregation?.indexOnly).toBe(true);
+    expect(await db.queryRawAll(aggregate)).toEqual([{ n: 4, total: 10 }]);
   } finally {
     await db.close({ closeStorage: true });
     await rm(directory, { recursive: true, force: true });

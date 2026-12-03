@@ -88,6 +88,7 @@ import {
   type IndexScalar,
 } from "../catalog/collection-schema.js";
 import { MutationOptions } from "../mutations/mutation.types.js";
+import { RawRow } from "../query/model/aggregation.js";
 
 export interface DuraxisDatabaseOptions {
   readonly transactions?: LockOptions & { concurrency?: TransactionConcurrency };
@@ -1533,6 +1534,50 @@ export class DuraxisDatabase {
       this.metrics.queryDurationMs += performance.now() - started;
       context.close();
       this.finishSnapshot(snapshot);
+    }
+  }
+
+  public queryRaw(query: LogicalQuery, options?: QueryExecutorOptions): AsyncIterable<RawRow> {
+    if (query.lock || query.cursor)
+      throw new Error("Raw queries cannot use pessimistic locks or cursors");
+    const database = this;
+    const iterator = (async function* () {
+      const started = performance.now();
+      database.metrics.queries++;
+      const snapshot = await database.acquireSnapshot("query");
+      const context = database.queryContext(snapshot);
+      context.bindCancellation(() => iterator.return(undefined));
+      let unbind = () => {};
+      try {
+        unbind = database.bindSignal(context, options?.signal);
+        const plan = database.planner.plan(query, context.catalog, context.limits);
+        const source = database.planCompiler.compile(plan, context.catalog);
+        yield* new QueryExecutor(database.queryOptions(options)).raw(context, query, source, plan);
+      } finally {
+        unbind();
+        database.metrics.queryDurationMs += performance.now() - started;
+        context.close();
+        database.finishSnapshot(snapshot);
+      }
+    })();
+    return iterator;
+  }
+
+  public async queryRawAll(
+    query: LogicalQuery,
+    options?: QueryExecutorOptions,
+  ): Promise<readonly RawRow[]> {
+    const result: RawRow[] = [];
+    const memory = this.createMaterializationBudget<RawRow>();
+
+    try {
+      for await (const row of this.queryRaw(query, options)) {
+        memory.add(row);
+        result.push(row);
+      }
+      return result;
+    } finally {
+      memory.close();
     }
   }
 

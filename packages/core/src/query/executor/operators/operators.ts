@@ -1,5 +1,6 @@
 import { primaryIdentity, type PrimaryKeyValue } from "../../../generation/primary-key.js";
 import { estimateBytes } from "../../../resources/resource-manager.js";
+import { indexFields } from "../../../catalog/collection-schema.js";
 import type {
   CollectionDefinition,
   DocumentRecord,
@@ -106,6 +107,30 @@ export class SecondaryMultiLookup implements QueryOperator {
   ) {}
 
   public async *execute(context: QueryContext): AsyncIterable<QueryRow> {
+    if (!context.capturedIndexAvailable(this.collection)) {
+      const schema = context.catalog.get(this.collection)!;
+      const index = schema.indexes.find((item) => item.name === this.index);
+
+      const field = index && indexFields(index)[this.prefix.length]?.field;
+
+      if (!field) throw new Error("Invalid secondary multi-lookup prefix");
+
+      for await (const row of context.scanIndex(this.collection, this.index, {
+        prefix: this.prefix,
+      }))
+        if (
+          evaluatePredicate(
+            schema,
+            row.document,
+            { type: "in", field, values: this.values },
+            row.id,
+          )
+        )
+          yield row;
+
+      return;
+    }
+
     const seen = new Set<string>();
     const memory = context.resources.reserve({});
 

@@ -2,6 +2,7 @@ import { DuraxisDatabase } from "@duraxis/core";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import { describe, expect, it } from "vitest";
 import {
+  count,
   Column,
   DuraxisORM,
   Entity,
@@ -85,6 +86,21 @@ describe("ORM relations", () => {
         .leftJoinAndSelect("user.profile", "profile");
       expect(base.toLogicalQuery().joins).toBeUndefined();
       expect(await joined.getCount()).toBe(3);
+      expect(
+        await joined
+          .select("user.id", "userId")
+          .addSelect(count(), "rows")
+          .addSelect(count("post.id"), "posts")
+          .addSelect(count("tag.id"), "tags")
+          .addSelect(count("profile.id"), "profiles")
+          .groupBy("user.id")
+          .orderBy("userId", "ASC")
+          .getRawMany(),
+      ).toEqual([
+        { userId: "u1", rows: 5, posts: 5, tags: 1, profiles: 5 },
+        { userId: "u2", rows: 2, posts: 2, tags: 0, profiles: 0 },
+        { userId: "u3", rows: 1, posts: 0, tags: 0, profiles: 0 },
+      ]);
       const page = await joined.orderBy("user.id", "ASC").limit(1).getPage();
       expect(page.items[0]?.posts).toHaveLength(5);
       expect(page.items[0]?.posts?.[0]?.author?.id).toBe("u1");

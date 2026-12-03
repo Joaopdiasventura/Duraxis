@@ -1,5 +1,11 @@
 import { PrimaryKeyCodec, type PrimaryKeyValue } from "../generation/primary-key.js";
 import type { IndexOrder, IndexScalar } from "../catalog/collection-schema.js";
+import {
+  indexFields,
+  fieldDefinition,
+  type CollectionDefinition,
+  type SecondaryIndexDefinition,
+} from "../catalog/collection-schema.js";
 
 const MASK = 0xffffffffffffffffn;
 const SIGN = 0x8000000000000000n;
@@ -35,6 +41,11 @@ export function compareBytes(a: Uint8Array, b: Uint8Array): number {
 
 function escapedUtf8(tag: number, value: string): Uint8Array {
   const bytes = encoder.encode(value);
+  if (
+    tag === 0x50 &&
+    Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("utf8") !== value
+  )
+    throw new Error("Indexed strings must be well-formed UTF-8");
   const result: number[] = [tag];
   for (const byte of bytes) byte == 0 ? result.push(0, 0xff) : result.push(byte);
   result.push(0, 0);
@@ -158,4 +169,96 @@ export function indexRangeBounds(options: {
 
 export function compareIndexScalars(a: IndexScalar, b: IndexScalar): number {
   return compareBytes(encodeScalar(a), encodeScalar(b));
+}
+
+export function decodeSecondaryIndexKey(
+  key: Uint8Array,
+  index: SecondaryIndexDefinition,
+  schema: CollectionDefinition,
+  id: PrimaryKeyValue,
+): readonly IndexScalar[] {
+  let offset = 0;
+
+  const values: IndexScalar[] = [];
+  const fields = indexFields(index);
+
+  for (const part of fields) {
+    const read = () => {
+      if (offset >= key.length) throw new Error("Truncated index key");
+      const byte = key[offset++]!;
+      return part.order === "DESC" ? byte ^ 0xff : byte;
+    };
+
+    const tag = read();
+
+    let value: IndexScalar;
+
+    if (tag === 0x10) value = null;
+    else if (tag === 0x20 || tag === 0x21) value = tag === 0x21;
+    else if (tag === 0x30 || tag === 0x40) {
+      const bytes = Uint8Array.from({ length: 8 }, read);
+      const view = new DataView(bytes.buffer);
+
+      const ordered = view.getBigUint64(0, false);
+
+      view.setBigUint64(0, (ordered & SIGN) !== 0n ? ordered ^ SIGN : ~ordered & MASK, false);
+
+      const number = view.getFloat64(0, false);
+
+      if (!Number.isFinite(number)) throw new Error("Invalid numeric index key");
+
+      value = tag === 0x40 ? new Date(number) : number;
+      if (value instanceof Date && !Number.isFinite(value.getTime()))
+        throw new Error("Invalid date index key");
+    } else if (tag === 0x50) {
+      const bytes: number[] = [];
+
+      for (;;) {
+        const byte = read();
+
+        if (byte !== 0) {
+          bytes.push(byte);
+          continue;
+        }
+
+        const escape = read();
+        if (escape === 0) break;
+        if (escape !== 0xff) throw new Error("Invalid string index escape");
+
+        bytes.push(0);
+      }
+
+      value = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+        Uint8Array.from(bytes),
+      );
+    } else throw new Error("Invalid scalar index tag");
+
+    const definition = fieldDefinition(schema, part.field);
+
+    if (
+      !definition ||
+      (value === null
+        ? !definition.nullable
+        : definition.type === "date"
+          ? !(value instanceof Date)
+          : typeof value !== definition.type)
+    )
+      throw new Error("Index key does not match schema");
+
+    values.push(value);
+  }
+
+  if (
+    compareBytes(
+      key,
+      encodeSecondaryKey(
+        values,
+        index.unique ? undefined : id,
+        fields.map((part) => part.order),
+      ),
+    ) !== 0
+  )
+    throw new Error("Noncanonical index key or invalid identifier suffix");
+
+  return values;
 }

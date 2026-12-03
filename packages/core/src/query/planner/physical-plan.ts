@@ -3,8 +3,17 @@ import type { DocumentRecord, IndexScalar } from "../../catalog/collection-schem
 import type { LogicalIndexRange, QueryOrder, QueryPredicate } from "../model/query.js";
 import type { AccessPolicy } from "../model/query.js";
 import type { LogicalJoin } from "../model/query.js";
+import type { LogicalAggregation } from "../model/aggregation.js";
+
+export interface PhysicalAggregation extends LogicalAggregation {
+  readonly strategy: "scalar" | "hash" | "stream" | "projection";
+  readonly indexOnly: boolean;
+  readonly inputIndexOnly: boolean;
+  readonly groupOrder: readonly QueryOrder[];
+}
 
 export interface PhysicalJoin extends LogicalJoin {
+  readonly indexOnly?: boolean;
   readonly sourceCollection: string;
   readonly strategy: "batched-index-join";
   readonly index: string;
@@ -54,6 +63,7 @@ export type PhysicalAccess =
   | (AccessBase & { readonly type: "intersection"; readonly inputs: readonly PhysicalAccess[] });
 
 export interface PhysicalPlan {
+  readonly aggregation?: PhysicalAggregation;
   readonly resultMode?: "rows" | "roots" | "root-ids";
   readonly alias?: string;
   readonly joins?: readonly PhysicalJoin[];
@@ -82,6 +92,7 @@ export interface ExplainResult {
 }
 
 export interface ExecutionOperatorDescription {
+  readonly indexOnly?: boolean;
   readonly operator: string;
   readonly collection?: string;
   readonly alias?: string;

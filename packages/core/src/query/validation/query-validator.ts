@@ -7,6 +7,7 @@ import {
 } from "../../catalog/collection-schema.js";
 import type { LogicalQuery, QueryPredicate } from "../model/query.js";
 import { joinSchema, planJoins } from "../model/join-schema.js";
+import { aggregationSchema } from "./aggregation-validator.js";
 
 const MAX_PREDICATE_DEPTH = 64;
 const MAX_IN_VALUES = 10_000;
@@ -190,10 +191,23 @@ export function validateQuery(
 
   if (query.where) predicate(schema, query.where, 0);
 
+  if (query.aggregation?.having)
+    validatePredicateComplexity(
+      { collection: query.collection, where: query.aggregation.having },
+      limits?.maxPredicateDepth,
+      limits?.maxPredicateNodes,
+    );
+
+  const resultSchema = aggregationSchema(query, schema);
+
+  if (query.aggregation?.having) predicate(resultSchema, query.aggregation.having, 0);
+
   const orders = new Set<string>();
 
   for (const order of query.orderBy ?? []) {
-    if (field(schema, order.field)?.type === "json")
+    if (query.aggregation && !Object.hasOwn(resultSchema.fields!, order.field))
+      throw new Error(`Unknown aggregate order alias: ${order.field}`);
+    if (field(resultSchema, order.field)?.type === "json")
       throw new Error("JSON sorting is not supported");
 
     if (order.direction != "ASC" && order.direction != "DESC")
