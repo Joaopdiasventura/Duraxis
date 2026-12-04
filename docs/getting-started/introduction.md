@@ -1,23 +1,3 @@
----
-id: "getting-started-introduction"
-title: "Choose your adoption path"
-description: "Start with the application layer you need."
-category: "getting-started"
-audience: ["developers", "architects"]
-slug: "/docs/getting-started/introduction"
-order: 1
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "getting-started"]
-related: ["getting-started-installation", "getting-started-quick-start"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "tutorial"
-visibility: "public"
-navigationGroup: "getting-started"
-prerequisites: []
-nextSteps: []
----
-
 # Choose your adoption path
 
 Use [Core](quick-start.md) for explicit document APIs, [standalone ORM](standalone.md) for typed entities and repositories, or [NestJS](nestjs.md) for injected transaction-bound services. Each walkthrough includes initialization, a write, a query and cleanup.

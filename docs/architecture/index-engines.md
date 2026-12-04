@@ -1,23 +1,3 @@
----
-id: "architecture-index-engines"
-title: "Primary and secondary indexes"
-description: "Find identities and indexed values from committed roots."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/index-engines"
-order: 6
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-package-boundaries"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Primary and secondary indexes
 
 Find identities and indexed values from committed roots.

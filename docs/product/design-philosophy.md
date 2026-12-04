@@ -1,23 +1,3 @@
----
-id: "product-design-philosophy"
-title: "Design philosophy"
-description: "Make persistence decisions explicit, composable and inspectable."
-category: "product"
-audience: ["developers", "architects"]
-slug: "/docs/product/design-philosophy"
-order: 3
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "product"]
-related: ["product-overview", "product-why-duraxis"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "product"
-visibility: "public"
-navigationGroup: "product"
-prerequisites: []
-nextSteps: []
----
-
 # Design philosophy
 
 The engine owns consistency; the storage adapter owns physical object operations. ORM and NestJS add application ergonomics without becoming separate database engines. Conditional publication connects immutable data and indexes through one authoritative head.

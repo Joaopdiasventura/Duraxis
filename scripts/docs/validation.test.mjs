@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { documents, loadCatalog, validateDocumentFiles } from "./metadata.mjs";
 import {
   validateMetadata,
   validateNavigation,
@@ -179,4 +182,92 @@ test("migration mapping rejects duplicates, missing targets, source URLs and anc
     { anchors: [{ from: "old", to: "nonexistent-anchor" }] },
   ])
     assert.throws(() => validateRedirects(process.cwd(), [{ ...mappings[0], ...change }]));
+});
+
+test("metadata catalog applies defaults and overrides and orders paths", () => {
+  const root = mkdtempSync(join(tmpdir(), "duraxis-metadata-"));
+  try {
+    mkdirSync(join(root, "docs"));
+    mkdirSync(join(root, "website-context"));
+    writeFileSync(join(root, "docs/z.md"), "# Z\n");
+    writeFileSync(join(root, "docs/a.md"), "# A\n");
+    writeFileSync(join(root, "docs/archive.md"), "# Historical evidence\n");
+    const path = join(root, "website-context/document-metadata.json");
+    const catalog = {
+      schemaVersion: 1,
+      baseline: "a".repeat(40),
+      defaults: { status: "current", visibility: "public" },
+      documents: {
+        "docs/z.md": { id: "z" },
+        "docs/a.md": { id: "a", visibility: "internal", baseline: "b".repeat(40) },
+      },
+      uncataloged: { "docs/archive.md": "historical-evidence" },
+    };
+    const save = () => writeFileSync(path, JSON.stringify(catalog));
+    save();
+    const records = documents(root);
+    assert.deepEqual(
+      records.map((r) => r.path),
+      ["docs/a.md", "docs/z.md"],
+    );
+    assert.equal(records[0].baseline, "b".repeat(40));
+    assert.equal(records[0].visibility, "internal");
+    assert.equal(records[1].status, "current");
+    assert.equal(records[1].baseline, catalog.baseline);
+    validateDocumentFiles(root);
+    writeFileSync(join(root, "docs/new.md"), "# Unclassified\n");
+    assert.throws(() => validateDocumentFiles(root), /Missing metadata/);
+    rmSync(join(root, "docs/new.md"));
+    writeFileSync(
+      join(root, "docs/z.md"),
+      "---\ntitle: Test\naudience:\n  - developers\n---\n\n# Content\n",
+    );
+    assert.throws(() => validateDocumentFiles(root), /frontmatter/);
+    writeFileSync(
+      join(root, "docs/z.md"),
+      "---\n\nA horizontal rule.\n\n```yaml\nid: sample\n```\n",
+    );
+    validateDocumentFiles(root);
+    catalog.documents["docs/missing.md"] = { id: "missing" };
+    save();
+    assert.throws(() => loadCatalog(root), /Missing Markdown/);
+    delete catalog.documents["docs/missing.md"];
+    catalog.documents["docs/../escape.md"] = { id: "escape" };
+    save();
+    assert.throws(() => loadCatalog(root), /Invalid document path/);
+    delete catalog.documents["docs/../escape.md"];
+    catalog.schemaVersion = 2;
+    save();
+    assert.throws(() => loadCatalog(root), /Unsupported/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("generated Markdown uses plain content", () => {
+  const records = documents();
+  for (const path of [
+    "website-context/feature-catalog.md",
+    ...[
+      "core",
+      "orm",
+      "nestjs",
+      "migrations",
+      "cli",
+      "storage",
+      "storage-memory",
+      "storage-disk",
+      "storage-s3",
+    ].map((name) => `docs/reference/${name}-api.md`),
+  ]) {
+    assert.ok(
+      records.some((record) => record.path === path),
+      `Unregistered generated file ${path}`,
+    );
+    assert.match(
+      readFileSync(path, "utf8"),
+      /^# /,
+      `Generated Markdown must begin with its heading: ${path}`,
+    );
+  }
 });

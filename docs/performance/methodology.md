@@ -1,23 +1,3 @@
----
-id: "performance-methodology"
-title: "Benchmark methodology"
-description: "Publish comparable evidence with explicit measurement boundaries."
-category: "performance"
-audience: ["developers", "architects"]
-slug: "/docs/performance/methodology"
-order: 10
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "performance"]
-related: ["performance-aggregations", "performance-joins"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "concept"
-visibility: "public"
-navigationGroup: "performance"
-prerequisites: []
-nextSteps: []
----
-
 # Benchmark methodology
 
 Build first, use the benchmark runner and retain raw JSON including failures. Record commit and dirty state, runtime, OS/CPU/memory, driver/transport, dataset, payload, query semantics, repetitions, warmup, cache definition and comparator. Never reconstruct absent metadata as fact. Results from a dirty tree describe that measured snapshot, not the clean commit alone.

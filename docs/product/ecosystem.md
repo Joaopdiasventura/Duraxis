@@ -1,23 +1,3 @@
----
-id: "product-ecosystem"
-title: "One persistence ecosystem"
-description: "Connect development, execution and operations through focused packages."
-category: "product"
-audience: ["developers", "architects"]
-slug: "/docs/product/ecosystem"
-order: 6
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "product"]
-related: ["product-overview", "product-why-duraxis"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "product"
-visibility: "public"
-navigationGroup: "product"
-prerequisites: []
-nextSteps: []
----
-
 # One persistence ecosystem
 
 Core executes transactions, documents, indexes and native queries. ORM maps domain entities, relationships and typed builders onto Core. NestJS resolves named connections and transaction-bound repositories. Migrations evolves data, catalog and history atomically per version. CLI initializes projects, loads trusted configuration, generates artifacts and runs administration commands.

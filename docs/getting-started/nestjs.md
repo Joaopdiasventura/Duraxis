@@ -1,23 +1,3 @@
----
-id: "getting-started-nestjs"
-title: "NestJS application"
-description: "Inject repositories and execute native queries inside service transactions."
-category: "getting-started"
-audience: ["developers", "architects"]
-slug: "/docs/getting-started/nestjs"
-order: 5
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "getting-started"]
-related: ["getting-started-introduction", "getting-started-installation"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "tutorial"
-visibility: "public"
-navigationGroup: "getting-started"
-prerequisites: ["getting-started-installation"]
-nextSteps: ["integrations-nestjs-transactions", "integrations-nestjs-connections"]
----
-
 # NestJS application
 
 Inject repositories and execute native queries inside service transactions. This complete example uses a fresh Memory driver and closes its owned resources.

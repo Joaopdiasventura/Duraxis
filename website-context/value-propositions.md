@@ -1,23 +1,3 @@
----
-id: "website-value-propositions"
-title: "Value propositions"
-description: "Connect developer outcomes to verified mechanisms."
-category: "website"
-audience: ["developers", "architects", "content-maintainers"]
-slug: "/website-context/value-propositions"
-order: 5
-packages: []
-keywords: ["duraxis", "product-content"]
-related: []
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "website-internal"
-visibility: "internal"
-navigationGroup: "website"
-prerequisites: []
-nextSteps: []
----
-
 # Value propositions
 
 | Outcome                        | Mechanism                                                  | Evidence                                             |

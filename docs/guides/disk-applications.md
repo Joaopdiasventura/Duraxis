@@ -1,23 +1,3 @@
----
-id: "guides-disk-applications"
-title: "Build a self-contained Disk application"
-description: "Persist a service on an exclusively owned local directory."
-category: "guides"
-audience: ["developers", "architects"]
-slug: "/docs/guides/disk-applications"
-order: 6
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "guides"]
-related: ["guides-rest-api", "guides-document-platform"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "guide"
-visibility: "public"
-navigationGroup: "guides"
-prerequisites: []
-nextSteps: []
----
-
 # Build a self-contained Disk application
 
 Persist a service on an exclusively owned local directory.

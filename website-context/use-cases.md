@@ -1,23 +1,3 @@
----
-id: "website-use-cases"
-title: "Application use cases"
-description: "Use the persistence model that matches your service."
-category: "website"
-audience: ["developers", "architects", "content-maintainers"]
-slug: "/use-cases"
-order: 13
-packages: []
-keywords: ["duraxis", "product-content"]
-related: []
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "product"
-visibility: "public"
-navigationGroup: "website"
-prerequisites: []
-nextSteps: []
----
-
 # Application use cases
 
 # Build around your application's data

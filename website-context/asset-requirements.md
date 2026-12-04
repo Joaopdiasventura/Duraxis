@@ -1,23 +1,3 @@
----
-id: "website-asset-requirements"
-title: "Semantic asset requirements"
-description: "Define what an asset communicates without prescribing its appearance."
-category: "website"
-audience: ["developers", "architects", "content-maintainers"]
-slug: "/website-context/asset-requirements"
-order: 16
-packages: []
-keywords: ["duraxis", "product-content"]
-related: []
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "website-internal"
-visibility: "internal"
-navigationGroup: "website"
-prerequisites: []
-nextSteps: []
----
-
 # Semantic asset requirements
 
 Assets will be supplied externally. Associate them with these stable identifiers at build time. No appearance, sizing, palette, typography, effects or motion is prescribed.

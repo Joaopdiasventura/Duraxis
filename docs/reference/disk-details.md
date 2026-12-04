@@ -1,23 +1,3 @@
----
-id: "reference-disk-details"
-title: "storage-disk detailed contracts"
-description: "Detailed preserved API and operational contracts for @duraxis/storage-disk."
-category: "reference"
-audience: ["developers", "architects"]
-slug: "/docs/reference/disk-details"
-order: 6
-packages: ["@duraxis/storage-disk"]
-keywords: ["duraxis", "reference"]
-related: ["reference-compatibility", "reference-errors"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "api-reference"
-visibility: "public"
-navigationGroup: "reference"
-prerequisites: []
-nextSteps: []
----
-
 # storage-disk detailed contracts
 
 Asynchronous local-filesystem `StorageDriver` for Duraxis. It persists immutable object payloads

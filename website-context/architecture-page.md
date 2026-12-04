@@ -1,23 +1,3 @@
----
-id: "website-architecture-page"
-title: "Architecture"
-description: "One engine, explicit storage choices, coherent transactions."
-category: "website"
-audience: ["developers", "architects", "content-maintainers"]
-slug: "/architecture"
-order: 9
-packages: []
-keywords: ["duraxis", "product-content"]
-related: []
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "product"
-visibility: "public"
-navigationGroup: "website"
-prerequisites: []
-nextSteps: []
----
-
 # Architecture
 
 # Persistence architecture you can inspect

@@ -1,23 +1,3 @@
----
-id: "architecture-security-architecture"
-title: "Security architecture"
-description: "Protect storage integrity and query boundaries without confusing them with authorization."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/security-architecture"
-order: 25
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-package-boundaries"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Security architecture
 
 Protect storage integrity and query boundaries without confusing them with authorization.

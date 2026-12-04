@@ -1,23 +1,3 @@
----
-id: "queries-aggregations"
-title: "Native aggregation"
-description: "Compute grouped results without loading hydrated entities."
-category: "queries"
-audience: ["developers", "architects"]
-slug: "/docs/queries/aggregations"
-order: 8
-packages: ["@duraxis/core", "@duraxis/orm"]
-keywords: ["duraxis", "queries"]
-related: ["queries-introduction", "queries-query-builder"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "concept"
-visibility: "public"
-navigationGroup: "queries"
-prerequisites: ["queries-introduction", "queries-filtering"]
-nextSteps: ["queries-streaming", "queries-optimization"]
----
-
 # Native aggregation
 
 Use count, countDistinct, sum, avg, min and max with named output aliases. groupBy/addGroupBy establish keys, HAVING filters output aliases, distinct deduplicates projected records, and ordering/limit apply afterward. `getRawOne`, `getRawMany` and `streamRaw` execute in Core.

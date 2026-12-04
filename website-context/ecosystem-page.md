@@ -1,23 +1,3 @@
----
-id: "website-ecosystem-page"
-title: "Framework ecosystem"
-description: "Connect your application lifecycle without assembling separate persistence engines."
-category: "website"
-audience: ["developers", "architects", "content-maintainers"]
-slug: "/ecosystem"
-order: 12
-packages: []
-keywords: ["duraxis", "product-content"]
-related: []
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "product"
-visibility: "public"
-navigationGroup: "website"
-prerequisites: []
-nextSteps: []
----
-
 # Framework ecosystem
 
 # From first collection to managed deployment

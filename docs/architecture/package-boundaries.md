@@ -1,23 +1,3 @@
----
-id: "architecture-package-boundaries"
-title: "Package boundaries"
-description: "Install the capabilities your application uses."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/package-boundaries"
-order: 2
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-storage-contract"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Package boundaries
 
 Install the capabilities your application uses.

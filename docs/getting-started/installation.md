@@ -1,23 +1,3 @@
----
-id: "getting-started-installation"
-title: "Install Duraxis"
-description: "Install compatible packages and configure TypeScript for your adoption path."
-category: "getting-started"
-audience: ["developers", "architects"]
-slug: "/docs/getting-started/installation"
-order: 2
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "getting-started"]
-related: ["getting-started-introduction", "getting-started-quick-start"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "tutorial"
-visibility: "public"
-navigationGroup: "getting-started"
-prerequisites: []
-nextSteps: []
----
-
 # Install Duraxis
 
 Requires Node.js 24.15.0 or newer. Repository development uses the Node version in `.node-version` and pnpm from the root `packageManager` declaration. Applications can use npm, pnpm or Yarn; Bun is supported as a package manager, not as the database runtime.

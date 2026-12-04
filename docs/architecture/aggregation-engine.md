@@ -1,23 +1,3 @@
----
-id: "architecture-aggregation-engine"
-title: "Aggregation engine"
-description: "Compute native relational results without retaining every input document."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/aggregation-engine"
-order: 10
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-package-boundaries"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Aggregation engine
 
 Compute native relational results without retaining every input document.

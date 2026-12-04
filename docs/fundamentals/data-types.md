@@ -1,23 +1,3 @@
----
-id: "fundamentals-data-types"
-title: "Data types"
-description: "Represent domain values with explicit scalar and JSON semantics."
-category: "fundamentals"
-audience: ["developers", "architects"]
-slug: "/docs/fundamentals/data-types"
-order: 6
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "fundamentals"]
-related: ["fundamentals-configuration", "fundamentals-connections"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "concept"
-visibility: "public"
-navigationGroup: "fundamentals"
-prerequisites: []
-nextSteps: []
----
-
 # Data types
 
 | Type    | Representation and constraints                                                |

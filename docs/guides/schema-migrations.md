@@ -1,23 +1,3 @@
----
-id: "guides-schema-migrations"
-title: "Evolve an application schema"
-description: "Deploy reviewed changes with reproducible history."
-category: "guides"
-audience: ["developers", "architects"]
-slug: "/docs/guides/schema-migrations"
-order: 10
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "guides"]
-related: ["guides-rest-api", "guides-document-platform"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "guide"
-visibility: "public"
-navigationGroup: "guides"
-prerequisites: []
-nextSteps: []
----
-
 # Evolve an application schema
 
 Deploy reviewed changes with reproducible history.

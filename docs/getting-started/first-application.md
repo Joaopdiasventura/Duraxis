@@ -1,23 +1,3 @@
----
-id: "getting-started-first-application"
-title: "Build the first project workspace"
-description: "Grow a working example into a document collaboration service."
-category: "getting-started"
-audience: ["developers", "architects"]
-slug: "/docs/getting-started/first-application"
-order: 6
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "getting-started"]
-related: ["getting-started-introduction", "getting-started-installation"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "tutorial"
-visibility: "public"
-navigationGroup: "getting-started"
-prerequisites: []
-nextSteps: []
----
-
 # Build the first project workspace
 
 Start from the executable [standalone example](standalone.md). Keep User identity separate from Project membership, store document metadata in Documents, and give Comments a `documentId` plus indexed `nodeId` for per-node counts. Tags can use a junction collection through ORM ManyToMany.

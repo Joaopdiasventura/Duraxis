@@ -1,23 +1,3 @@
----
-id: "architecture-conflict-detection"
-title: "Record-level conflict detection"
-description: "Allow compatible independent commits without guessing about observations."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/conflict-detection"
-order: 18
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-package-boundaries"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Record-level conflict detection
 
 Allow compatible independent commits without guessing about observations.

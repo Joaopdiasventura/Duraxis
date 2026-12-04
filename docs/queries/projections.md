@@ -1,23 +1,3 @@
----
-id: "queries-projections"
-title: "Typed projections"
-description: "Choose entity fields or independently aliased relational records."
-category: "queries"
-audience: ["developers", "architects"]
-slug: "/docs/queries/projections"
-order: 6
-packages: ["@duraxis/core", "@duraxis/orm"]
-keywords: ["duraxis", "queries"]
-related: ["queries-introduction", "queries-query-builder"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "concept"
-visibility: "public"
-navigationGroup: "queries"
-prerequisites: []
-nextSteps: []
----
-
 # Typed projections
 
 Array-form select belongs to entity hydration and preserves its existing primary-key mapping rules. Object-form select maps output aliases to scalar property paths and works with addSelect and aggregate methods. Raw output has no synthetic primary key. Projected scalar values include null for missing/unmatched bindings. Unsafe or duplicate aliases are rejected at runtime and statically where practical. Declared JSON fields remain available through entity retrieval but are outside the scalar relational result model.

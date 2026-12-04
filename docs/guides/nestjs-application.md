@@ -1,23 +1,3 @@
----
-id: "guides-nestjs-application"
-title: "Build a NestJS HTTP application"
-description: "Serve transactional user endpoints through injected Duraxis repositories."
-category: "guides"
-audience: ["developers"]
-slug: "/docs/guides/nestjs-application"
-order: 20
-packages: ["@duraxis/core", "@duraxis/orm", "@duraxis/nestjs"]
-keywords: ["nestjs", "http", "transactions"]
-related: ["getting-started-nestjs", "guides-rest-api"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "guide"
-visibility: "public"
-navigationGroup: "guides"
-prerequisites: ["getting-started-installation"]
-nextSteps: ["integrations-nestjs-transactions", "operations-deployment"]
----
-
 # Build a NestJS HTTP application
 
 Expose user CRUD through a Nest controller while the service keeps writes inside declarative Duraxis transactions. The [complete runnable application](../examples/nestjs-http.ts) uses a root module and separate feature service, controller, entity and shared configuration.

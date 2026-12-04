@@ -1,23 +1,3 @@
----
-id: "architecture-physical-formats"
-title: "Physical storage formats"
-description: "Validate bytes and ownership rather than relying on object names alone."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/physical-formats"
-order: 4
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-package-boundaries"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Physical storage formats
 
 Validate bytes and ownership rather than relying on object names alone.

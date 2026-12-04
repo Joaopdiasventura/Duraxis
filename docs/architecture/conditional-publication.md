@@ -1,23 +1,3 @@
----
-id: "architecture-conditional-publication"
-title: "Conditional publication"
-description: "Make atomic visibility independent of a dedicated database server."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/conditional-publication"
-order: 17
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-package-boundaries"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Conditional publication
 
 Make atomic visibility independent of a dedicated database server.

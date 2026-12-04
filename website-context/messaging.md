@@ -1,23 +1,3 @@
----
-id: "website-messaging"
-title: "Approved messaging"
-description: "Reuse public copy with its evidence and scope."
-category: "website"
-audience: ["developers", "architects", "content-maintainers"]
-slug: "/website-context/messaging"
-order: 7
-packages: []
-keywords: ["duraxis", "product-content"]
-related: []
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "website-internal"
-visibility: "internal"
-navigationGroup: "website"
-prerequisites: []
-nextSteps: []
----
-
 # Approved messaging
 
 **Hero:** Your application. Your storage. Your database.

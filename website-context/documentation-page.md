@@ -1,23 +1,3 @@
----
-id: "website-documentation-page"
-title: "Documentation"
-description: "Choose a working path into Duraxis."
-category: "website"
-audience: ["developers", "architects", "content-maintainers"]
-slug: "/documentation"
-order: 11
-packages: []
-keywords: ["duraxis", "product-content"]
-related: []
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "product"
-visibility: "public"
-navigationGroup: "website"
-prerequisites: []
-nextSteps: []
----
-
 # Documentation
 
 # Build with the engine you can understand

@@ -1,23 +1,3 @@
----
-id: "guides-reservations"
-title: "Build a reservation service"
-description: "Enforce capacity with a protected record update."
-category: "guides"
-audience: ["developers", "architects"]
-slug: "/docs/guides/reservations"
-order: 3
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "guides"]
-related: ["guides-rest-api", "guides-document-platform"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "guide"
-visibility: "public"
-navigationGroup: "guides"
-prerequisites: []
-nextSteps: []
----
-
 # Build a reservation service
 
 Enforce capacity with a protected record update.

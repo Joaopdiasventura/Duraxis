@@ -1,23 +1,3 @@
----
-id: "reference-s3-details"
-title: "storage-s3 detailed contracts"
-description: "Detailed preserved API and operational contracts for @duraxis/storage-s3."
-category: "reference"
-audience: ["developers", "architects"]
-slug: "/docs/reference/s3-details"
-order: 7
-packages: ["@duraxis/storage-s3"]
-keywords: ["duraxis", "reference"]
-related: ["reference-compatibility", "reference-errors"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "api-reference"
-visibility: "public"
-navigationGroup: "reference"
-prerequisites: []
-nextSteps: []
----
-
 # storage-s3 detailed contracts
 
 Amazon S3 storage for Duraxis, with an internally managed AWS SDK v3 client. Applications only

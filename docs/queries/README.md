@@ -1,23 +1,3 @@
----
-id: "queries-readme"
-title: "Queries"
-description: "Navigate Duraxis queries documentation."
-category: "queries"
-audience: ["developers", "architects"]
-slug: "/docs/queries"
-order: 12
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "queries"]
-related: ["queries-introduction", "queries-query-builder"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "concept"
-visibility: "public"
-navigationGroup: "queries"
-prerequisites: []
-nextSteps: []
----
-
 # Queries
 
 Choose a topic to move from application decisions to the corresponding implementation and operating contract.

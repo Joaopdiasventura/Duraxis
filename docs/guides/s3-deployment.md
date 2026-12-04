@@ -1,23 +1,3 @@
----
-id: "guides-s3-deployment"
-title: "Deploy with Amazon S3"
-description: "Keep the engine in the application while using shared conditional object persistence."
-category: "guides"
-audience: ["developers", "architects"]
-slug: "/docs/guides/s3-deployment"
-order: 7
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "guides"]
-related: ["guides-rest-api", "guides-document-platform"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "guide"
-visibility: "public"
-navigationGroup: "guides"
-prerequisites: []
-nextSteps: []
----
-
 # Deploy with Amazon S3
 
 Keep the engine in the application while using shared conditional object persistence.

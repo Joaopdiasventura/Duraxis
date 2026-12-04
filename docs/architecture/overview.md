@@ -1,23 +1,3 @@
----
-id: "architecture-overview"
-title: "Architecture overview"
-description: "Keep application APIs, engine decisions and physical storage in separate layers."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/overview"
-order: 1
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-package-boundaries", "architecture-storage-contract"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Architecture overview
 
 Keep application APIs, engine decisions and physical storage in separate layers.

@@ -1,23 +1,3 @@
----
-id: "engineering-reports-readme"
-title: "Engineering evidence archive"
-description: "Keep dated measurements and reviews accessible without treating them as current guarantees."
-category: "engineering-reports"
-audience: ["developers", "architects"]
-slug: "/docs/engineering-reports"
-order: 1
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "engineering-reports"]
-related: []
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "historical"
-visibility: "public"
-navigationGroup: "engineering-reports"
-prerequisites: []
-nextSteps: []
----
-
 # Engineering evidence archive
 
 Historical reports retain their existing URLs and recorded bytes/metadata. They describe the implementation and conditions measured at the time, including regressions and unresolved hardening work.

@@ -1,23 +1,3 @@
----
-id: "product-why-duraxis"
-title: "Why Duraxis"
-description: "Keep database execution close to application code while choosing how data is stored."
-category: "product"
-audience: ["developers", "architects"]
-slug: "/docs/product/why-duraxis"
-order: 2
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "product"]
-related: ["product-overview", "product-design-philosophy"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "product"
-visibility: "public"
-navigationGroup: "product"
-prerequisites: []
-nextSteps: []
----
-
 # Why Duraxis
 
 Duraxis combines storage control with a consistent application model. Use typed entities and repositories for domain code, then reach the native engine when a query or operational tool needs explicit control.

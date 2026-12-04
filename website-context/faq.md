@@ -1,23 +1,3 @@
----
-id: "website-faq"
-title: "Frequently asked questions"
-description: "Clear answers before choosing a persistence architecture."
-category: "website"
-audience: ["developers", "architects", "content-maintainers"]
-slug: "/faq"
-order: 14
-packages: []
-keywords: ["duraxis", "product-content"]
-related: []
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "product"
-visibility: "public"
-navigationGroup: "website"
-prerequisites: []
-nextSteps: []
----
-
 # Frequently asked questions
 
 ## What is Duraxis?

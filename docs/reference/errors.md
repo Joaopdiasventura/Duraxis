@@ -1,23 +1,3 @@
----
-id: "reference-errors"
-title: "Application error reference"
-description: "Map explicit failures to deliberate application recovery."
-category: "reference"
-audience: ["developers", "architects"]
-slug: "/docs/reference/errors"
-order: 2
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "reference"]
-related: ["reference-compatibility", "reference-metadata"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "api-reference"
-visibility: "public"
-navigationGroup: "reference"
-prerequisites: []
-nextSteps: []
----
-
 # Application error reference
 
 | Error or category                                                       | Response                                                              |

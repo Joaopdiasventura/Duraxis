@@ -1,23 +1,3 @@
----
-id: "fundamentals-readme"
-title: "Fundamentals"
-description: "Navigate Duraxis fundamentals documentation."
-category: "fundamentals"
-audience: ["developers", "architects"]
-slug: "/docs/fundamentals"
-order: 8
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "fundamentals"]
-related: ["fundamentals-configuration", "fundamentals-connections"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "concept"
-visibility: "public"
-navigationGroup: "fundamentals"
-prerequisites: []
-nextSteps: []
----
-
 # Fundamentals
 
 Choose a topic to move from application decisions to the corresponding implementation and operating contract.

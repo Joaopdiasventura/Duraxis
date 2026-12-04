@@ -1,23 +1,3 @@
----
-id: "architecture-garbage-collection"
-title: "Garbage collection"
-description: "Reclaim only objects proven outside required reachable state."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/garbage-collection"
-order: 22
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-package-boundaries"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Garbage collection
 
 Reclaim only objects proven outside required reachable state.

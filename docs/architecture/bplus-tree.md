@@ -1,23 +1,3 @@
----
-id: "architecture-bplus-tree"
-title: "Copy-on-write B+Tree"
-description: "Retain readable snapshots while indexes change."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/bplus-tree"
-order: 5
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-package-boundaries"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Copy-on-write B+Tree
 
 Retain readable snapshots while indexes change.

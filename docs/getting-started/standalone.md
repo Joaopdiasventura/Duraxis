@@ -1,23 +1,3 @@
----
-id: "getting-started-standalone"
-title: "Standalone ORM"
-description: "Use shared configuration and typed repositories without a framework."
-category: "getting-started"
-audience: ["developers", "architects"]
-slug: "/docs/getting-started/standalone"
-order: 4
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "getting-started"]
-related: ["getting-started-introduction", "getting-started-installation"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "tutorial"
-visibility: "public"
-navigationGroup: "getting-started"
-prerequisites: ["getting-started-installation"]
-nextSteps: ["orm-entities", "queries-introduction"]
----
-
 # Standalone ORM
 
 Use shared configuration and typed repositories without a framework. This complete example uses a fresh Memory driver and closes its owned resources.

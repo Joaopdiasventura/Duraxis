@@ -1,23 +1,3 @@
----
-id: "reference-migrations-details"
-title: "migrations detailed contracts"
-description: "Detailed preserved API and operational contracts for @duraxis/migrations."
-category: "reference"
-audience: ["developers", "architects"]
-slug: "/docs/reference/migrations-details"
-order: 5
-packages: ["@duraxis/migrations"]
-keywords: ["duraxis", "reference"]
-related: ["reference-compatibility", "reference-errors"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "api-reference"
-visibility: "public"
-navigationGroup: "reference"
-prerequisites: []
-nextSteps: []
----
-
 # migrations detailed contracts
 
 Transactional schema evolution for Duraxis. Requires Node.js 24.15.0 or later.

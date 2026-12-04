@@ -1,23 +1,3 @@
----
-id: "getting-started-readme"
-title: "Getting Started"
-description: "Navigate Duraxis getting-started documentation."
-category: "getting-started"
-audience: ["developers", "architects"]
-slug: "/docs/getting-started"
-order: 7
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "getting-started"]
-related: ["getting-started-introduction", "getting-started-installation"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "tutorial"
-visibility: "public"
-navigationGroup: "getting-started"
-prerequisites: []
-nextSteps: []
----
-
 # Getting Started
 
 Choose a topic to move from application decisions to the corresponding implementation and operating contract.

@@ -1,23 +1,3 @@
----
-id: "reference-core-details"
-title: "core detailed contracts"
-description: "Detailed preserved API and operational contracts for @duraxis/core."
-category: "reference"
-audience: ["developers", "architects"]
-slug: "/docs/reference/core-details"
-order: 4
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "reference"]
-related: ["reference-compatibility", "reference-errors"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "api-reference"
-visibility: "public"
-navigationGroup: "reference"
-prerequisites: []
-nextSteps: []
----
-
 # core detailed contracts
 
 The embedded Duraxis engine uses a `StorageDriver` for catalogs, documents, indexes, manifests, and commit history. It exposes transactions, snapshots, queries, and maintenance.

@@ -1,23 +1,3 @@
----
-id: "website-target-audiences"
-title: "Developer audiences"
-description: "Help each reader find the appropriate entry point."
-category: "website"
-audience: ["developers", "architects", "content-maintainers"]
-slug: "/website-context/target-audiences"
-order: 6
-packages: []
-keywords: ["duraxis", "product-content"]
-related: []
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "website-internal"
-visibility: "internal"
-navigationGroup: "website"
-prerequisites: []
-nextSteps: []
----
-
 # Developer audiences
 
 Backend engineers need working initialization, typed CRUD, query examples, transaction errors and cleanup. Send them to the three getting-started paths and application guides.

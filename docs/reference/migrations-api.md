@@ -1,23 +1,3 @@
----
-id: "reference-migrations-api"
-title: "@duraxis/migrations API reference"
-description: "Public exports, options and return types for @duraxis/migrations."
-category: "reference"
-audience: ["developers", "architects"]
-slug: "/docs/reference/migrations-api"
-order: 23
-packages: ["@duraxis/migrations"]
-keywords: ["api", "migrations"]
-related: ["reference-errors", "reference-compatibility"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "api-reference"
-visibility: "public"
-navigationGroup: "reference"
-prerequisites: []
-nextSteps: []
----
-
 # @duraxis/migrations API reference
 
 Generated from public exports at the documentation baseline. Application entry points are marked separately from engine/extension types. Signatures retain options and return types; follow linked adoption and lifecycle guidance before using low-level exports. Receive Transaction from a database callback rather than constructing it manually; QueryContext, planners, mappers and ownership internals are extension surfaces. Native getters are shown as accessors and static factories remain static.

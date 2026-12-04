@@ -1,23 +1,3 @@
----
-id: "architecture-readme"
-title: "Architecture"
-description: "Navigate Duraxis architecture documentation."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture"
-order: 26
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-package-boundaries"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Architecture
 
 Follow each subsystem from its public responsibilities to its implementation, guarantees and failure boundaries. Specialized pages retain their stable paths and provide focused detail on individual mechanisms.

@@ -1,23 +1,3 @@
----
-id: "architecture-query-planner"
-title: "Rule-based query planner"
-description: "Select useful access without hiding the resulting work."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/query-planner"
-order: 7
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-package-boundaries"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Rule-based query planner
 
 Select useful access without hiding the resulting work.

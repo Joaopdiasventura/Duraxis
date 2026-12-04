@@ -1,23 +1,3 @@
----
-id: "architecture-physical-execution"
-title: "Physical execution"
-description: "Compose access, relational work and result semantics on one context."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/physical-execution"
-order: 8
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-package-boundaries"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Physical execution
 
 Compose access, relational work and result semantics on one context.

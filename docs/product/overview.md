@@ -1,23 +1,3 @@
----
-id: "product-overview"
-title: "Duraxis: Embedded Database Framework"
-description: "Bring transactional persistence into your TypeScript application."
-category: "product"
-audience: ["developers", "architects"]
-slug: "/docs/product/overview"
-order: 1
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "product"]
-related: ["product-why-duraxis", "product-design-philosophy"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "product"
-visibility: "public"
-navigationGroup: "product"
-prerequisites: []
-nextSteps: []
----
-
 # Duraxis: Embedded Database Framework
 
 **Your application. Your storage. Your database.**

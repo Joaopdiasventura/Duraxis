@@ -1,23 +1,3 @@
----
-id: "website-product-positioning"
-title: "Product overview"
-description: "Own the persistence architecture that serves your application."
-category: "website"
-audience: ["developers", "architects", "content-maintainers"]
-slug: "/product"
-order: 4
-packages: []
-keywords: ["duraxis", "product-content"]
-related: []
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "product"
-visibility: "public"
-navigationGroup: "website"
-prerequisites: []
-nextSteps: []
----
-
 # Product overview
 
 # Your application. Your storage. Your database.

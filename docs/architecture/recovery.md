@@ -1,23 +1,3 @@
----
-id: "architecture-recovery"
-title: "Recovery and outcomes"
-description: "Distinguish storage recovery from application-level replay."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/recovery"
-order: 21
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-package-boundaries"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Recovery and outcomes
 
 Distinguish storage recovery from application-level replay.

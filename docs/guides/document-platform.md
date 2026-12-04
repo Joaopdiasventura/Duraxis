@@ -1,23 +1,3 @@
----
-id: "guides-document-platform"
-title: "Build a document platform"
-description: "Store collaboration metadata and native per-node comment counts."
-category: "guides"
-audience: ["developers", "architects"]
-slug: "/docs/guides/document-platform"
-order: 2
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "guides"]
-related: ["guides-rest-api", "guides-reservations"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "guide"
-visibility: "public"
-navigationGroup: "guides"
-prerequisites: []
-nextSteps: []
----
-
 # Build a document platform
 
 Build a small collaboration backend that stores projects, documents and comments, loads tags, and counts comments by document node. The executable example requires the Core, ORM and Memory packages and a TypeScript project configured as described in [installation](../getting-started/installation.md).

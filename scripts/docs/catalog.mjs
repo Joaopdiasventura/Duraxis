@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { baseline, documents, frontmatter } from "./metadata.mjs";
+import { baseline, documents } from "./metadata.mjs";
 import { deriveEvidence } from "./evidence.mjs";
 export function derived(root = process.cwd()) {
   const docs = documents(root);
@@ -190,25 +190,6 @@ if (process.argv[1]?.endsWith("catalog.mjs")) {
     );
   }
   const caps = JSON.parse(readFileSync("website-context/capabilities.json", "utf8")).capabilities;
-  const metadata = {
-    id: "website-feature-catalog",
-    title: "Verified feature catalog",
-    description: "Human-readable view of the structured capability source.",
-    category: "website",
-    audience: ["developers", "architects", "content-maintainers"],
-    slug: "/website-context/feature-catalog",
-    order: 30,
-    packages: [],
-    keywords: ["capabilities"],
-    related: ["product-features"],
-    baseline,
-    status: "current",
-    documentType: "website-internal",
-    visibility: "internal",
-    navigationGroup: "website",
-    prerequisites: [],
-    nextSteps: [],
-  };
   const body =
     "# Verified feature catalog\n\nGenerated from capabilities.json. Edit the structured record, then regenerate this view. “Implemented at baseline” describes this branch; published availability must be checked separately.\n\n" +
     caps
@@ -217,7 +198,9 @@ if (process.argv[1]?.endsWith("catalog.mjs")) {
           `## ${c.name}\n\nID: \`${c.id}\`. **${c.headline}.** ${c.summary}\n\nBenefits: ${c.benefits.join(" ")}\n\nRequirements: ${c.operationalRequirements.join(" ")}\n\n[Documentation](../${c.documentation[0]}) · [Source](../${c.sources[0]}).\n`,
       )
       .join("\n");
-  writeFileSync("website-context/feature-catalog.md", frontmatter(metadata) + body);
+  if (!documents().some((record) => record.path === "website-context/feature-catalog.md"))
+    throw new Error("Register feature catalog in document-metadata.json before generation");
+  writeFileSync("website-context/feature-catalog.md", body);
   for (const [path, value] of Object.entries(derived()))
     writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
   console.log("Updated manifests, navigation, capability view and recorded benchmark evidence.");

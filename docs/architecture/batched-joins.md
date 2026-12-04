@@ -1,23 +1,3 @@
----
-id: "architecture-batched-joins"
-title: "Batched index joins"
-description: "Reduce repeated lookups without changing relational cardinality."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/batched-joins"
-order: 9
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-package-boundaries"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Batched index joins
 
 Reduce repeated lookups without changing relational cardinality.

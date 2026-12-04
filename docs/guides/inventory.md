@@ -1,23 +1,3 @@
----
-id: "guides-inventory"
-title: "Build an inventory service"
-description: "Apply stock adjustments and batch maintenance with explicit safety limits."
-category: "guides"
-audience: ["developers", "architects"]
-slug: "/docs/guides/inventory"
-order: 4
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "guides"]
-related: ["guides-rest-api", "guides-document-platform"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "guide"
-visibility: "public"
-navigationGroup: "guides"
-prerequisites: []
-nextSteps: []
----
-
 # Build an inventory service
 
 Apply stock adjustments and batch maintenance with explicit safety limits.

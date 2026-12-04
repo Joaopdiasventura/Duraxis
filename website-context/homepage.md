@@ -1,23 +1,3 @@
----
-id: "website-homepage"
-title: "Homepage editorial content"
-description: "Publishable semantic sections backed by implemented capabilities."
-category: "website"
-audience: ["developers", "architects", "content-maintainers"]
-slug: "/"
-order: 15
-packages: []
-keywords: ["duraxis", "product-content"]
-related: []
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "product"
-visibility: "public"
-navigationGroup: "website"
-prerequisites: []
-nextSteps: []
----
-
 # Your application. Your storage. Your database.
 
 The embedded database framework for TypeScript. Duraxis brings a transactional engine, typed ORM, native queries, migrations and pluggable storage into your Node.js application.

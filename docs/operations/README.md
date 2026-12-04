@@ -1,23 +1,3 @@
----
-id: "operations-readme"
-title: "Operations"
-description: "Navigate Duraxis operations documentation."
-category: "operations"
-audience: ["developers", "architects"]
-slug: "/docs/operations"
-order: 16
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "operations"]
-related: ["operations-deployment", "operations-lifecycle"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "operations"
-visibility: "public"
-navigationGroup: "operations"
-prerequisites: []
-nextSteps: []
----
-
 # Operations
 
 Choose a topic to move from application decisions to the corresponding implementation and operating contract.

@@ -1,23 +1,3 @@
----
-id: "getting-started-quick-start"
-title: "Core quick start"
-description: "Create, query and transact on document collections."
-category: "getting-started"
-audience: ["developers", "architects"]
-slug: "/docs/getting-started/quick-start"
-order: 3
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "getting-started"]
-related: ["getting-started-introduction", "getting-started-installation"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "tutorial"
-visibility: "public"
-navigationGroup: "getting-started"
-prerequisites: ["getting-started-installation"]
-nextSteps: ["fundamentals-collections", "transactions-introduction"]
----
-
 # Core quick start
 
 Create, query and transact on document collections. This complete example uses a fresh Memory driver and closes its owned resources.

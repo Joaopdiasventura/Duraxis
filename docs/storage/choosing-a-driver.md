@@ -1,23 +1,3 @@
----
-id: "storage-choosing-a-driver"
-title: "Choose a storage driver"
-description: "Select ownership, persistence and operations to fit the deployment."
-category: "storage"
-audience: ["developers", "architects"]
-slug: "/docs/storage/choosing-a-driver"
-order: 6
-packages: ["@duraxis/core", "@duraxis/storage"]
-keywords: ["duraxis", "storage"]
-related: ["storage-introduction", "storage-memory"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "concept"
-visibility: "public"
-navigationGroup: "storage"
-prerequisites: []
-nextSteps: []
----
-
 # Choose a storage driver
 
 | Driver | Best starting fit                      | Ownership and operations                                            |

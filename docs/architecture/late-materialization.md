@@ -1,23 +1,3 @@
----
-id: "architecture-late-materialization"
-title: "Late materialization"
-description: "Retrieve documents only after useful covered predicates pass."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/late-materialization"
-order: 12
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-package-boundaries"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Late materialization
 
 Retrieve documents only after useful covered predicates pass.

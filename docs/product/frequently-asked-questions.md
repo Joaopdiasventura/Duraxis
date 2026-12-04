@@ -1,23 +1,3 @@
----
-id: "product-frequently-asked-questions"
-title: "Frequently asked questions"
-description: "Answers for evaluating and adopting Duraxis."
-category: "product"
-audience: ["developers", "architects"]
-slug: "/docs/product/frequently-asked-questions"
-order: 7
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "product"]
-related: ["product-overview", "product-why-duraxis"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "product"
-visibility: "public"
-navigationGroup: "product"
-prerequisites: []
-nextSteps: []
----
-
 # Frequently asked questions
 
 ## Does Duraxis need a database server?

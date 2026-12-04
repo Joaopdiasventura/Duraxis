@@ -1,23 +1,3 @@
----
-id: "product-features"
-title: "Framework capabilities"
-description: "Use an integrated transactional engine, query layer and application tooling."
-category: "product"
-audience: ["developers", "architects"]
-slug: "/docs/product/features"
-order: 4
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "product"]
-related: ["product-overview", "product-why-duraxis"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "product"
-visibility: "public"
-navigationGroup: "product"
-prerequisites: []
-nextSteps: []
----
-
 # Framework capabilities
 
 Duraxis provides document collections; string, number, boolean, date and JSON columns; primary/secondary, composite and unique indexes; optimistic and pessimistic write transactions; native indexed INNER/LEFT joins; global and grouped aggregates; typed raw aliases; streaming; bounded batch mutations; transactional schema migrations; CLI initialization and diagnostics; and NestJS repository injection.

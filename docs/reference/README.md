@@ -1,23 +1,3 @@
----
-id: "reference-readme"
-title: "Reference"
-description: "Navigate Duraxis reference documentation."
-category: "reference"
-audience: ["developers", "architects"]
-slug: "/docs/reference"
-order: 8
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "reference"]
-related: ["reference-compatibility", "reference-errors"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "api-reference"
-visibility: "public"
-navigationGroup: "reference"
-prerequisites: []
-nextSteps: []
----
-
 # Reference
 
 Choose a topic to move from application decisions to the corresponding implementation and operating contract.

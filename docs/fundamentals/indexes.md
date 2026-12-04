@@ -1,23 +1,3 @@
----
-id: "fundamentals-indexes"
-title: "Index design"
-description: "Reduce candidate reads and make eligible relational queries index-only."
-category: "fundamentals"
-audience: ["developers", "architects"]
-slug: "/docs/fundamentals/indexes"
-order: 7
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "fundamentals"]
-related: ["fundamentals-configuration", "fundamentals-connections"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "concept"
-visibility: "public"
-navigationGroup: "fundamentals"
-prerequisites: []
-nextSteps: []
----
-
 # Index design
 
 Primary indexes address record identities. Secondary indexes support unique/non-unique scalar or composite keys, with ASC/DESC directions. Define equality fields first, followed by grouping/range fields. For comment counts, `[documentId ASC, nodeId ASC]` lets equality on documentId leave nodeId groups contiguous.

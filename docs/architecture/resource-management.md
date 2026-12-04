@@ -1,23 +1,3 @@
----
-id: "architecture-resource-management"
-title: "Resource management"
-description: "Bound engine work and make failure cleanup deterministic."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/resource-management"
-order: 24
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-package-boundaries"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Resource management
 
 Bound engine work and make failure cleanup deterministic.

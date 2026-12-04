@@ -1,23 +1,3 @@
----
-id: "orm-relationships"
-title: "Relationships"
-description: "Query related domain records through native indexed joins."
-category: "orm"
-audience: ["developers", "architects"]
-slug: "/docs/orm/relationships"
-order: 5
-packages: ["@duraxis/orm", "@duraxis/core"]
-keywords: ["duraxis", "orm"]
-related: ["orm-introduction", "orm-entities"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "concept"
-visibility: "public"
-navigationGroup: "orm"
-prerequisites: ["orm-entities", "orm-repositories"]
-nextSteps: ["queries-joins"]
----
-
 # Relationships
 
 ManyToOne names an explicit foreign-key property; OneToMany names its inverse property. OneToOne distinguishes owning options from an inverse selector. ManyToMany uses a JoinTable on one owner. All entities in the relationship graph must be registered.

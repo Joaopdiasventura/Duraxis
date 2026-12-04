@@ -1,23 +1,3 @@
----
-id: "website-feature-catalog"
-title: "Verified feature catalog"
-description: "Human-readable view of the structured capability source."
-category: "website"
-audience: ["developers", "architects", "content-maintainers"]
-slug: "/website-context/feature-catalog"
-order: 30
-packages: []
-keywords: ["capabilities"]
-related: ["product-features"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "website-internal"
-visibility: "internal"
-navigationGroup: "website"
-prerequisites: []
-nextSteps: []
----
-
 # Verified feature catalog
 
 Generated from capabilities.json. Edit the structured record, then regenerate this view. “Implemented at baseline” describes this branch; published availability must be checked separately.

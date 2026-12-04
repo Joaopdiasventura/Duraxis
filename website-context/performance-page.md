@@ -1,23 +1,3 @@
----
-id: "website-performance-page"
-title: "Performance evidence"
-description: "Measure avoided work and retain the conditions of the measurement."
-category: "website"
-audience: ["developers", "architects", "content-maintainers"]
-slug: "/performance"
-order: 10
-packages: []
-keywords: ["duraxis", "product-content"]
-related: []
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "product"
-visibility: "public"
-navigationGroup: "website"
-prerequisites: []
-nextSteps: []
----
-
 # Performance evidence
 
 # Make storage work visible

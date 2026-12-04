@@ -3,7 +3,7 @@ const ts = createRequire(new URL("../../packages/cli/package.json", import.meta.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { relative } from "node:path";
-import { baseline, frontmatter } from "./metadata.mjs";
+import { baseline, documents } from "./metadata.mjs";
 const names = [
   "core",
   "orm",
@@ -158,26 +158,10 @@ for (const [i, name] of names.entries()) {
       .replaceAll(process.cwd() + "/", "")
       .replaceAll("packages/core/dist/index", "@duraxis/core")}\n\`\`\`\n\n`;
   }
-  const metadata = {
-    id: `reference-${name}-api`,
-    title: `@duraxis/${name} API reference`,
-    description: `Public exports, options and return types for @duraxis/${name}.`,
-    category: "reference",
-    audience: ["developers", "architects"],
-    slug: `/docs/reference/${name}-api`,
-    order: 20 + i,
-    packages: [`@duraxis/${name}`],
-    keywords: ["api", name],
-    related: ["reference-errors", "reference-compatibility"],
-    baseline,
-    status: "current",
-    documentType: "api-reference",
-    visibility: "public",
-    navigationGroup: "reference",
-    prerequisites: [],
-    nextSteps: [],
-  };
-  writeFileSync(`docs/reference/${name}-api.md`, frontmatter(metadata) + body);
+  const path = `docs/reference/${name}-api.md`;
+  if (!documents().some((record) => record.path === path))
+    throw new Error(`Register ${path} in document-metadata.json before generation`);
+  writeFileSync(path, body);
 }
 writeFileSync(
   "website-context/api-catalog.json",

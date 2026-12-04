@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { documents } from "./metadata.mjs";
+import { documents, validateDocumentFiles } from "./metadata.mjs";
 import { derived } from "./catalog.mjs";
 const json = (path) => JSON.parse(readFileSync(path, "utf8"));
 export function validateMetadata(records, schema, packages) {
@@ -182,6 +182,7 @@ export function validateRedirects(root, mappings) {
 }
 export function validateKnowledge(root = process.cwd()) {
   const read = (path) => JSON.parse(readFileSync(join(root, path), "utf8"));
+  validateDocumentFiles(root);
   const records = documents(root),
     schema = read("website-context/metadata.schema.json");
   const packages = new Set(
@@ -190,9 +191,7 @@ export function validateKnowledge(root = process.cwd()) {
   const ids = validateMetadata(records, schema, packages);
   for (const file of records)
     assert.ok(
-      readFileSync(join(root, file.path), "utf8")
-        .split(/\n---\s*\n/)
-        .at(-1).length > 120,
+      readFileSync(join(root, file.path), "utf8").length > 120,
       `${file.path}: empty content`,
     );
   for (const [path, expected] of Object.entries(derived(root))) {

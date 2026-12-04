@@ -1,23 +1,3 @@
----
-id: "guides-native-analytics"
-title: "Process data with native aggregates"
-description: "Compute application summaries with fewer object reads."
-category: "guides"
-audience: ["developers", "architects"]
-slug: "/docs/guides/native-analytics"
-order: 9
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "guides"]
-related: ["guides-rest-api", "guides-document-platform"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "guide"
-visibility: "public"
-navigationGroup: "guides"
-prerequisites: []
-nextSteps: []
----
-
 # Process data with native aggregates
 
 Compute comment summaries using typed raw results, then inspect whether a composite index avoids document reads. Run streaming queries within the lifetime of their transaction. Hash grouping and DISTINCT grow with cardinality until the configured budget is reached; SUM and AVG use compensated floating-point arithmetic.

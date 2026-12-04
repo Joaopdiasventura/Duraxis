@@ -1,23 +1,3 @@
----
-id: "guides-rest-api"
-title: "Build a REST API"
-description: "Expose typed persistence through a Node HTTP boundary."
-category: "guides"
-audience: ["developers", "architects"]
-slug: "/docs/guides/rest-api"
-order: 1
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "guides"]
-related: ["guides-document-platform", "guides-reservations"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "guide"
-visibility: "public"
-navigationGroup: "guides"
-prerequisites: []
-nextSteps: []
----
-
 # Build a REST API
 
 Expose typed persistence through a Node HTTP boundary.

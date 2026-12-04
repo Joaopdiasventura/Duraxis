@@ -1,23 +1,3 @@
----
-id: "documentation-home"
-title: "Duraxis documentation"
-description: "Choose an adoption path, learn the engine and operate your persistence."
-category: "getting-started"
-audience: ["developers", "architects"]
-slug: "/docs"
-order: 0
-packages: ["@duraxis/core", "@duraxis/orm", "@duraxis/nestjs"]
-keywords: ["duraxis", "documentation"]
-related: ["getting-started-introduction", "product-overview"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "tutorial"
-visibility: "public"
-navigationGroup: "getting-started"
-prerequisites: []
-nextSteps: []
----
-
 # Duraxis documentation
 
 **Your application. Your storage. Your database.** Duraxis is the embedded database framework for TypeScript: use its transaction and query engine directly, or add typed entity mapping and NestJS integration.

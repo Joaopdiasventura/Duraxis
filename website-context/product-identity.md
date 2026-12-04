@@ -1,23 +1,3 @@
----
-id: "website-product-identity"
-title: "Product identity"
-description: "One framework identity across every adoption path."
-category: "website"
-audience: ["developers", "architects", "content-maintainers"]
-slug: "/website-context/product-identity"
-order: 2
-packages: []
-keywords: ["duraxis", "product-content"]
-related: []
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "website-internal"
-visibility: "internal"
-navigationGroup: "website"
-prerequisites: []
-nextSteps: []
----
-
 # Product identity
 
 **Name:** Duraxis. **Category:** Embedded Database Framework. **Ecosystem:** TypeScript and Node.js. **Model:** open-source framework under ISC. **Audience:** software engineers, backend developers and software architects.

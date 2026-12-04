@@ -1,30 +1,10 @@
----
-id: "website-integration-contract"
-title: "Cross-repository content contract"
-description: "Consume pinned Markdown and JSON during the website build."
-category: "website"
-audience: ["developers", "architects", "content-maintainers"]
-slug: "/website-context/integration-contract"
-order: 17
-packages: []
-keywords: ["duraxis", "product-content"]
-related: []
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "website-internal"
-visibility: "internal"
-navigationGroup: "website"
-prerequisites: []
-nextSteps: []
----
-
 # Cross-repository content contract
 
 The Duraxis repository owns technical documentation, product knowledge, verified capability definitions, messaging, performance evidence and semantic organization. The website repository owns implementation, visual identity, externally supplied assets, design system, components, responsive behavior, rendering, search, animation and deployment. This contract selects no frontend stack.
 
 Fetch a pinned Git commit or release tag into a build workspace, or consume a versioned content artifact containing the same files. Validate the baseline and metadata schema before rendering. Resolve document IDs through content-manifest.json, route through unique slugs, and use navigation.json/sitemap.json for semantic ordering. Bundle needed Markdown and JSON into the website artifact; deployed pages must not depend at runtime on GitHub availability.
 
-JSON files carry schemaVersion and baseline. Canonical documents carry YAML frontmatter; related references use IDs, package references use exact workspace names, and capabilities carry source/docs paths. Package versions are independently recorded. Implementation status describes this branch baseline; published availability requires changelog/registry evidence and must not be inferred from a branch manifest.
+JSON files carry schemaVersion and baseline. Markdown contains human-readable content without metadata headers. `document-metadata.json` is the authoritative catalog of paths, shared defaults and document overrides; `content-manifest.json` contains the generated effective records consumed by the website. Related references use IDs, package references use exact workspace names, and capabilities carry source/docs paths. The website must not parse YAML frontmatter. Package versions are independently recorded. Implementation status describes this branch baseline; published availability requires changelog/registry evidence and must not be inferred from a branch manifest.
 
 Preserve relative source references when copying the content set, or resolve them against the pinned source revision during the build. Legacy specifications and historical evidence are indexed separately; removed GitHub blob paths do not automatically redirect. Use document-redirects.json for old-to-new paths and immutable historical links. Public slugs are version-independent unless a future versioned content set explicitly changes them. Treat changed IDs/slugs as a content migration requiring redirect review.
 

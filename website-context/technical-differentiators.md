@@ -1,23 +1,3 @@
----
-id: "website-technical-differentiators"
-title: "Technical differentiators"
-description: "Explain the engineering behind application control."
-category: "website"
-audience: ["developers", "architects", "content-maintainers"]
-slug: "/website-context/technical-differentiators"
-order: 8
-packages: []
-keywords: ["duraxis", "product-content"]
-related: []
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "website-internal"
-visibility: "internal"
-navigationGroup: "website"
-prerequisites: []
-nextSteps: []
----
-
 # Technical differentiators
 
 Conditional publication makes prepared documents and index roots visible through one authoritative head. Copy-on-write B+Trees retain old readable roots. Dependency validation permits compatible unrelated commits; record leases and fencing protect dynamically selected identities.

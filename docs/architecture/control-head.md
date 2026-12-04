@@ -1,23 +1,3 @@
----
-id: "architecture-control-head"
-title: "Control Head"
-description: "Coordinate data publication and record ownership with one authoritative CAS."
-category: "architecture"
-audience: ["developers", "architects"]
-slug: "/docs/architecture/control-head"
-order: 16
-packages: ["@duraxis/core"]
-keywords: ["duraxis", "architecture"]
-related: ["architecture-overview", "architecture-package-boundaries"]
-baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
-status: "current"
-documentType: "architecture"
-visibility: "public"
-navigationGroup: "architecture"
-prerequisites: []
-nextSteps: []
----
-
 # Control Head
 
 Coordinate data publication and record ownership with one authoritative CAS.
