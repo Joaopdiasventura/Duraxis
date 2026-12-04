@@ -1,6 +1,6 @@
 # Production hardening and operational limits
 
-Duraxis is early-stage. This guide describes controls present in the implementation, not a certification of production readiness. Test recovery, backup and restore, permissions, and capacity on the actual deployment stack before adopting it.
+Use these controls to qualify a deployment against its storage, workload and failure model. Verify backup/restore, authorization, capacity and recovery on the actual stack. [Compatibility and maturity](reference/compatibility.md) are centralized separately; the [operations guides](operations/README.md) turn these controls into application procedures.
 
 ## Storage and failure handling
 

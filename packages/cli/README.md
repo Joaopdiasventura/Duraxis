@@ -234,3 +234,7 @@ until one atomic commit. Streaming reads do not provide bounded transaction size
 There is no online DDL, resumable batching, distributed maintenance lock, or
 implicit partial migration commit. See [`@duraxis/migrations`](https://github.com/Joaopdiasventura/Duraxis/blob/main/packages/migrations/README.md)
 for the programmatic API, recovery guarantees, and Core compatibility details.
+
+## Central documentation
+
+[Application and operating guide](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/cli/introduction.md), [framework ecosystem](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/product/ecosystem.md) and [compatibility](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/reference/compatibility.md) connect this package to Core, ORM, migrations and driver ownership. [Exact public API](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/reference/cli-api.md).

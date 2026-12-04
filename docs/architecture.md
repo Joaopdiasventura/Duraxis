@@ -1,6 +1,6 @@
 # Engine and storage architecture
 
-This document describes the current implementation. Public API examples and driver options remain in the package READMEs. Duraxis is pre-1.0; format and API compatibility across minor releases is not promised.
+This detailed engine specification explains the implementation behind transactional application APIs. Start with the [architecture topics](architecture/README.md) for source-linked guides, and use the [compatibility record](reference/compatibility.md) for centralized version and format conditions.
 
 ## Storage contract and publication
 
@@ -23,7 +23,7 @@ sequenceDiagram
   end
 ```
 
-The head is the atomic publication point. A failed attempt may leave unreferenced immutable objects. Known contention permits bounded preparation retries without rerunning the callback. Changes can rebase only after dependency validation; conflicts are surfaced. A lost publication response can mean the commit succeeded: use commit-status/outcome APIs and application-level idempotency rather than assuming rollback. Commit history status may remain unknown, especially after history maintenance. See [distributed concurrency](distributed-concurrency.md) for ownership, fencing, predicate dependencies, clock assumptions and reconciliation.
+The head is the atomic publication point. A failed attempt may leave unreferenced immutable objects. Known contention permits bounded preparation retries without rerunning the callback. Changes can rebase only after dependency validation; conflicts are surfaced. A lost publication response can mean the commit succeeded: use commit-status/outcome APIs and application-level idempotency rather than assuming rollback. Commit status remains unknown when sufficient evidence is unavailable. The durable outcome index is preserved across checkpoints and logical ownership cleanup; missing or expired transient evidence is never proof of rollback. See [distributed concurrency](distributed-concurrency.md) for ownership, fencing, predicate dependencies, clock assumptions and reconciliation.
 
 ## Indexes, queries and transactions
 

@@ -105,3 +105,7 @@ Aggregate consumer smoke tests cover Nest 10.4.22, 11.2.9 and 12.6.3. The fixtur
 transaction-local reads, rollback and stream closure against installed package artifacts.
 Root options use a factory to keep driver state out of Nest 10's metadata serialization,
 and private registration identifiers keep independently registered modules distinct.
+
+## Central documentation
+
+[Application and operating guide](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/integrations/nestjs/introduction.md), [framework ecosystem](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/product/ecosystem.md) and [compatibility](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/reference/compatibility.md) connect this package to Core, ORM, migrations and driver ownership. [Exact public API](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/reference/nestjs-api.md).

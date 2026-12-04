@@ -135,3 +135,7 @@ transaction closes.
 Joined `getCount()` routes through native COUNT DISTINCT on the root identifier, preserving
 root-entity counts while allowing covered root and target access. Its distinct state is
 resource-bounded. Explicit raw COUNT(*) continues to count multiplied relational rows.
+
+## Central documentation
+
+[Application and operating guide](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/orm/introduction.md), [framework ecosystem](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/product/ecosystem.md) and [compatibility](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/reference/compatibility.md) connect this package to Core, ORM, migrations and driver ownership. [Exact public API](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/reference/orm-api.md).

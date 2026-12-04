@@ -1,0 +1,18 @@
+---
+id: "transactions-transaction-context"
+title: "Transaction context"
+description: "Use repositories and iterators within the physical transaction that owns them."
+category: "transactions"
+audience: ["developers", "architects"]
+slug: "/docs/transactions/transaction-context"
+order: 2
+packages: ["@duraxis/core"]
+keywords: ["duraxis", "transactions"]
+related: ["transactions-introduction", "transactions-isolation"]
+baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
+status: "current"
+---
+
+# Transaction context
+
+Core callbacks receive Transaction; ORM callbacks receive a manager that creates transaction-bound repositories. Nest uses its context manager and injected proxies to resolve the active connection. Do not keep a callback repository for later work or return a live stream to consume after commit. Await every operation. Nested ORM transactions and Nest propagation are distinct mechanisms; use the integration appropriate to your application and follow [Nest transactions](../integrations/nestjs/transactions.md).

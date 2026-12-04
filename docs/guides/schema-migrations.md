@@ -1,0 +1,38 @@
+---
+id: "guides-schema-migrations"
+title: "Evolve an application schema"
+description: "Deploy reviewed changes with reproducible history."
+category: "guides"
+audience: ["developers", "architects"]
+slug: "/docs/guides/schema-migrations"
+order: 10
+packages: ["@duraxis/core"]
+keywords: ["duraxis", "guides"]
+related: ["guides-rest-api", "guides-document-platform"]
+baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
+status: "current"
+---
+
+# Evolve an application schema
+
+Deploy reviewed changes with reproducible history.
+
+## Scenario and requirements
+
+A new comment field needs a backfill without drifting entity/schema metadata.
+
+## Architecture and configuration
+
+Use versioned CLI migrations and runtime validate mode. Start from the [working migration application](../examples/migration.ts) and [shared configuration](../fundamentals/configuration.md).
+
+## Implementation walkthrough
+
+Generate a migration from the new schema, review its plan and implement a trusted transform when existing records need a value. Run migrate:check, migrate:drift and migrate:up against a backup-tested deployment. The executable migration example demonstrates the programmatic transaction/history path.
+
+Inspect resulting history and application validation before allowing incompatible writers to restart.
+
+## Operation and verification
+
+Each migration is one transaction, not an external unbounded data job. Preserve artifact identity; a destructive down migration cannot reconstruct discarded values.
+
+Use [queries](../queries/introduction.md), [transaction errors](../transactions/error-handling.md) and [deployment controls](../operations/deployment.md) when extending this scenario. These guides describe implementation choices, not existing customer deployments.

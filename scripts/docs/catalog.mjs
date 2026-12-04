@@ -1,0 +1,179 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { join } from "node:path";
+import { baseline, documents, frontmatter } from "./metadata.mjs";
+import { deriveEvidence } from "./evidence.mjs";
+export function derived(root = process.cwd()) {
+  const docs = documents(root);
+  const packageRecords = readdirSync(join(root, "packages"))
+    .map((name) =>
+      JSON.parse(
+        execFileSync("git", ["show", `${baseline}:packages/${name}/package.json`], {
+          cwd: root,
+          encoding: "utf8",
+        }),
+      ),
+    )
+    .map((p) => ({
+      name: p.name,
+      versionAtBaseline: p.version,
+      private: !!p.private,
+      engines: p.engines ?? {},
+      peers: p.peerDependencies ?? {},
+      dependencies: p.dependencies ?? {},
+    }));
+  const legacy = [];
+  function inventory(dir, result) {
+    for (const item of readdirSync(join(root, dir), { withFileTypes: true })) {
+      const path = `${dir}/${item.name}`;
+      if (item.isDirectory()) inventory(path, result);
+      else if (path.endsWith(".json")) {
+        const bytes = readFileSync(join(root, path));
+        const data = JSON.parse(bytes);
+        result.push({
+          path,
+          sha256: createHash("sha256").update(bytes).digest("hex"),
+          metadata: {
+            runtime: data.runtime ?? data.node ?? null,
+            commit: data.commit ?? null,
+            platform: data.platform ?? null,
+            configuration: data.configuration ?? null,
+            sourceMetadata: data.sources ?? null,
+          },
+          rootKeys: Object.keys(data),
+          interpretation:
+            "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values.",
+        });
+      }
+    }
+  }
+  const benchmarks = [];
+  inventory("benchmarks/results", benchmarks);
+  for (const name of readdirSync(join(root, "docs")))
+    if (name.endsWith(".md") && !docs.some((d) => d.path === `docs/${name}`))
+      legacy.push({
+        path: `docs/${name}`,
+        kind: /review|benchmarks|hardening-1/.test(name)
+          ? "historical-evidence"
+          : "legacy-detailed-reference",
+        policy:
+          "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim.",
+      });
+  const output = {};
+  output["website-context/content-manifest.json"] = {
+    schemaVersion: 1,
+    baseline,
+    packageRecords,
+    documents: docs,
+    legacyDocuments: legacy,
+    examples: ["core", "standalone", "nestjs", "disk", "migration", "rest-api"].map((name) => ({
+      id: `example-${name}`,
+      path: `docs/examples/${name}.ts`,
+      execution: "local-memory-or-temporary-disk",
+      validation: "pnpm validate:docs:examples",
+    })),
+  };
+  output["website-context/sitemap.json"] = {
+    schemaVersion: 1,
+    baseline,
+    pages: docs
+      .filter(
+        (d) =>
+          d.path.startsWith("docs/") ||
+          [
+            "/",
+            "/product",
+            "/architecture",
+            "/performance",
+            "/documentation",
+            "/ecosystem",
+            "/use-cases",
+            "/faq",
+          ].includes(d.slug),
+      )
+      .map((d) => ({ id: d.id, slug: d.slug, path: d.path })),
+  };
+  const categories = [
+    ...new Set(docs.filter((d) => d.path.startsWith("docs/")).map((d) => d.category)),
+  ];
+  output["website-context/navigation.json"] = {
+    schemaVersion: 1,
+    baseline,
+    primary: [
+      "website-homepage",
+      "website-product-positioning",
+      "website-architecture-page",
+      "website-performance-page",
+      "website-ecosystem-page",
+      "documentation-home",
+      "website-use-cases",
+      "website-faq",
+    ],
+    documentation: categories.map((category) => ({
+      category,
+      documents: docs
+        .filter((d) => d.path.startsWith("docs/") && d.category === category)
+        .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+        .map((d) => d.id),
+    })),
+  };
+  output["website-context/benchmark-evidence.json"] = {
+    schemaVersion: 1,
+    baseline,
+    benchmarks: deriveEvidence(root),
+  };
+  output["docs/performance/benchmark-inventory.json"] = {
+    schemaVersion: 1,
+    baseline,
+    methodology: "docs/performance/methodology.md",
+    historicalInterpretations: legacy.filter((d) => d.kind === "historical-evidence"),
+    sources: benchmarks,
+  };
+  return output;
+}
+if (process.argv[1]?.endsWith("catalog.mjs")) {
+  // Adoption pages embed the executable source; keep one code authority.
+  for (const [page, name] of [
+    ["quick-start", "core"],
+    ["standalone", "standalone"],
+    ["nestjs", "nestjs"],
+  ]) {
+    const path = `docs/getting-started/${page}.md`;
+    const text = readFileSync(path, "utf8");
+    writeFileSync(
+      path,
+      text.replace(
+        /^```ts\s*\n[\s\S]*?^```/m,
+        `\x60\x60\x60ts\n${readFileSync(`docs/examples/${name}.ts`, "utf8").trim()}\n\x60\x60\x60`,
+      ),
+    );
+  }
+  const caps = JSON.parse(readFileSync("website-context/capabilities.json", "utf8")).capabilities;
+  const metadata = {
+    id: "website-feature-catalog",
+    title: "Verified feature catalog",
+    description: "Human-readable view of the structured capability source.",
+    category: "website",
+    audience: ["developers", "architects", "content-maintainers"],
+    slug: "/website-context/feature-catalog",
+    order: 30,
+    packages: [],
+    keywords: ["capabilities"],
+    related: ["product-features"],
+    baseline,
+    status: "current",
+  };
+  const body =
+    "# Verified feature catalog\n\nGenerated from capabilities.json. Edit the structured record, then regenerate this view. “Implemented at baseline” describes this branch; published availability must be checked separately.\n\n" +
+    caps
+      .map(
+        (c) =>
+          `## ${c.name}\n\nID: \`${c.id}\`. **${c.headline}.** ${c.summary}\n\nBenefits: ${c.benefits.join(" ")}\n\nRequirements: ${c.operationalRequirements.join(" ")}\n\n[Documentation](../${c.documentation[0]}) · [Source](../${c.sources[0]}).\n`,
+      )
+      .join("\n");
+  writeFileSync("website-context/feature-catalog.md", frontmatter(metadata) + body);
+  for (const [path, value] of Object.entries(derived()))
+    writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
+  console.log("Updated manifests, navigation, capability view and recorded benchmark evidence.");
+}

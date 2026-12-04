@@ -1,0 +1,18 @@
+---
+id: "operations-security-practices"
+title: "Application and storage security"
+description: "Align access controls with the real trust boundary."
+category: "operations"
+audience: ["developers", "architects"]
+slug: "/docs/operations/security-practices"
+order: 4
+packages: ["@duraxis/core"]
+keywords: ["duraxis", "operations"]
+related: ["operations-deployment", "operations-lifecycle"]
+baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
+status: "current"
+---
+
+# Application and storage security
+
+Treat executable config, migration callbacks and custom adapters as trusted code. Grant backing-directory/bucket access only to protocol participants. Apply authorization in application services and use accessScope/cursor binding where relevant. Namespaces isolate logical keys, not hostile writers with raw storage access. Validate transport input before repository writes; document admission adds schema and JSON safety. Keep credentials out of CLI arguments/config literals. See the [current security specification](../production-hardening.md) and [historical reviews](../engineering-reports/README.md).

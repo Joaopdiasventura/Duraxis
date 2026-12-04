@@ -33,3 +33,7 @@ memory does not establish an atomic snapshot. Applications must synchronize shar
 copy it to an ordinary Uint8Array before submission. Configuration is captured at construction;
 AbortSignal remains a live cancellation source. Streaming iteration options are consumed when
 the iterator begins.
+
+## Central documentation
+
+[Application and operating guide](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/storage/custom-drivers.md), [framework ecosystem](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/product/ecosystem.md) and [compatibility](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/reference/compatibility.md) connect this package to Core, ORM, migrations and driver ownership. [Exact public API](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/reference/storage-api.md).

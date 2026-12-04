@@ -1,0 +1,18 @@
+---
+id: "orm-validation"
+title: "Validation"
+description: "Reject invalid records before they enter a published catalog."
+category: "orm"
+audience: ["developers", "architects"]
+slug: "/docs/orm/validation"
+order: 7
+packages: ["@duraxis/orm", "@duraxis/core"]
+keywords: ["duraxis", "orm"]
+related: ["orm-introduction", "orm-entities"]
+baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
+status: "current"
+---
+
+# Validation
+
+Column constraints include string minLength/maxLength, number min/max/integer, required/nullability, defaults and immutability. Core applies the same rules to direct, ORM, generated and migration writes. It never truncates, rounds or clamps to satisfy a constraint. Foreign keys, unique indexes and final affected-schema checks also run in the transaction pipeline. Unsafe JSON shapes, unsupported values and resource violations fail explicitly. The [document validation specification](../document-validation.md) is the detailed admission contract.
