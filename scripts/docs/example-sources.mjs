@@ -33,6 +33,9 @@ export function exampleFingerprints(root = process.cwd()) {
     fingerprints[`docs/examples/${name}.ts`] = hash(
       readFileSync(`${root}/docs/examples/${name}.ts`, "utf8"),
     );
+  fingerprints["docs/examples/nestjs-server.ts"] = hash(
+    readFileSync(`${root}/docs/examples/nestjs-server.ts`, "utf8"),
+  );
   fingerprints["docs/examples/s3-config.ts"] = hash(
     readFileSync(`${root}/docs/examples/s3-config.ts`, "utf8"),
   );

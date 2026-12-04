@@ -242,18 +242,6 @@
         "performance-storage-efficiency",
         "performance-methodology"
       ]
-    },
-    {
-      "category": "contributing",
-      "documents": []
-    },
-    {
-      "category": "decisions",
-      "documents": []
-    },
-    {
-      "category": "engineering-reports",
-      "documents": []
     }
   ]
 }

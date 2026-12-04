@@ -36,3 +36,9 @@ Wait-Die prevents unbounded cyclic waits, NOWAIT fails and SKIP_LOCKED excludes 
 - [Tests](../../packages/core/src/__test__/ownership-tables.spec.ts)
 - [Application model](../product/design-philosophy.md)
 - [Operational controls](../operations/README.md)
+
+## Ownership lifecycle
+
+A physical transaction obtains a lease and a fencing priority, then registers record ownership in immutable tables reachable from the Control Head. Acquisition and renewal use conditional publication, so competing writers agree on the active control roots. Automatic pessimistic operations acquire identities before dependent work; explicit point locks can also protect an identity that is absent. Selection locking can skip contended rows, while point locking cannot use SKIP_LOCKED.
+
+Before publishing data, the transaction validates its ownership against the current control state. A stale or revoked owner cannot rely on a formerly held lock: fencing and final publication checks are part of the same coordination model. Terminal revocation and data publication must preserve both data and control roots. Recovery uses an explicit clock-skew assumption and conditional operations; wall-clock lease expiry by itself does not grant ownership. WAIT uses Wait-Die and bounded waiting, NOWAIT fails promptly, and SKIP_LOCKED changes selection results. Locks cover identities, not future rows matching a predicate. The [coordination specification](../transactions/distributed-specification.md) describes renewal, recovery races and the safety limits in detail.

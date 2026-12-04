@@ -61,4 +61,4 @@ Install `@duraxis/core`, `@duraxis/orm`, `@duraxis/nestjs`, `@duraxis/storage-me
 | GET `/users/u1` after deletion                             | 404                        |
 | POST with an invalid email                                 | 400                        |
 
-The example separates the module, controller, service, entity and shared configuration into feature files. For a long-running service, replace the self-test request block with the long-running `app.listen` call. Do not use the basic email check as a complete production input policy. Unknown commit outcomes and unique conflicts need application-specific responses; never expose internal storage errors to callers.
+The example separates the module, controller, service, entity and shared configuration into feature files. For a long-running service, run the separate [manual server entry point](../examples/nestjs-server.ts) as described in the [NestJS application guide](nestjs-application.md). Do not use the basic email check as a complete production input policy. Unknown commit outcomes and unique conflicts need application-specific responses; never expose internal storage errors to callers.

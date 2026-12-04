@@ -26,7 +26,8 @@ Expose user CRUD through a Nest controller while the service keeps writes inside
 
 ```text
 src/
-  nestjs-http.ts              # bootstrap and local HTTP assertions
+  nestjs-server.ts            # long-running server
+  nestjs-http.ts              # automated local HTTP assertions
   nestjs-http-app/
     user.ts                   # entity
     duraxis.config.ts         # shared connection configuration
@@ -37,7 +38,7 @@ package.json
 tsconfig.json
 ```
 
-Install Core, ORM, NestJS integration and Memory storage along with aligned Nest common/core/platform-express packages, `reflect-metadata`, `rxjs`, TypeScript and Node types. Use the [TypeScript settings](../getting-started/installation.md). Copy the entry file and the `nestjs-http-app` directory into `src`, preserving the relative imports.
+Install Core, ORM, NestJS integration and Memory storage along with aligned Nest common/core/platform-express packages, `reflect-metadata`, `rxjs`, TypeScript and Node types. Use the [TypeScript settings](../getting-started/installation.md). Copy both entry files and the `nestjs-http-app` directory into `src`, preserving the relative imports.
 
 ## Configure and register
 
@@ -47,7 +48,9 @@ The entity has a string primary ID and required email. The controller delegates 
 
 ## Run and verify
 
-Copy the example files to `src`, compile using `npx tsc`, and run `node dist/nestjs-http.js`. The example starts a server on an ephemeral loopback port, makes real HTTP requests, asserts results and shuts down. Expected output: `NestJS HTTP example passed`.
+Copy the example files to `src` and compile using `npx tsc`. Start a long-running server with `PORT=3000 node dist/nestjs-server.js`. It listens on loopback until interrupted; Ctrl+C invokes Nest shutdown hooks. Use an integer port between 0 and 65535.
+
+In a separate invocation, run `node dist/nestjs-http.js` for the automated self-test. The example starts a server on an ephemeral loopback port, makes real HTTP requests, asserts results and shuts down. Expected output: `NestJS HTTP example passed`.
 
 It checks POST `/users` → 201, GET `/users/u1` → 200, PATCH → 200 with the new email, DELETE → 200, subsequent GET → 404 and invalid POST → 400. The service enables Nest shutdown hooks and awaits `app.close()` in `finally`; the framework-owned Memory driver closes with the application.
 
@@ -63,4 +66,4 @@ curl -i http://127.0.0.1:PORT/users/u1
 
 The final GET returns 404. The PATCH body includes the ID because the sample service checks that it matches the URL; an invalid body returns 400.
 
-To serve real clients, replace the self-test request block with a configured listening port and process lifecycle, add authentication and complete request validation, and choose a persistent driver. Apply [migrations](../migrations/workflow.md) before starting with schema validation. A lost commit response must be reconciled; do not blindly replay external effects.
+For deployment beyond this local demonstration, configure the listening interface, add authentication and complete request validation, and choose a persistent driver. Apply [migrations](../migrations/workflow.md) before starting with schema validation. A lost commit response must be reconciled; do not blindly replay external effects.

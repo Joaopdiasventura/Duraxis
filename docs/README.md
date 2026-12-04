@@ -20,31 +20,20 @@ nextSteps: []
 
 # Duraxis documentation
 
-Build applications with **the embedded database framework for TypeScript**. Choose an executable adoption path, then deepen the persistence model as the application grows.
+**Your application. Your storage. Your database.** Duraxis is the embedded database framework for TypeScript: use its transaction and query engine directly, or add typed entity mapping and NestJS integration.
 
-- Start with [Core](getting-started/quick-start.md), [standalone ORM](getting-started/standalone.md), or [NestJS](getting-started/nestjs.md).
-- Evaluate [why Duraxis](product/why-duraxis.md), [features](product/features.md), [use cases](product/use-cases.md) and [compatibility](reference/compatibility.md).
-- [Fundamentals](fundamentals/README.md)
-- [Orm](orm/README.md)
-- [Queries](queries/README.md)
-- [Transactions](transactions/README.md)
-- [Storage](storage/README.md)
-- [Integrations / Nestjs](integrations/nestjs/README.md)
-- [Migrations](migrations/README.md)
-- [Cli](cli/README.md)
-- [Guides](guides/README.md)
-- [Architecture](architecture/README.md)
-- [Performance](performance/README.md)
-- [Operations](operations/README.md)
-- [Reference](reference/README.md)
-- [Contributing](contributing/README.md)
-- [Decisions](decisions/README.md)
-- [Engineering-Reports](engineering-reports/README.md)
+## Find your path
 
-## Existing specifications and historical links
+- **Discover Duraxis:** explore the [product overview](product/overview.md), [capabilities](product/features.md) and [use cases](product/use-cases.md).
+- **Get started:** build a [Core application](getting-started/quick-start.md), use the [standalone ORM](getting-started/standalone.md), or start with [NestJS](getting-started/nestjs.md).
+- **Model your data:** learn [collections and schemas](fundamentals/collections.md), then map [entities and columns](orm/entities.md) and [relationships](orm/relationships.md).
+- **Query your data:** progress from [basic queries](queries/introduction.md) to [joins](queries/joins.md), [aggregations](queries/aggregations.md), [pagination](queries/pagination.md) and [streaming](queries/streaming.md).
+- **Build consistent applications:** use [transactions](transactions/introduction.md), [optimistic conflicts](transactions/optimistic-concurrency.md) and [pessimistic writes](transactions/pessimistic-concurrency.md).
+- **Choose storage:** compare [Memory, Disk and S3](storage/choosing-a-driver.md), their ownership models and persistence boundaries.
+- **Integrate NestJS:** follow the [HTTP application guide](guides/nestjs-application.md) and [integration documentation](integrations/nestjs/introduction.md).
+- **Manage schema evolution:** initialize a project and migrate existing data with the [CLI lifecycle](cli/initialization.md) and [migration workflow](migrations/workflow.md).
+- **Deploy and operate:** review [deployment](operations/deployment.md), [security](operations/security-practices.md), [backup](operations/backup-recovery.md) and [troubleshooting](operations/troubleshooting.md).
+- **Understand the architecture:** explore the [architecture overview](architecture/overview.md), [transaction engine](architecture/transaction-engine.md) and [query planner](architecture/query-planner.md).
+- **Explore APIs:** consult the [package references](reference/README.md), [error reference](reference/errors.md) and [compatibility information](reference/compatibility.md).
 
-The detailed specifications have moved: [engine/storage](architecture/engine-specification.md), [joins](queries/join-specification.md), [distributed coordination](transactions/distributed-specification.md), [document validation](orm/document-validation-specification.md), [CLI configuration](cli/setup-reference.md), [cursor security](operations/cursor-specification.md), [hardening](operations/production-hardening.md), [testing](contributing/testing.md), [CI](contributing/ci-cd.md) and [releasing](contributing/releasing.md). They supply detailed compatibility/engineering contracts referenced by current topic guides. Dated measurements and reviews are indexed in the engineering archive, not presented as universal current guarantees.
-
-The [website context](../website-context/README.md) is portable product information for a separate website repository. It contains no frontend implementation or visual identity.
-
-Previously published GitHub links to removed paths do not automatically redirect. Consult the [path and anchor mapping](../website-context/document-redirects.json) or its immutable historical links.
+The [application guides](guides/README.md) connect these topics to complete examples. Contributors can find workflows in [contributing](contributing/README.md); dated engineering evidence remains available in the [archive](engineering-reports/README.md).

@@ -24,7 +24,7 @@ Deploy reviewed changes with reproducible history.
 
 ## Scenario and requirements
 
-A new comment field needs a backfill without drifting entity/schema metadata.
+An existing users collection needs a new field without losing existing records or drifting entity/schema metadata.
 
 ## Architecture and configuration
 
@@ -32,7 +32,7 @@ Use versioned CLI migrations and runtime validate mode. Start from the [working 
 
 ## Implementation walkthrough
 
-Generate a migration from the new schema, review its plan and implement a trusted transform when existing records need a value. Run migrate:check, migrate:drift and migrate:up against a backup-tested deployment. The executable migration example demonstrates the programmatic transaction/history path.
+Generate a migration from the new schema, review its plan and implement a trusted transform when existing records need a value. Run migrate:check, migrate:diff and migrate:up against a backup-tested deployment. The executable migration example demonstrates the programmatic transaction/history path.
 
 Inspect resulting history and application validation before allowing incompatible writers to restart.
 

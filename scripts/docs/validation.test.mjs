@@ -113,6 +113,9 @@ test("navigation rejects reordered groups, private pages and missing references"
   const nav = JSON.parse(readFileSync("website-context/navigation.json", "utf8"));
   const manifest = JSON.parse(readFileSync("website-context/content-manifest.json", "utf8"));
   validateNavigation(nav, manifest.documents);
+  const empty = structuredClone(nav);
+  empty.documentation.push({ category: "engineering-reports", documents: [] });
+  assert.throws(() => validateNavigation(empty, manifest.documents));
   const reversed = structuredClone(nav);
   reversed.documentation.reverse();
   assert.throws(() => validateNavigation(reversed, manifest.documents), /order/);

@@ -76,10 +76,19 @@ export function validateNavigation(nav, records) {
   ];
   assert.deepEqual(
     nav.documentation.map((group) => group.category),
-    expected,
+    expected.filter((category) =>
+      records.some(
+        (record) =>
+          record.path.startsWith("docs/") &&
+          record.category === category &&
+          record.visibility === "public" &&
+          !["historical", "contributor", "decision"].includes(record.documentType),
+      ),
+    ),
     "Invalid navigation order",
   );
   for (const group of nav.documentation) {
+    assert.ok(group.documents.length > 0, `Empty navigation group ${group.category}`);
     const members = group.documents.map((id) => {
       const record = byId.get(id);
       assert.ok(record, `Unknown navigation ID ${id}`);

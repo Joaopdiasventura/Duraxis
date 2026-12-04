@@ -1408,8 +1408,8 @@
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "integrations",
-      "prerequisites": [],
-      "nextSteps": []
+      "prerequisites": ["getting-started-nestjs"],
+      "nextSteps": ["integrations-nestjs-connections", "integrations-nestjs-transactions"]
     },
     {
       "path": "docs/integrations/nestjs/lifecycle.md",
@@ -1888,8 +1888,8 @@
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "orm",
-      "prerequisites": [],
-      "nextSteps": []
+      "prerequisites": ["orm-entities"],
+      "nextSteps": ["orm-validation", "orm-repositories"]
     },
     {
       "path": "docs/orm/entities.md",
@@ -1908,8 +1908,8 @@
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "orm",
-      "prerequisites": [],
-      "nextSteps": []
+      "prerequisites": ["orm-introduction"],
+      "nextSteps": ["orm-columns", "orm-generated-values"]
     },
     {
       "path": "docs/orm/generated-values.md",
@@ -1949,7 +1949,7 @@
       "visibility": "public",
       "navigationGroup": "orm",
       "prerequisites": [],
-      "nextSteps": []
+      "nextSteps": ["orm-entities", "orm-repositories"]
     },
     {
       "path": "docs/orm/mutations.md",
@@ -2008,8 +2008,8 @@
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "orm",
-      "prerequisites": [],
-      "nextSteps": []
+      "prerequisites": ["orm-entities", "orm-repositories"],
+      "nextSteps": ["queries-joins"]
     },
     {
       "path": "docs/orm/repositories.md",
@@ -2028,8 +2028,8 @@
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "orm",
-      "prerequisites": [],
-      "nextSteps": []
+      "prerequisites": ["orm-entities"],
+      "nextSteps": ["orm-relationships", "orm-mutations"]
     },
     {
       "path": "docs/orm/validation.md",
@@ -3048,8 +3048,8 @@
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "storage",
-      "prerequisites": [],
-      "nextSteps": []
+      "prerequisites": ["storage-introduction"],
+      "nextSteps": ["guides-s3-deployment"]
     },
     {
       "path": "docs/storage/choosing-a-driver.md",
@@ -3229,7 +3229,7 @@
       "visibility": "public",
       "navigationGroup": "transactions",
       "prerequisites": [],
-      "nextSteps": []
+      "nextSteps": ["transactions-transaction-context", "transactions-isolation"]
     },
     {
       "path": "docs/transactions/isolation.md",
@@ -3248,8 +3248,8 @@
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "transactions",
-      "prerequisites": [],
-      "nextSteps": []
+      "prerequisites": ["transactions-introduction"],
+      "nextSteps": ["transactions-optimistic-concurrency", "transactions-pessimistic-concurrency"]
     },
     {
       "path": "docs/transactions/optimistic-concurrency.md",
@@ -3328,8 +3328,8 @@
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "transactions",
-      "prerequisites": [],
-      "nextSteps": []
+      "prerequisites": ["transactions-introduction"],
+      "nextSteps": ["transactions-isolation"]
     },
     {
       "path": "website-context/architecture-page.md",

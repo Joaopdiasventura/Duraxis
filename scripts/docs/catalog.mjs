@@ -137,24 +137,26 @@ export function derived(root = process.cwd()) {
       "website-use-cases",
       "website-faq",
     ],
-    documentation: categories.map((category) => ({
-      category,
-      documents: docs
-        .filter(
-          (d) =>
-            d.path.startsWith("docs/") &&
-            d.category === category &&
-            d.visibility === "public" &&
-            !["historical", "contributor", "decision"].includes(d.documentType),
-        )
-        .sort(
-          (a, b) =>
-            Number(!a.path.endsWith("/README.md")) - Number(!b.path.endsWith("/README.md")) ||
-            a.order - b.order ||
-            a.id.localeCompare(b.id),
-        )
-        .map((d) => d.id),
-    })),
+    documentation: categories
+      .map((category) => ({
+        category,
+        documents: docs
+          .filter(
+            (d) =>
+              d.path.startsWith("docs/") &&
+              d.category === category &&
+              d.visibility === "public" &&
+              !["historical", "contributor", "decision"].includes(d.documentType),
+          )
+          .sort(
+            (a, b) =>
+              Number(!a.path.endsWith("/README.md")) - Number(!b.path.endsWith("/README.md")) ||
+              a.order - b.order ||
+              a.id.localeCompare(b.id),
+          )
+          .map((d) => d.id),
+      }))
+      .filter((group) => group.documents.length > 0),
   };
   output["website-context/benchmark-evidence.json"] = {
     schemaVersion: 1,

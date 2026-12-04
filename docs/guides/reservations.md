@@ -32,7 +32,7 @@ Use an inventory-like capacity document and a pessimistic write transaction. One
 
 ## Implementation walkthrough
 
-Run the protected-update function in the Core example. Read the capacity record, validate available units and update it in the same PESSIMISTIC_WRITE callback. Record the reservation in another collection within that callback after validating its schema.
+The [reservation example](../examples/reservations.ts) creates a `capacity` collection with a required nonnegative integer `available`, inserts one unit under `room`, then reads and decrements it inside a `PESSIMISTIC_WRITE` callback. The complete transaction is shown in [pessimistic writes](../transactions/pessimistic-concurrency.md). For a full service, record the reservation in another collection within that same callback after defining its schema.
 
 Use a primary identity to lock absence when creating a capacity record. Treat LockUnavailableError as a contention result and apply a bounded request policy.
 

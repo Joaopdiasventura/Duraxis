@@ -14,8 +14,8 @@ status: "current"
 documentType: "concept"
 visibility: "public"
 navigationGroup: "orm"
-prerequisites: []
-nextSteps: []
+prerequisites: ["orm-entities"]
+nextSteps: ["orm-relationships", "orm-mutations"]
 ---
 
 # Repositories

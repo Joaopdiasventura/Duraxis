@@ -12,7 +12,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 const root = process.cwd(),
   temp = await mkdtemp(join(tmpdir(), "duraxis-doc-examples-"));
 const execute = (args, cwd = temp) => {
@@ -67,6 +67,8 @@ try {
   await cp(join(root, "docs/examples/nestjs-http-app"), join(temp, "src/nestjs-http-app"), {
     recursive: true,
   });
+  // Compile the long-running server without starting it during the self-test.
+  await copyFile(join(root, "docs/examples/nestjs-server.ts"), join(temp, "src/nestjs-server.ts"));
   // Compile the S3 configuration without invoking the factory or accessing AWS.
   await copyFile(join(root, "docs/examples/s3-config.ts"), join(temp, "src/s3-config.ts"));
   // Root and changed package quick-start blocks with imports are independently typechecked.
@@ -99,6 +101,42 @@ try {
   );
   execute([join(root, "node_modules/typescript/bin/tsc"), "-p", "tsconfig.json"]);
   for (const name of names) console.log(execute([`dist/${name}.js`]).trim());
+  // Exercise the manual server entry point on an ephemeral port and shut it down.
+  const server = spawn(process.execPath, ["dist/nestjs-server.js"], {
+    cwd: temp,
+    env: { ...process.env, PORT: "0" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  try {
+    const origin = await new Promise((resolve, reject) => {
+      let output = "";
+      const timeout = setTimeout(() => reject(new Error("Server startup timed out")), 15_000);
+      server.stdout.on("data", (chunk) => {
+        output += chunk;
+        const match = output.match(/Listening at (http:\/\/[^\s]+)/);
+        if (match) {
+          clearTimeout(timeout);
+          resolve(match[1]);
+        }
+      });
+      server.once("error", (error) => {
+        clearTimeout(timeout);
+        reject(error);
+      });
+      server.once("exit", (code) => {
+        clearTimeout(timeout);
+        reject(new Error(`Server exited early: ${code}`));
+      });
+    });
+    const response = await fetch(`${origin}/users/missing`);
+    if (response.status !== 404) throw new Error(`Unexpected server response: ${response.status}`);
+    console.log("Long-running NestJS server startup and HTTP request passed");
+  } finally {
+    if (server.exitCode === null && server.signalCode === null) {
+      server.kill("SIGTERM");
+      await new Promise((resolve) => server.once("exit", resolve));
+    }
+  }
   // This plan runs offline, writes no application files and invokes no installer.
   const cli = join(root, "packages/cli/dist/bin.js");
   const help = execute([cli, "help", "init"]);
