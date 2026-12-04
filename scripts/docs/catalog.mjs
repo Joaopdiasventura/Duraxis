@@ -50,24 +50,32 @@ export function derived(root = process.cwd()) {
   }
   const benchmarks = [];
   inventory("benchmarks/results", benchmarks);
-  for (const name of readdirSync(join(root, "docs")))
-    if (name.endsWith(".md") && !docs.some((d) => d.path === `docs/${name}`))
+  for (const name of readdirSync(join(root, "docs/engineering-reports")))
+    if (name.endsWith(".md") && name !== "README.md")
       legacy.push({
-        path: `docs/${name}`,
-        kind: /review|benchmarks|hardening-1/.test(name)
-          ? "historical-evidence"
-          : "legacy-detailed-reference",
-        policy:
-          "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim.",
+        path: `docs/engineering-reports/${name}`,
+        kind: "historical-evidence",
+        policy: "Preserved dated evidence; do not treat as a universal current claim.",
       });
   const output = {};
   output["website-context/content-manifest.json"] = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     baseline,
     packageRecords,
     documents: docs,
     legacyDocuments: legacy,
-    examples: ["core", "standalone", "nestjs", "disk", "migration", "rest-api"].map((name) => ({
+    examples: [
+      "core",
+      "standalone",
+      "nestjs",
+      "disk",
+      "migration",
+      "rest-api",
+      "workspace",
+      "reservations",
+      "analytics",
+      "nestjs-http",
+    ].map((name) => ({
       id: `example-${name}`,
       path: `docs/examples/${name}.ts`,
       execution: "local-memory-or-temporary-disk",
@@ -75,12 +83,14 @@ export function derived(root = process.cwd()) {
     })),
   };
   output["website-context/sitemap.json"] = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     baseline,
     pages: docs
       .filter(
         (d) =>
-          d.path.startsWith("docs/") ||
+          (d.path.startsWith("docs/") &&
+            d.visibility === "public" &&
+            !["historical", "contributor", "decision"].includes(d.documentType)) ||
           [
             "/",
             "/product",
@@ -95,10 +105,27 @@ export function derived(root = process.cwd()) {
       .map((d) => ({ id: d.id, slug: d.slug, path: d.path })),
   };
   const categories = [
-    ...new Set(docs.filter((d) => d.path.startsWith("docs/")).map((d) => d.category)),
+    "getting-started",
+    "fundamentals",
+    "orm",
+    "queries",
+    "transactions",
+    "storage",
+    "migrations",
+    "cli",
+    "integrations",
+    "guides",
+    "operations",
+    "architecture",
+    "reference",
+    "product",
+    "performance",
+    "contributing",
+    "decisions",
+    "engineering-reports",
   ];
   output["website-context/navigation.json"] = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     baseline,
     primary: [
       "website-homepage",
@@ -113,8 +140,19 @@ export function derived(root = process.cwd()) {
     documentation: categories.map((category) => ({
       category,
       documents: docs
-        .filter((d) => d.path.startsWith("docs/") && d.category === category)
-        .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+        .filter(
+          (d) =>
+            d.path.startsWith("docs/") &&
+            d.category === category &&
+            d.visibility === "public" &&
+            !["historical", "contributor", "decision"].includes(d.documentType),
+        )
+        .sort(
+          (a, b) =>
+            Number(!a.path.endsWith("/README.md")) - Number(!b.path.endsWith("/README.md")) ||
+            a.order - b.order ||
+            a.id.localeCompare(b.id),
+        )
         .map((d) => d.id),
     })),
   };
@@ -163,6 +201,11 @@ if (process.argv[1]?.endsWith("catalog.mjs")) {
     related: ["product-features"],
     baseline,
     status: "current",
+    documentType: "website-internal",
+    visibility: "internal",
+    navigationGroup: "website",
+    prerequisites: [],
+    nextSteps: [],
   };
   const body =
     "# Verified feature catalog\n\nGenerated from capabilities.json. Edit the structured record, then regenerate this view. “Implemented at baseline” describes this branch; published availability must be checked separately.\n\n" +

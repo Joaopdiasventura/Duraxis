@@ -48,9 +48,128 @@ export function validateMetadata(records, schema, packages) {
       assert.ok(packages.has(name), `${path}: unknown package ${name}`);
   }
   for (const record of records)
-    for (const id of record.related)
+    for (const id of [...record.related, ...record.prerequisites, ...record.nextSteps])
       assert.ok(ids.has(id), `${record.id}: unknown related ID ${id}`);
   return ids;
+}
+export function validateNavigation(nav, records) {
+  const byId = new Map(records.map((record) => [record.id, record]));
+  const expected = [
+    "getting-started",
+    "fundamentals",
+    "orm",
+    "queries",
+    "transactions",
+    "storage",
+    "migrations",
+    "cli",
+    "integrations",
+    "guides",
+    "operations",
+    "architecture",
+    "reference",
+    "product",
+    "performance",
+    "contributing",
+    "decisions",
+    "engineering-reports",
+  ];
+  assert.deepEqual(
+    nav.documentation.map((group) => group.category),
+    expected,
+    "Invalid navigation order",
+  );
+  for (const group of nav.documentation) {
+    const members = group.documents.map((id) => {
+      const record = byId.get(id);
+      assert.ok(record, `Unknown navigation ID ${id}`);
+      return record;
+    });
+    assert.equal(
+      new Set(group.documents).size,
+      group.documents.length,
+      `Duplicate navigation in ${group.category}`,
+    );
+    for (const member of members) {
+      assert.equal(member.visibility, "public", `Internal navigation entry ${member.id}`);
+      assert.ok(
+        !["historical", "contributor", "decision"].includes(member.documentType),
+        `Non-developer navigation entry ${member.id}`,
+      );
+      assert.equal(member.category, group.category, `Incorrect group for ${member.id}`);
+    }
+    const index = members.findIndex((item) => item.path.endsWith("/README.md"));
+    if (index >= 0) assert.equal(index, 0, `Overview must lead ${group.category}`);
+  }
+}
+export function validateHomepage(home, sections, assets, capIds) {
+  assert.doesNotMatch(
+    home,
+    /Section ID:|Semantic asset:|Capabilities:/,
+    "Internal metadata in public homepage",
+  );
+  assert.equal(
+    new Set(sections.map((s) => s.id)).size,
+    sections.length,
+    "Duplicate homepage section",
+  );
+  for (const required of [
+    "hero",
+    "why-duraxis",
+    "developer-experience",
+    "pluggable-storage",
+    "native-query-engine",
+    "performance-evidence",
+    "engineering-architecture",
+    "application-use-cases",
+    "final-call-to-action",
+  ])
+    assert.ok(
+      sections.some((s) => s.id === required),
+      `Missing homepage section ${required}`,
+    );
+  for (const section of sections) {
+    assert.ok(home.includes(section.title), `Missing homepage title ${section.title}`);
+    assert.ok(assets.includes(`## ${section.asset}`), `Unknown asset ${section.asset}`);
+    for (const id of section.capabilities)
+      assert.ok(capIds.has(id), `Unknown homepage capability ${id}`);
+  }
+}
+export function validateRedirects(root, mappings) {
+  const from = new Set();
+  for (const redirect of mappings) {
+    assert.ok(!from.has(redirect.from), `Duplicate migration mapping ${redirect.from}`);
+    from.add(redirect.from);
+    assert.ok(
+      !existsSync(join(root, redirect.from)) && existsSync(join(root, redirect.to)),
+      `Invalid migration mapping ${redirect.from}`,
+    );
+    assert.match(redirect.historicalUrl, /blob\/[0-9a-f]{40}\//);
+    assert.ok(
+      redirect.historicalUrl.endsWith(`/${redirect.from}`),
+      `Invalid historical source ${redirect.from}`,
+    );
+    const destination = readFileSync(join(root, redirect.to), "utf8");
+    const anchors = new Set(
+      [...destination.matchAll(/^ {0,3}#{1,6}\s+(.+?)\s*#*$/gm)].map((m) =>
+        m[1]
+          .replace(/<[^>]*>/g, "")
+          .replace(/[`*_~]/g, "")
+          .toLowerCase()
+          .replace(/[^\p{L}\p{M}\p{N}_\-\s]/gu, "")
+          .replace(/ /g, "-"),
+      ),
+    );
+    const oldAnchors = new Set();
+    for (const anchor of redirect.anchors) {
+      assert.ok(!oldAnchors.has(anchor.from), `Duplicate migrated anchor ${anchor.from}`);
+      oldAnchors.add(anchor.from);
+      assert.ok(
+        anchors.has(anchor.to) || anchors.has(anchor.to.replace(/-\d+$/, "")),
+        `Unknown migrated anchor ${redirect.to}#${anchor.to}`,
+      );
+    }
+  }
 }
 export function validateKnowledge(root = process.cwd()) {
   const read = (path) => JSON.parse(readFileSync(join(root, path), "utf8"));
@@ -141,19 +260,22 @@ export function validateKnowledge(root = process.cwd()) {
       assert.ok(existsSync(join(root, path)), `Missing declaration ${path}`);
   }
   const nav = read("website-context/navigation.json");
+  validateNavigation(nav, records);
   for (const id of [...nav.primary, ...nav.documentation.flatMap((group) => group.documents)])
     assert.ok(ids.has(id), `Unknown navigation ID ${id}`);
   const home = readFileSync(join(root, "website-context/homepage.md"), "utf8");
-  const sections = [...home.matchAll(/Section ID: `([^`]+)`/g)].map((m) => m[1]);
-  assert.equal(sections.length, 14);
-  assert.equal(new Set(sections).size, 14);
-  for (const match of home.matchAll(/Capabilities: ([^.]+)\./g))
-    for (const id of match[1].matchAll(/`([^`]+)`/g))
-      assert.ok(capIds.has(id[1]), `Unknown homepage capability ${id[1]}`);
-  const assets = readFileSync(join(root, "website-context/asset-requirements.md"), "utf8");
-  const homepage = readFileSync(join(root, "website-context/homepage.md"), "utf8");
-  for (const match of homepage.matchAll(/Semantic asset: `([^`]+)`/g))
-    assert.ok(assets.includes(`## ${match[1]}`), `Unknown asset ${match[1]}`);
+  validateHomepage(
+    home,
+    read("website-context/homepage-sections.json").sections,
+    readFileSync(join(root, "website-context/asset-requirements.md"), "utf8"),
+    capIds,
+  );
+  assert.deepEqual(
+    readdirSync(join(root, "docs")).filter((name) => name.endsWith(".md")),
+    ["README.md"],
+    "Legacy root-level Markdown is not permitted",
+  );
+  validateRedirects(root, read("website-context/document-redirects.json").mappings);
   console.log(
     `Validated ${records.length} metadata records, ${caps.length} capabilities, ${api.exports.length} public exports, navigation and recorded benchmark calculations.`,
   );

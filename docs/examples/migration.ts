@@ -33,6 +33,30 @@ try {
   await runner.up();
   await database.transaction((tx) => tx.insertDocument("users", { id: "user-1" }));
   assert.ok(await database.getDocument("users", "user-1"));
+  const nextDefinition = {
+    ...definition,
+    fields: { ...definition.fields, active: { type: "boolean" as const, default: true } },
+  };
+  const nextMigration = defineMigration({
+    id: "20261203000000001_add_active",
+    up(context) {
+      context.schema.addField("users", "active", { type: "boolean", default: true });
+    },
+  });
+  const upgraded = new MigrationRunner(database, [
+    {
+      migration,
+      checksum: checksum(artifactText),
+      snapshot: createSnapshot(migration.id, null, [definition]),
+    },
+    {
+      migration: nextMigration,
+      checksum: checksum(artifactText + "#second"),
+      snapshot: createSnapshot(nextMigration.id, migration.id, [nextDefinition]),
+    },
+  ]);
+  await upgraded.up();
+  assert.ok(await database.getDocument("users", "user-1"));
   console.log("Migration example passed");
 } finally {
   await database.close();

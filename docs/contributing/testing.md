@@ -18,7 +18,7 @@ The suite includes deterministic race and lost-response cases, structural/index 
 
 ## Skips and platform requirements
 
-- Live S3 is skipped unless `DURAXIS_S3_INTEGRATION=1`; a bucket is then mandatory. It writes test objects and requires credentials and permissions; see [S3 integration test](../packages/storage-s3/src/__test__/s3-integration.spec.ts). Optional region, endpoint and path-style variables are defined there. Run only against a designated test bucket: `pnpm exec vitest run s3-integration.spec.ts` with those environment variables set.
+- Live S3 is skipped unless `DURAXIS_S3_INTEGRATION=1`; a bucket is then mandatory. It writes test objects and requires credentials and permissions; see [S3 integration test](../../packages/storage-s3/src/__test__/s3-integration.spec.ts). Optional region, endpoint and path-style variables are defined there. Run only against a designated test bucket: `pnpm exec vitest run s3-integration.spec.ts` with those environment variables set.
 - Disk dead-process recovery checks require Linux; the unsupported-platform check runs elsewhere. These exercise platform-specific process identity and ownership recovery.
 - The S3 suspended-process fencing test requires POSIX process signals and skips Windows. The CLI cross-process migration cancellation test also skips Windows.
 - The installed-package CLI test skips under Plug'n'Play because it relies on the normal installed package layout.

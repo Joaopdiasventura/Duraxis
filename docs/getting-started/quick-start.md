@@ -11,6 +11,11 @@ keywords: ["duraxis", "getting-started"]
 related: ["getting-started-introduction", "getting-started-installation"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "tutorial"
+visibility: "public"
+navigationGroup: "getting-started"
+prerequisites: ["getting-started-installation"]
+nextSteps: ["fundamentals-collections", "transactions-introduction"]
 ---
 
 # Core quick start
@@ -26,9 +31,27 @@ npm install --save-dev typescript @types/node
 
 Use the [TypeScript settings](installation.md), save the following as `src/main.ts`, compile with `npx tsc` and run `node dist/main.js`. For a generated project, start with `npx --package @duraxis/cli@latest duraxis init` and select this adoption path.
 
+### 1. Initialize the engine
+
+The configuration supplies a Memory driver factory. `createDatabase` owns that factory-created driver. The collection declares its identity and validates available capacity.
+
+### 2. Write and read
+
+The first transaction inserts the project. `getDocument` returns the record or `null`; the assertion checks the result after the update.
+
+### 3. Update within a transaction
+
+The second transaction updates the same identity. The default optimistic transaction checks its observed dependencies before publication. Delete the record in a final transaction and confirm that a later read returns null. For contested capacity, see the separate [reservation example](../guides/reservations.md).
+
+### 4. Close and continue
+
+The `finally` block closes owned resources. The expected output is `Core example passed`. See the [Disk reopening example](../examples/disk.ts) for persistent storage.
+
+## Complete runnable example
+
 ```ts
 import assert from "node:assert/strict";
-import { createDatabase, defineDuraxisConfig, TransactionConcurrency } from "@duraxis/core";
+import { createDatabase, defineDuraxisConfig } from "@duraxis/core";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 
 const config = defineDuraxisConfig({ driver: () => new MemoryStorageDriver() });
@@ -45,21 +68,21 @@ try {
   await database.transaction(async (tx) => {
     await tx.insertDocument("projects", { id: "project-1", available: 3 });
   });
-  await database.transaction(
-    async (tx) => {
-      const project = await tx.getDocument("projects", "project-1");
-      if (!project || typeof project.available !== "number" || project.available < 1)
-        throw new Error("No capacity available");
-      await tx.updateDocument("projects", "project-1", { available: project.available - 1 });
-    },
-    { concurrency: TransactionConcurrency.PESSIMISTIC_WRITE },
-  );
+  const first = await database.getDocument("projects", "project-1");
+  assert.equal(first?.available, 3);
+  await database.transaction(async (tx) => {
+    await tx.updateDocument("projects", "project-1", { available: 2 });
+  });
   assert.equal((await database.getDocument("projects", "project-1"))?.available, 2);
   const counts = await database.aggregateAll({
     collection: "projects",
     relational: { select: [{ type: "aggregate", function: "count", field: "*", alias: "count" }] },
   });
   assert.equal(counts[0]?.count, 1);
+  await database.transaction(async (tx) => {
+    await tx.deleteDocument("projects", "project-1");
+  });
+  assert.equal(await database.getDocument("projects", "project-1"), null);
   console.log("Core example passed");
 } finally {
   await database.close();

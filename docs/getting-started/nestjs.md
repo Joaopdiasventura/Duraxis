@@ -11,6 +11,11 @@ keywords: ["duraxis", "getting-started"]
 related: ["getting-started-introduction", "getting-started-installation"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "tutorial"
+visibility: "public"
+navigationGroup: "getting-started"
+prerequisites: ["getting-started-installation"]
+nextSteps: ["integrations-nestjs-transactions", "integrations-nestjs-connections"]
 ---
 
 # NestJS application
@@ -25,6 +30,24 @@ npm install --save-dev typescript @types/node
 ```
 
 Use the [TypeScript settings](installation.md), save the following as `src/main.ts`, compile with `npx tsc` and run `node dist/main.js`. For a generated project, start with `npx --package @duraxis/cli@latest duraxis init` and select this adoption path.
+
+### 1. Register the connection and entity
+
+`forRoot` creates the Memory-backed connection. `forFeature` exposes the User repository to the module. The entity decorators require the TypeScript settings above.
+
+### 2. Inject a repository
+
+Nest constructs `UsersService` and injects its repository. A managed service provider is necessary for `@Transactional()` to receive its transaction manager.
+
+### 3. Write and read within a transaction
+
+`register()` inserts, reads, updates and deletes a user, and counts records using the same active transaction. Await both operations before leaving the callback. A thrown exception rolls staged database writes back.
+
+### 4. Close and continue
+
+The application context invokes the service and asserts the count. `app.close()` drains and closes owned resources. Expected output: `NestJS example passed`. A web application additionally registers controllers and an HTTP platform adapter.
+
+## Complete runnable example
 
 ```ts
 import "reflect-metadata";
@@ -46,7 +69,14 @@ class UsersService {
   @Transactional()
   async register() {
     await this.users.insert({ id: "user-1", email: "user@example.com" });
-    return this.users.createQueryBuilder().count("*", "count").getRawOne();
+    const found = await this.users.findById("user-1");
+    assert.equal(found?.email, "user@example.com");
+    await this.users.update("user-1", { email: "updated@example.com" });
+    assert.equal((await this.users.findById("user-1"))?.email, "updated@example.com");
+    const count = await this.users.createQueryBuilder().count("*", "count").getRawOne();
+    await this.users.delete("user-1");
+    assert.equal(await this.users.findById("user-1"), null);
+    return count;
   }
 }
 @Module({

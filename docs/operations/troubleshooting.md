@@ -11,6 +11,11 @@ keywords: ["duraxis", "operations"]
 related: ["operations-deployment", "operations-lifecycle"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "operations"
+visibility: "public"
+navigationGroup: "operations"
+prerequisites: []
+nextSteps: []
 ---
 
 # Troubleshooting

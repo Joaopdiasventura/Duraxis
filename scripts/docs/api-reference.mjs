@@ -171,6 +171,11 @@ for (const [i, name] of names.entries()) {
     related: ["reference-errors", "reference-compatibility"],
     baseline,
     status: "current",
+    documentType: "api-reference",
+    visibility: "public",
+    navigationGroup: "reference",
+    prerequisites: [],
+    nextSteps: [],
   };
   writeFileSync(`docs/reference/${name}-api.md`, frontmatter(metadata) + body);
 }

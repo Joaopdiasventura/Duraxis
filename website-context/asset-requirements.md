@@ -11,6 +11,11 @@ keywords: ["duraxis", "product-content"]
 related: []
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "website-internal"
+visibility: "internal"
+navigationGroup: "website"
+prerequisites: []
+nextSteps: []
 ---
 
 # Semantic asset requirements
@@ -27,19 +32,19 @@ Website sections: hero. Related [documentation](../docs/architecture/overview.md
 
 Communication objective and technical concept: The engine executes in the Node.js application process; physical storage is separate.
 
-Website sections: product-introduction. Related [documentation](../docs/architecture/overview.md). Required information: represent the named relationships and execution boundaries accurately. Preserve the documented ownership, ordering and consistency conditions; do not imply additional servers, distributed query execution or identical driver semantics.
+Website sections: hero. Related [documentation](../docs/architecture/overview.md). Required information: represent the named relationships and execution boundaries accurately. Preserve the documented ownership, ordering and consistency conditions; do not imply additional servers, distributed query execution or identical driver semantics.
 
 ## storage-architecture
 
 Communication objective and technical concept: Memory, Disk and S3 implement StorageDriver beneath Core; ownership and durability differ.
 
-Website sections: pluggable-storage, infrastructure-flexibility. Related [documentation](../docs/architecture/overview.md). Required information: represent the named relationships and execution boundaries accurately. Preserve the documented ownership, ordering and consistency conditions; do not imply additional servers, distributed query execution or identical driver semantics.
+Website sections: pluggable-storage. Related [documentation](../docs/architecture/overview.md). Required information: represent the named relationships and execution boundaries accurately. Preserve the documented ownership, ordering and consistency conditions; do not imply additional servers, distributed query execution or identical driver semantics.
 
 ## transaction-flow
 
 Communication objective and technical concept: Prepare immutable data/index state, validate dependencies, then conditionally publish the head.
 
-Website sections: transaction-engine. Related [documentation](../docs/architecture/overview.md). Required information: represent the named relationships and execution boundaries accurately. Preserve the documented ownership, ordering and consistency conditions; do not imply additional servers, distributed query execution or identical driver semantics.
+Website sections: engineering-architecture. Related [documentation](../docs/architecture/overview.md). Required information: represent the named relationships and execution boundaries accurately. Preserve the documented ownership, ordering and consistency conditions; do not imply additional servers, distributed query execution or identical driver semantics.
 
 ## distributed-concurrency
 
@@ -75,7 +80,7 @@ Website sections: developer-experience, application-use-cases, final-call-to-act
 
 Communication objective and technical concept: Core owns execution; ORM/Nest add entry points; CLI/migrations support lifecycle; drivers own storage.
 
-Website sections: framework-ecosystem, open-source. Related [documentation](../docs/architecture/overview.md). Required information: represent the named relationships and execution boundaries accurately. Preserve the documented ownership, ordering and consistency conditions; do not imply additional servers, distributed query execution or identical driver semantics.
+Website sections: application-use-cases. Related [documentation](../docs/architecture/overview.md). Required information: represent the named relationships and execution boundaries accurately. Preserve the documented ownership, ordering and consistency conditions; do not imply additional servers, distributed query execution or identical driver semantics.
 
 ## performance-visual
 

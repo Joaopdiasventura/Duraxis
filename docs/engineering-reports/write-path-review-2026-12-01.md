@@ -39,7 +39,7 @@ New tests exercise native/iterative byte equivalence, escaping, numeric extremes
 
 ## Comparative measurements
 
-The [raw artifact](../benchmarks/results/write-path-review.json) includes all 15 paired workloads, p50/p95/p99 latency, RSS, start/end/after-GC heap and external memory, sampled allocations, event-loop delay and CPU-profile summaries. Both implementations ran in separate fresh Node v24.21.0 processes, baseline then current, after the test/type/build workers finished. Both used Memory storage and the same explicitly configured resource budgets. Only the built Core differs; storage code is unchanged.
+The [raw artifact](../../benchmarks/results/write-path-review.json) includes all 15 paired workloads, p50/p95/p99 latency, RSS, start/end/after-GC heap and external memory, sampled allocations, event-loop delay and CPU-profile summaries. Both implementations ran in separate fresh Node v24.21.0 processes, baseline then current, after the test/type/build workers finished. Both used Memory storage and the same explicitly configured resource budgets. Only the built Core differs; storage code is unchanged.
 
 Text payload sizes are 256 B, 32 KiB and 256 KiB; each JSON payload additionally contains 32 small objects. Point/encoding workloads have 100 measured operations after ten warmups. Batches have twenty measured operations of twenty upserts after three warmups to bound stored commit history; batch p99 is therefore just the largest of twenty observations. Warmups are excluded. Throughput includes scheduling/memory sampling overhead; latency measures each operation. Explicit GC runs between cases, not between individual measured operations.
 
@@ -115,4 +115,4 @@ The benchmark uses Memory storage on Windows. It does not measure live AWS laten
 
 Deep and conservatively near-limit documents intentionally retain the iterative serializer. Public `validateDocument()` followed by public `encodeDocument()` still rechecks mutable results; removing that check would invalidate the security contract. Stored JSON decoding for conflict, index and durability work remains where required by the existing architecture. This change does not introduce a parsed-document cache or relax schema, isolation or integrity checks.
 
-See the original Changeset (consumed during release), [benchmark runner](../benchmarks/document-paths.mjs) and [document admission contract](document-validation.md).
+See the original Changeset (consumed during release), [benchmark runner](../../benchmarks/document-paths.mjs) and [document admission contract](../orm/document-validation-specification.md).

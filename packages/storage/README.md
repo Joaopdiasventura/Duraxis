@@ -21,7 +21,7 @@ export async function readUtf8(storage: StorageDriver, key: string): Promise<str
 }
 ```
 
-Use an official memory, disk, or S3 driver, or implement the contract. Core additionally requires verified bounded reads. A driver must implement object versions and conditional writes correctly for Core's transaction and concurrency guarantees. The shared conformance testkit is private to this repository. See [architecture](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/architecture.md) and [production hardening](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/production-hardening.md).
+Use an official memory, disk, or S3 driver, or implement the contract. Core additionally requires verified bounded reads. A driver must implement object versions and conditional writes correctly for Core's transaction and concurrency guarantees. The shared conformance testkit is private to this repository. See [architecture](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/architecture/engine-specification.md) and [production hardening](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/operations/production-hardening.md).
 
 ## Mutable input ownership
 

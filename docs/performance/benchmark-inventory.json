@@ -4,24 +4,24 @@
   "methodology": "docs/performance/methodology.md",
   "historicalInterpretations": [
     {
-      "path": "docs/join-benchmarks-2026-12-02.md",
+      "path": "docs/engineering-reports/join-benchmarks-2026-12-02.md",
       "kind": "historical-evidence",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
+      "policy": "Preserved dated evidence; do not treat as a universal current claim."
     },
     {
-      "path": "docs/security-hardening-1.0.0.md",
+      "path": "docs/engineering-reports/security-hardening-1.0.0.md",
       "kind": "historical-evidence",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
+      "policy": "Preserved dated evidence; do not treat as a universal current claim."
     },
     {
-      "path": "docs/security-review-2026-12-01.md",
+      "path": "docs/engineering-reports/security-review-2026-12-01.md",
       "kind": "historical-evidence",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
+      "policy": "Preserved dated evidence; do not treat as a universal current claim."
     },
     {
-      "path": "docs/write-path-review-2026-12-01.md",
+      "path": "docs/engineering-reports/write-path-review-2026-12-01.md",
       "kind": "historical-evidence",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
+      "policy": "Preserved dated evidence; do not treat as a universal current claim."
     }
   ],
   "sources": [

@@ -11,6 +11,11 @@ keywords: ["duraxis", "guides"]
 related: ["guides-rest-api", "guides-document-platform"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "guide"
+visibility: "public"
+navigationGroup: "guides"
+prerequisites: []
+nextSteps: []
 ---
 
 # Build a reservation service
@@ -36,3 +41,9 @@ Use a primary identity to lock absence when creating a capacity record. Treat Lo
 WAIT/Wait-Die policies prevent indefinite lock cycles, not arbitrary predicate phantoms. Add an application idempotency key for retryable requests and reconcile uncertain publication before charging a customer.
 
 Use [queries](../queries/introduction.md), [transaction errors](../transactions/error-handling.md) and [deployment controls](../operations/deployment.md) when extending this scenario. These guides describe implementation choices, not existing customer deployments.
+
+## Runnable concurrency check
+
+The [reservation application](../examples/reservations.ts) initializes one available unit and starts two concurrent pessimistic transactions. Each reads and updates the same protected identity. Its assertion requires exactly one successful reservation and a final capacity of zero; a conflicting request can fail or observe no remaining capacity. Compile it with the [TypeScript setup](../getting-started/installation.md) and run the emitted file. Expected output: `Concurrent reservation example passed`.
+
+The example demonstrates capacity protection for one known identity. It does not reserve a range of future records. For a real request, persist the reservation record in the same transaction, use a business idempotency key, and reconcile an unknown commit outcome before repeating external effects.

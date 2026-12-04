@@ -11,6 +11,11 @@ keywords: ["api", "storage-disk"]
 related: ["reference-errors", "reference-compatibility"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "api-reference"
+visibility: "public"
+navigationGroup: "reference"
+prerequisites: []
+nextSteps: []
 ---
 
 # @duraxis/storage-disk API reference

@@ -11,6 +11,11 @@ keywords: ["duraxis", "product-content"]
 related: []
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "product"
+visibility: "public"
+navigationGroup: "website"
+prerequisites: []
+nextSteps: []
 ---
 
 # Frequently asked questions
@@ -42,7 +47,3 @@ The aggregate archive uses an in-process SDK fixture. It supplies no AWS latency
 ## Where are support and maturity conditions documented?
 
 See [compatibility](../docs/reference/compatibility.md), driver operations and package changelogs. Branch capabilities and published release availability are separate facts.
-
-## What owns website design?
-
-The separate website repository. This content defines no colors, typography, components, animations or frontend stack.

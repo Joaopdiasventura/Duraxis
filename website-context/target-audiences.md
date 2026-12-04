@@ -11,6 +11,11 @@ keywords: ["duraxis", "product-content"]
 related: []
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "website-internal"
+visibility: "internal"
+navigationGroup: "website"
+prerequisites: []
+nextSteps: []
 ---
 
 # Developer audiences

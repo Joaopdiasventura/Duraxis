@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
   "packageRecords": [
     {
@@ -144,7 +144,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/batched-joins.md",
@@ -159,7 +164,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/bounded-execution.md",
@@ -174,7 +184,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/bplus-tree.md",
@@ -189,7 +204,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/conditional-publication.md",
@@ -204,7 +224,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/conflict-detection.md",
@@ -219,7 +244,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/control-head.md",
@@ -234,7 +264,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/distributed-locks.md",
@@ -249,7 +284,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/garbage-collection.md",
@@ -264,7 +304,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/index-coverage.md",
@@ -279,7 +324,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/index-engines.md",
@@ -294,7 +344,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/late-materialization.md",
@@ -309,7 +364,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/leases-fencing.md",
@@ -324,7 +384,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/overview.md",
@@ -339,7 +404,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-package-boundaries", "architecture-storage-contract"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/package-boundaries.md",
@@ -354,7 +424,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-storage-contract"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/physical-execution.md",
@@ -369,7 +444,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/physical-formats.md",
@@ -384,7 +464,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/query-planner.md",
@@ -399,7 +484,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/README.md",
@@ -414,7 +504,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/recovery.md",
@@ -429,7 +524,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/resource-management.md",
@@ -444,7 +544,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/schema-evolution.md",
@@ -459,7 +564,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/security-architecture.md",
@@ -474,7 +584,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/snapshots.md",
@@ -489,7 +604,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/storage-contract.md",
@@ -504,7 +624,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/architecture/transaction-engine.md",
@@ -519,7 +644,12 @@
       "keywords": ["duraxis", "architecture"],
       "related": ["architecture-overview", "architecture-package-boundaries"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "architecture",
+      "visibility": "public",
+      "navigationGroup": "architecture",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/cli/administration.md",
@@ -534,7 +664,12 @@
       "keywords": ["duraxis", "cli"],
       "related": ["cli-introduction", "cli-initialization"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "cli",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/cli/initialization.md",
@@ -549,7 +684,12 @@
       "keywords": ["duraxis", "cli"],
       "related": ["cli-introduction", "cli-administration"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "cli",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/cli/introduction.md",
@@ -564,7 +704,12 @@
       "keywords": ["duraxis", "cli"],
       "related": ["cli-initialization", "cli-administration"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "cli",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/cli/migrations.md",
@@ -579,7 +724,12 @@
       "keywords": ["duraxis", "cli"],
       "related": ["cli-introduction", "cli-initialization"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "cli",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/cli/README.md",
@@ -594,7 +744,12 @@
       "keywords": ["duraxis", "cli"],
       "related": ["cli-introduction", "cli-initialization"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "cli",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/contributing/README.md",
@@ -609,7 +764,12 @@
       "keywords": ["duraxis", "contributing"],
       "related": ["contributing-workflow"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "contributor",
+      "visibility": "public",
+      "navigationGroup": "contributing",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/contributing/workflow.md",
@@ -624,7 +784,12 @@
       "keywords": ["duraxis", "contributing"],
       "related": ["contributing-readme"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "contributor",
+      "visibility": "public",
+      "navigationGroup": "contributing",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/decisions/README.md",
@@ -639,7 +804,12 @@
       "keywords": ["duraxis", "decisions"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "decision",
+      "visibility": "public",
+      "navigationGroup": "decisions",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/engineering-reports/README.md",
@@ -654,7 +824,12 @@
       "keywords": ["duraxis", "engineering-reports"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "historical",
+      "visibility": "public",
+      "navigationGroup": "engineering-reports",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/fundamentals/collections.md",
@@ -669,7 +844,12 @@
       "keywords": ["duraxis", "fundamentals"],
       "related": ["fundamentals-configuration", "fundamentals-connections"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "fundamentals",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/fundamentals/configuration.md",
@@ -684,7 +864,12 @@
       "keywords": ["duraxis", "fundamentals"],
       "related": ["fundamentals-connections", "fundamentals-collections"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "fundamentals",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/fundamentals/connections.md",
@@ -699,7 +884,12 @@
       "keywords": ["duraxis", "fundamentals"],
       "related": ["fundamentals-configuration", "fundamentals-collections"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "fundamentals",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/fundamentals/data-types.md",
@@ -714,7 +904,12 @@
       "keywords": ["duraxis", "fundamentals"],
       "related": ["fundamentals-configuration", "fundamentals-connections"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "fundamentals",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/fundamentals/documents.md",
@@ -729,7 +924,12 @@
       "keywords": ["duraxis", "fundamentals"],
       "related": ["fundamentals-configuration", "fundamentals-connections"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "fundamentals",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/fundamentals/indexes.md",
@@ -744,7 +944,12 @@
       "keywords": ["duraxis", "fundamentals"],
       "related": ["fundamentals-configuration", "fundamentals-connections"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "fundamentals",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/fundamentals/README.md",
@@ -759,7 +964,12 @@
       "keywords": ["duraxis", "fundamentals"],
       "related": ["fundamentals-configuration", "fundamentals-connections"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "fundamentals",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/fundamentals/schemas.md",
@@ -774,7 +984,12 @@
       "keywords": ["duraxis", "fundamentals"],
       "related": ["fundamentals-configuration", "fundamentals-connections"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "fundamentals",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/getting-started/first-application.md",
@@ -789,7 +1004,12 @@
       "keywords": ["duraxis", "getting-started"],
       "related": ["getting-started-introduction", "getting-started-installation"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "tutorial",
+      "visibility": "public",
+      "navigationGroup": "getting-started",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/getting-started/installation.md",
@@ -804,7 +1024,12 @@
       "keywords": ["duraxis", "getting-started"],
       "related": ["getting-started-introduction", "getting-started-quick-start"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "tutorial",
+      "visibility": "public",
+      "navigationGroup": "getting-started",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/getting-started/introduction.md",
@@ -819,7 +1044,12 @@
       "keywords": ["duraxis", "getting-started"],
       "related": ["getting-started-installation", "getting-started-quick-start"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "tutorial",
+      "visibility": "public",
+      "navigationGroup": "getting-started",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/getting-started/nestjs.md",
@@ -834,7 +1064,12 @@
       "keywords": ["duraxis", "getting-started"],
       "related": ["getting-started-introduction", "getting-started-installation"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "tutorial",
+      "visibility": "public",
+      "navigationGroup": "getting-started",
+      "prerequisites": ["getting-started-installation"],
+      "nextSteps": ["integrations-nestjs-transactions", "integrations-nestjs-connections"]
     },
     {
       "path": "docs/getting-started/quick-start.md",
@@ -849,7 +1084,12 @@
       "keywords": ["duraxis", "getting-started"],
       "related": ["getting-started-introduction", "getting-started-installation"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "tutorial",
+      "visibility": "public",
+      "navigationGroup": "getting-started",
+      "prerequisites": ["getting-started-installation"],
+      "nextSteps": ["fundamentals-collections", "transactions-introduction"]
     },
     {
       "path": "docs/getting-started/README.md",
@@ -864,7 +1104,12 @@
       "keywords": ["duraxis", "getting-started"],
       "related": ["getting-started-introduction", "getting-started-installation"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "tutorial",
+      "visibility": "public",
+      "navigationGroup": "getting-started",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/getting-started/standalone.md",
@@ -879,7 +1124,12 @@
       "keywords": ["duraxis", "getting-started"],
       "related": ["getting-started-introduction", "getting-started-installation"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "tutorial",
+      "visibility": "public",
+      "navigationGroup": "getting-started",
+      "prerequisites": ["getting-started-installation"],
+      "nextSteps": ["orm-entities", "queries-introduction"]
     },
     {
       "path": "docs/guides/concurrent-writes.md",
@@ -894,7 +1144,12 @@
       "keywords": ["duraxis", "guides"],
       "related": ["guides-rest-api", "guides-document-platform"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "guide",
+      "visibility": "public",
+      "navigationGroup": "guides",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/guides/disk-applications.md",
@@ -909,7 +1164,12 @@
       "keywords": ["duraxis", "guides"],
       "related": ["guides-rest-api", "guides-document-platform"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "guide",
+      "visibility": "public",
+      "navigationGroup": "guides",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/guides/document-platform.md",
@@ -924,7 +1184,12 @@
       "keywords": ["duraxis", "guides"],
       "related": ["guides-rest-api", "guides-reservations"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "guide",
+      "visibility": "public",
+      "navigationGroup": "guides",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/guides/inventory.md",
@@ -939,7 +1204,12 @@
       "keywords": ["duraxis", "guides"],
       "related": ["guides-rest-api", "guides-document-platform"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "guide",
+      "visibility": "public",
+      "navigationGroup": "guides",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/guides/memory-testing.md",
@@ -954,7 +1224,12 @@
       "keywords": ["duraxis", "guides"],
       "related": ["guides-rest-api", "guides-document-platform"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "guide",
+      "visibility": "public",
+      "navigationGroup": "guides",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/guides/native-analytics.md",
@@ -969,7 +1244,32 @@
       "keywords": ["duraxis", "guides"],
       "related": ["guides-rest-api", "guides-document-platform"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "guide",
+      "visibility": "public",
+      "navigationGroup": "guides",
+      "prerequisites": [],
+      "nextSteps": []
+    },
+    {
+      "path": "docs/guides/nestjs-application.md",
+      "id": "guides-nestjs-application",
+      "title": "Build a NestJS HTTP application",
+      "description": "Serve transactional user endpoints through injected Duraxis repositories.",
+      "category": "guides",
+      "audience": ["developers"],
+      "slug": "/docs/guides/nestjs-application",
+      "order": 20,
+      "packages": ["@duraxis/core", "@duraxis/orm", "@duraxis/nestjs"],
+      "keywords": ["nestjs", "http", "transactions"],
+      "related": ["getting-started-nestjs", "guides-rest-api"],
+      "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
+      "status": "current",
+      "documentType": "guide",
+      "visibility": "public",
+      "navigationGroup": "guides",
+      "prerequisites": ["getting-started-installation"],
+      "nextSteps": ["integrations-nestjs-transactions", "operations-deployment"]
     },
     {
       "path": "docs/guides/README.md",
@@ -984,7 +1284,12 @@
       "keywords": ["duraxis", "guides"],
       "related": ["guides-rest-api", "guides-document-platform"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "guide",
+      "visibility": "public",
+      "navigationGroup": "guides",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/guides/reservations.md",
@@ -999,7 +1304,12 @@
       "keywords": ["duraxis", "guides"],
       "related": ["guides-rest-api", "guides-document-platform"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "guide",
+      "visibility": "public",
+      "navigationGroup": "guides",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/guides/rest-api.md",
@@ -1014,7 +1324,12 @@
       "keywords": ["duraxis", "guides"],
       "related": ["guides-document-platform", "guides-reservations"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "guide",
+      "visibility": "public",
+      "navigationGroup": "guides",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/guides/s3-deployment.md",
@@ -1029,7 +1344,12 @@
       "keywords": ["duraxis", "guides"],
       "related": ["guides-rest-api", "guides-document-platform"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "guide",
+      "visibility": "public",
+      "navigationGroup": "guides",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/guides/schema-migrations.md",
@@ -1044,7 +1364,12 @@
       "keywords": ["duraxis", "guides"],
       "related": ["guides-rest-api", "guides-document-platform"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "guide",
+      "visibility": "public",
+      "navigationGroup": "guides",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/integrations/nestjs/connections.md",
@@ -1059,7 +1384,12 @@
       "keywords": ["duraxis", "integrations"],
       "related": ["integrations-nestjs-introduction", "integrations-nestjs-transactions"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "integrations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/integrations/nestjs/introduction.md",
@@ -1074,7 +1404,12 @@
       "keywords": ["duraxis", "integrations"],
       "related": ["integrations-nestjs-connections", "integrations-nestjs-transactions"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "integrations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/integrations/nestjs/lifecycle.md",
@@ -1089,7 +1424,12 @@
       "keywords": ["duraxis", "integrations"],
       "related": ["integrations-nestjs-introduction", "integrations-nestjs-connections"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "integrations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/integrations/nestjs/README.md",
@@ -1104,7 +1444,12 @@
       "keywords": ["duraxis", "integrations"],
       "related": ["integrations-nestjs-introduction", "integrations-nestjs-connections"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "integrations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/integrations/nestjs/transactions.md",
@@ -1119,7 +1464,12 @@
       "keywords": ["duraxis", "integrations"],
       "related": ["integrations-nestjs-introduction", "integrations-nestjs-connections"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "integrations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/migrations/artifacts.md",
@@ -1134,7 +1484,12 @@
       "keywords": ["duraxis", "migrations"],
       "related": ["migrations-introduction", "migrations-workflow"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "migrations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/migrations/introduction.md",
@@ -1149,7 +1504,12 @@
       "keywords": ["duraxis", "migrations"],
       "related": ["migrations-workflow", "migrations-artifacts"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "migrations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/migrations/README.md",
@@ -1164,7 +1524,12 @@
       "keywords": ["duraxis", "migrations"],
       "related": ["migrations-introduction", "migrations-workflow"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "migrations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/migrations/workflow.md",
@@ -1179,7 +1544,12 @@
       "keywords": ["duraxis", "migrations"],
       "related": ["migrations-introduction", "migrations-artifacts"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "migrations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/operations/authorization.md",
@@ -1194,7 +1564,12 @@
       "keywords": ["duraxis", "operations"],
       "related": ["operations-deployment", "operations-lifecycle"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "operations",
+      "visibility": "public",
+      "navigationGroup": "operations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/operations/backup-recovery.md",
@@ -1209,7 +1584,12 @@
       "keywords": ["duraxis", "operations"],
       "related": ["operations-deployment", "operations-lifecycle"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "operations",
+      "visibility": "public",
+      "navigationGroup": "operations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/operations/conflicts.md",
@@ -1224,7 +1604,12 @@
       "keywords": ["duraxis", "operations"],
       "related": ["operations-deployment", "operations-lifecycle"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "operations",
+      "visibility": "public",
+      "navigationGroup": "operations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/operations/cursor-security.md",
@@ -1239,7 +1624,12 @@
       "keywords": ["duraxis", "operations"],
       "related": ["operations-deployment", "operations-lifecycle"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "operations",
+      "visibility": "public",
+      "navigationGroup": "operations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/operations/deployment.md",
@@ -1254,7 +1644,12 @@
       "keywords": ["duraxis", "operations"],
       "related": ["operations-lifecycle", "operations-resource-budgets"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "operations",
+      "visibility": "public",
+      "navigationGroup": "operations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/operations/garbage-collection.md",
@@ -1269,7 +1664,12 @@
       "keywords": ["duraxis", "operations"],
       "related": ["operations-deployment", "operations-lifecycle"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "operations",
+      "visibility": "public",
+      "navigationGroup": "operations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/operations/integrity.md",
@@ -1284,7 +1684,12 @@
       "keywords": ["duraxis", "operations"],
       "related": ["operations-deployment", "operations-lifecycle"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "operations",
+      "visibility": "public",
+      "navigationGroup": "operations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/operations/lifecycle.md",
@@ -1299,7 +1704,12 @@
       "keywords": ["duraxis", "operations"],
       "related": ["operations-deployment", "operations-resource-budgets"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "operations",
+      "visibility": "public",
+      "navigationGroup": "operations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/operations/maintenance.md",
@@ -1314,7 +1724,12 @@
       "keywords": ["duraxis", "operations"],
       "related": ["operations-deployment", "operations-lifecycle"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "operations",
+      "visibility": "public",
+      "navigationGroup": "operations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/operations/observability.md",
@@ -1329,7 +1744,12 @@
       "keywords": ["duraxis", "operations"],
       "related": ["operations-deployment", "operations-lifecycle"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "operations",
+      "visibility": "public",
+      "navigationGroup": "operations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/operations/README.md",
@@ -1344,7 +1764,12 @@
       "keywords": ["duraxis", "operations"],
       "related": ["operations-deployment", "operations-lifecycle"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "operations",
+      "visibility": "public",
+      "navigationGroup": "operations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/operations/resource-budgets.md",
@@ -1359,7 +1784,12 @@
       "keywords": ["duraxis", "operations"],
       "related": ["operations-deployment", "operations-lifecycle"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "operations",
+      "visibility": "public",
+      "navigationGroup": "operations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/operations/security-practices.md",
@@ -1374,7 +1804,12 @@
       "keywords": ["duraxis", "operations"],
       "related": ["operations-deployment", "operations-lifecycle"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "operations",
+      "visibility": "public",
+      "navigationGroup": "operations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/operations/troubleshooting.md",
@@ -1389,7 +1824,12 @@
       "keywords": ["duraxis", "operations"],
       "related": ["operations-deployment", "operations-lifecycle"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "operations",
+      "visibility": "public",
+      "navigationGroup": "operations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/operations/unknown-outcomes.md",
@@ -1404,7 +1844,12 @@
       "keywords": ["duraxis", "operations"],
       "related": ["operations-deployment", "operations-lifecycle"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "operations",
+      "visibility": "public",
+      "navigationGroup": "operations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/operations/upgrades.md",
@@ -1419,7 +1864,12 @@
       "keywords": ["duraxis", "operations"],
       "related": ["operations-deployment", "operations-lifecycle"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "operations",
+      "visibility": "public",
+      "navigationGroup": "operations",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/orm/columns.md",
@@ -1434,7 +1884,12 @@
       "keywords": ["duraxis", "orm"],
       "related": ["orm-introduction", "orm-entities"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "orm",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/orm/entities.md",
@@ -1449,7 +1904,12 @@
       "keywords": ["duraxis", "orm"],
       "related": ["orm-introduction", "orm-columns"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "orm",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/orm/generated-values.md",
@@ -1464,7 +1924,12 @@
       "keywords": ["duraxis", "orm"],
       "related": ["orm-introduction", "orm-entities"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "orm",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/orm/introduction.md",
@@ -1479,7 +1944,12 @@
       "keywords": ["duraxis", "orm"],
       "related": ["orm-entities", "orm-columns"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "orm",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/orm/mutations.md",
@@ -1494,7 +1964,12 @@
       "keywords": ["duraxis", "orm"],
       "related": ["orm-introduction", "orm-entities"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "orm",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/orm/README.md",
@@ -1509,7 +1984,12 @@
       "keywords": ["duraxis", "orm"],
       "related": ["orm-introduction", "orm-entities"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "orm",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/orm/relationships.md",
@@ -1524,7 +2004,12 @@
       "keywords": ["duraxis", "orm"],
       "related": ["orm-introduction", "orm-entities"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "orm",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/orm/repositories.md",
@@ -1539,7 +2024,12 @@
       "keywords": ["duraxis", "orm"],
       "related": ["orm-introduction", "orm-entities"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "orm",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/orm/validation.md",
@@ -1554,7 +2044,12 @@
       "keywords": ["duraxis", "orm"],
       "related": ["orm-introduction", "orm-entities"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "orm",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/performance/aggregations.md",
@@ -1569,7 +2064,12 @@
       "keywords": ["duraxis", "performance"],
       "related": ["performance-joins", "performance-reads"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "performance",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/performance/batch-mutations.md",
@@ -1584,7 +2084,12 @@
       "keywords": ["duraxis", "performance"],
       "related": ["performance-aggregations", "performance-joins"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "performance",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/performance/concurrency.md",
@@ -1599,7 +2104,12 @@
       "keywords": ["duraxis", "performance"],
       "related": ["performance-aggregations", "performance-joins"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "performance",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/performance/indexes.md",
@@ -1614,7 +2124,12 @@
       "keywords": ["duraxis", "performance"],
       "related": ["performance-aggregations", "performance-joins"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "performance",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/performance/joins.md",
@@ -1629,7 +2144,12 @@
       "keywords": ["duraxis", "performance"],
       "related": ["performance-aggregations", "performance-reads"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "performance",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/performance/memory.md",
@@ -1644,7 +2164,12 @@
       "keywords": ["duraxis", "performance"],
       "related": ["performance-aggregations", "performance-joins"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "performance",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/performance/methodology.md",
@@ -1659,7 +2184,12 @@
       "keywords": ["duraxis", "performance"],
       "related": ["performance-aggregations", "performance-joins"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "performance",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/performance/README.md",
@@ -1674,7 +2204,12 @@
       "keywords": ["duraxis", "performance"],
       "related": ["performance-aggregations", "performance-joins"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "performance",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/performance/reads.md",
@@ -1689,7 +2224,12 @@
       "keywords": ["duraxis", "performance"],
       "related": ["performance-aggregations", "performance-joins"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "performance",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/performance/storage-efficiency.md",
@@ -1704,7 +2244,12 @@
       "keywords": ["duraxis", "performance"],
       "related": ["performance-aggregations", "performance-joins"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "performance",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/performance/writes.md",
@@ -1719,7 +2264,12 @@
       "keywords": ["duraxis", "performance"],
       "related": ["performance-aggregations", "performance-joins"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "performance",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/product/design-philosophy.md",
@@ -1734,7 +2284,12 @@
       "keywords": ["duraxis", "product"],
       "related": ["product-overview", "product-why-duraxis"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "product",
+      "visibility": "public",
+      "navigationGroup": "product",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/product/ecosystem.md",
@@ -1749,7 +2304,12 @@
       "keywords": ["duraxis", "product"],
       "related": ["product-overview", "product-why-duraxis"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "product",
+      "visibility": "public",
+      "navigationGroup": "product",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/product/features.md",
@@ -1764,7 +2324,12 @@
       "keywords": ["duraxis", "product"],
       "related": ["product-overview", "product-why-duraxis"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "product",
+      "visibility": "public",
+      "navigationGroup": "product",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/product/frequently-asked-questions.md",
@@ -1779,7 +2344,12 @@
       "keywords": ["duraxis", "product"],
       "related": ["product-overview", "product-why-duraxis"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "product",
+      "visibility": "public",
+      "navigationGroup": "product",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/product/overview.md",
@@ -1794,7 +2364,12 @@
       "keywords": ["duraxis", "product"],
       "related": ["product-why-duraxis", "product-design-philosophy"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "product",
+      "visibility": "public",
+      "navigationGroup": "product",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/product/README.md",
@@ -1809,7 +2384,12 @@
       "keywords": ["duraxis", "product"],
       "related": ["product-overview", "product-why-duraxis"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "product",
+      "visibility": "public",
+      "navigationGroup": "product",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/product/use-cases.md",
@@ -1824,7 +2404,12 @@
       "keywords": ["duraxis", "product"],
       "related": ["product-overview", "product-why-duraxis"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "product",
+      "visibility": "public",
+      "navigationGroup": "product",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/product/why-duraxis.md",
@@ -1839,7 +2424,12 @@
       "keywords": ["duraxis", "product"],
       "related": ["product-overview", "product-design-philosophy"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "product",
+      "visibility": "public",
+      "navigationGroup": "product",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/queries/aggregations.md",
@@ -1854,7 +2444,12 @@
       "keywords": ["duraxis", "queries"],
       "related": ["queries-introduction", "queries-query-builder"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "queries",
+      "prerequisites": ["queries-introduction", "queries-filtering"],
+      "nextSteps": ["queries-streaming", "queries-optimization"]
     },
     {
       "path": "docs/queries/batch-operations.md",
@@ -1869,7 +2464,12 @@
       "keywords": ["duraxis", "queries"],
       "related": ["queries-introduction", "queries-query-builder"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "queries",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/queries/filtering.md",
@@ -1884,7 +2484,12 @@
       "keywords": ["duraxis", "queries"],
       "related": ["queries-introduction", "queries-query-builder"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "queries",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/queries/introduction.md",
@@ -1899,7 +2504,12 @@
       "keywords": ["duraxis", "queries"],
       "related": ["queries-query-builder", "queries-filtering"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "queries",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/queries/joins.md",
@@ -1914,7 +2524,12 @@
       "keywords": ["duraxis", "queries"],
       "related": ["queries-introduction", "queries-query-builder"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "queries",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/queries/optimization.md",
@@ -1929,7 +2544,12 @@
       "keywords": ["duraxis", "queries"],
       "related": ["queries-introduction", "queries-query-builder"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "queries",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/queries/pagination.md",
@@ -1944,7 +2564,12 @@
       "keywords": ["duraxis", "queries"],
       "related": ["queries-introduction", "queries-query-builder"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "queries",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/queries/projections.md",
@@ -1959,7 +2584,12 @@
       "keywords": ["duraxis", "queries"],
       "related": ["queries-introduction", "queries-query-builder"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "queries",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/queries/query-builder.md",
@@ -1974,7 +2604,12 @@
       "keywords": ["duraxis", "queries"],
       "related": ["queries-introduction", "queries-filtering"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "queries",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/queries/README.md",
@@ -1989,7 +2624,12 @@
       "keywords": ["duraxis", "queries"],
       "related": ["queries-introduction", "queries-query-builder"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "queries",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/queries/sorting.md",
@@ -2004,7 +2644,12 @@
       "keywords": ["duraxis", "queries"],
       "related": ["queries-introduction", "queries-query-builder"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "queries",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/queries/streaming.md",
@@ -2019,7 +2664,12 @@
       "keywords": ["duraxis", "queries"],
       "related": ["queries-introduction", "queries-query-builder"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "queries",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/README.md",
@@ -2034,7 +2684,12 @@
       "keywords": ["duraxis", "documentation"],
       "related": ["getting-started-introduction", "product-overview"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "tutorial",
+      "visibility": "public",
+      "navigationGroup": "getting-started",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/cli-api.md",
@@ -2049,7 +2704,12 @@
       "keywords": ["api", "cli"],
       "related": ["reference-errors", "reference-compatibility"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/compatibility.md",
@@ -2064,7 +2724,12 @@
       "keywords": ["duraxis", "reference"],
       "related": ["reference-errors", "reference-metadata"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/core-api.md",
@@ -2079,7 +2744,12 @@
       "keywords": ["api", "core"],
       "related": ["reference-errors", "reference-compatibility"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/core-details.md",
@@ -2094,7 +2764,12 @@
       "keywords": ["duraxis", "reference"],
       "related": ["reference-compatibility", "reference-errors"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/disk-details.md",
@@ -2109,7 +2784,12 @@
       "keywords": ["duraxis", "reference"],
       "related": ["reference-compatibility", "reference-errors"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/errors.md",
@@ -2124,7 +2804,12 @@
       "keywords": ["duraxis", "reference"],
       "related": ["reference-compatibility", "reference-metadata"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/metadata.md",
@@ -2139,7 +2824,12 @@
       "keywords": ["duraxis", "reference"],
       "related": ["reference-compatibility", "reference-errors"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/migrations-api.md",
@@ -2154,7 +2844,12 @@
       "keywords": ["api", "migrations"],
       "related": ["reference-errors", "reference-compatibility"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/migrations-details.md",
@@ -2169,7 +2864,12 @@
       "keywords": ["duraxis", "reference"],
       "related": ["reference-compatibility", "reference-errors"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/nestjs-api.md",
@@ -2184,7 +2884,12 @@
       "keywords": ["api", "nestjs"],
       "related": ["reference-errors", "reference-compatibility"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/orm-api.md",
@@ -2199,7 +2904,12 @@
       "keywords": ["api", "orm"],
       "related": ["reference-errors", "reference-compatibility"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/README.md",
@@ -2214,7 +2924,12 @@
       "keywords": ["duraxis", "reference"],
       "related": ["reference-compatibility", "reference-errors"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/s3-details.md",
@@ -2229,7 +2944,12 @@
       "keywords": ["duraxis", "reference"],
       "related": ["reference-compatibility", "reference-errors"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/storage-api.md",
@@ -2244,7 +2964,12 @@
       "keywords": ["api", "storage"],
       "related": ["reference-errors", "reference-compatibility"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/storage-disk-api.md",
@@ -2259,7 +2984,12 @@
       "keywords": ["api", "storage-disk"],
       "related": ["reference-errors", "reference-compatibility"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/storage-memory-api.md",
@@ -2274,7 +3004,12 @@
       "keywords": ["api", "storage-memory"],
       "related": ["reference-errors", "reference-compatibility"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/reference/storage-s3-api.md",
@@ -2289,7 +3024,12 @@
       "keywords": ["api", "storage-s3"],
       "related": ["reference-errors", "reference-compatibility"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "api-reference",
+      "visibility": "public",
+      "navigationGroup": "reference",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/storage/amazon-s3.md",
@@ -2304,7 +3044,12 @@
       "keywords": ["duraxis", "storage"],
       "related": ["storage-introduction", "storage-memory"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "storage",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/storage/choosing-a-driver.md",
@@ -2319,7 +3064,12 @@
       "keywords": ["duraxis", "storage"],
       "related": ["storage-introduction", "storage-memory"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "storage",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/storage/custom-drivers.md",
@@ -2334,7 +3084,12 @@
       "keywords": ["duraxis", "storage"],
       "related": ["storage-introduction", "storage-memory"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "storage",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/storage/disk.md",
@@ -2349,7 +3104,12 @@
       "keywords": ["duraxis", "storage"],
       "related": ["storage-introduction", "storage-memory"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "storage",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/storage/introduction.md",
@@ -2364,7 +3124,12 @@
       "keywords": ["duraxis", "storage"],
       "related": ["storage-memory", "storage-disk"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "storage",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/storage/memory.md",
@@ -2379,7 +3144,12 @@
       "keywords": ["duraxis", "storage"],
       "related": ["storage-introduction", "storage-disk"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "storage",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/storage/README.md",
@@ -2394,7 +3164,12 @@
       "keywords": ["duraxis", "storage"],
       "related": ["storage-introduction", "storage-memory"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "storage",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/transactions/distributed-concurrency.md",
@@ -2409,7 +3184,12 @@
       "keywords": ["duraxis", "transactions"],
       "related": ["transactions-introduction", "transactions-transaction-context"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "transactions",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/transactions/error-handling.md",
@@ -2424,7 +3204,12 @@
       "keywords": ["duraxis", "transactions"],
       "related": ["transactions-introduction", "transactions-transaction-context"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "transactions",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/transactions/introduction.md",
@@ -2439,7 +3224,12 @@
       "keywords": ["duraxis", "transactions"],
       "related": ["transactions-transaction-context", "transactions-isolation"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "transactions",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/transactions/isolation.md",
@@ -2454,7 +3244,12 @@
       "keywords": ["duraxis", "transactions"],
       "related": ["transactions-introduction", "transactions-transaction-context"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "transactions",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/transactions/optimistic-concurrency.md",
@@ -2469,7 +3264,12 @@
       "keywords": ["duraxis", "transactions"],
       "related": ["transactions-introduction", "transactions-transaction-context"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "transactions",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/transactions/pessimistic-concurrency.md",
@@ -2484,7 +3284,12 @@
       "keywords": ["duraxis", "transactions"],
       "related": ["transactions-introduction", "transactions-transaction-context"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "transactions",
+      "prerequisites": ["transactions-introduction", "transactions-isolation"],
+      "nextSteps": ["transactions-distributed-concurrency", "transactions-error-handling"]
     },
     {
       "path": "docs/transactions/README.md",
@@ -2499,7 +3304,12 @@
       "keywords": ["duraxis", "transactions"],
       "related": ["transactions-introduction", "transactions-transaction-context"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "transactions",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "docs/transactions/transaction-context.md",
@@ -2514,7 +3324,12 @@
       "keywords": ["duraxis", "transactions"],
       "related": ["transactions-introduction", "transactions-isolation"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "concept",
+      "visibility": "public",
+      "navigationGroup": "transactions",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/architecture-page.md",
@@ -2529,7 +3344,12 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "product",
+      "visibility": "public",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/asset-requirements.md",
@@ -2544,7 +3364,12 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "website-internal",
+      "visibility": "internal",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/brand-voice.md",
@@ -2559,7 +3384,12 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "website-internal",
+      "visibility": "internal",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/documentation-page.md",
@@ -2574,7 +3404,12 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "product",
+      "visibility": "public",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/ecosystem-page.md",
@@ -2589,7 +3424,12 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "product",
+      "visibility": "public",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/faq.md",
@@ -2604,7 +3444,12 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "product",
+      "visibility": "public",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/feature-catalog.md",
@@ -2619,7 +3464,12 @@
       "keywords": ["capabilities"],
       "related": ["product-features"],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "website-internal",
+      "visibility": "internal",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/homepage.md",
@@ -2634,7 +3484,12 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "product",
+      "visibility": "public",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/integration-contract.md",
@@ -2649,7 +3504,12 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "website-internal",
+      "visibility": "internal",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/messaging.md",
@@ -2664,7 +3524,12 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "website-internal",
+      "visibility": "internal",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/performance-page.md",
@@ -2679,7 +3544,12 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "product",
+      "visibility": "public",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/product-identity.md",
@@ -2694,7 +3564,12 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "website-internal",
+      "visibility": "internal",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/product-positioning.md",
@@ -2709,7 +3584,12 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "product",
+      "visibility": "public",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/README.md",
@@ -2724,7 +3604,12 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "website-internal",
+      "visibility": "internal",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/target-audiences.md",
@@ -2739,7 +3624,12 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "website-internal",
+      "visibility": "internal",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/technical-differentiators.md",
@@ -2754,7 +3644,12 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "website-internal",
+      "visibility": "internal",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/use-cases.md",
@@ -2769,7 +3664,12 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "product",
+      "visibility": "public",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     },
     {
       "path": "website-context/value-propositions.md",
@@ -2784,79 +3684,34 @@
       "keywords": ["duraxis", "product-content"],
       "related": [],
       "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
-      "status": "current"
+      "status": "current",
+      "documentType": "website-internal",
+      "visibility": "internal",
+      "navigationGroup": "website",
+      "prerequisites": [],
+      "nextSteps": []
     }
   ],
   "legacyDocuments": [
     {
-      "path": "docs/architecture.md",
-      "kind": "legacy-detailed-reference",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
-    },
-    {
-      "path": "docs/batched-index-joins.md",
-      "kind": "legacy-detailed-reference",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
-    },
-    {
-      "path": "docs/ci-cd.md",
-      "kind": "legacy-detailed-reference",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
-    },
-    {
-      "path": "docs/cli-setup.md",
-      "kind": "legacy-detailed-reference",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
-    },
-    {
-      "path": "docs/cursor-security.md",
-      "kind": "legacy-detailed-reference",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
-    },
-    {
-      "path": "docs/distributed-concurrency.md",
-      "kind": "legacy-detailed-reference",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
-    },
-    {
-      "path": "docs/document-validation.md",
-      "kind": "legacy-detailed-reference",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
-    },
-    {
-      "path": "docs/join-benchmarks-2026-12-02.md",
+      "path": "docs/engineering-reports/join-benchmarks-2026-12-02.md",
       "kind": "historical-evidence",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
+      "policy": "Preserved dated evidence; do not treat as a universal current claim."
     },
     {
-      "path": "docs/production-hardening.md",
-      "kind": "legacy-detailed-reference",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
-    },
-    {
-      "path": "docs/releasing.md",
-      "kind": "legacy-detailed-reference",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
-    },
-    {
-      "path": "docs/security-hardening-1.0.0.md",
+      "path": "docs/engineering-reports/security-hardening-1.0.0.md",
       "kind": "historical-evidence",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
+      "policy": "Preserved dated evidence; do not treat as a universal current claim."
     },
     {
-      "path": "docs/security-review-2026-12-01.md",
+      "path": "docs/engineering-reports/security-review-2026-12-01.md",
       "kind": "historical-evidence",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
+      "policy": "Preserved dated evidence; do not treat as a universal current claim."
     },
     {
-      "path": "docs/testing.md",
-      "kind": "legacy-detailed-reference",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
-    },
-    {
-      "path": "docs/write-path-review-2026-12-01.md",
+      "path": "docs/engineering-reports/write-path-review-2026-12-01.md",
       "kind": "historical-evidence",
-      "policy": "Preserved URL; consume as a linked specification or dated evidence, not an unqualified product claim."
+      "policy": "Preserved dated evidence; do not treat as a universal current claim."
     }
   ],
   "examples": [
@@ -2893,6 +3748,30 @@
     {
       "id": "example-rest-api",
       "path": "docs/examples/rest-api.ts",
+      "execution": "local-memory-or-temporary-disk",
+      "validation": "pnpm validate:docs:examples"
+    },
+    {
+      "id": "example-workspace",
+      "path": "docs/examples/workspace.ts",
+      "execution": "local-memory-or-temporary-disk",
+      "validation": "pnpm validate:docs:examples"
+    },
+    {
+      "id": "example-reservations",
+      "path": "docs/examples/reservations.ts",
+      "execution": "local-memory-or-temporary-disk",
+      "validation": "pnpm validate:docs:examples"
+    },
+    {
+      "id": "example-analytics",
+      "path": "docs/examples/analytics.ts",
+      "execution": "local-memory-or-temporary-disk",
+      "validation": "pnpm validate:docs:examples"
+    },
+    {
+      "id": "example-nestjs-http",
+      "path": "docs/examples/nestjs-http.ts",
       "execution": "local-memory-or-temporary-disk",
       "validation": "pnpm validate:docs:examples"
     }

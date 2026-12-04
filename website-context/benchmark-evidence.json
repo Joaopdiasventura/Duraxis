@@ -388,7 +388,7 @@
       "sources": [
         "benchmarks/results/joins-memory-delivery/2026-12-02t15-24-53-709z-13568.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded memory one-to-one workload (parents 16, fanout 4), native batch-64 p50 was 3.36 ms versus 5.15 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -448,7 +448,7 @@
       "sources": [
         "benchmarks/results/joins-memory-delivery/2026-12-02t15-24-53-709z-13568.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded memory one-to-many workload (parents 16, fanout 4), native batch-64 p50 was 4.67 ms versus 5.43 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -508,7 +508,7 @@
       "sources": [
         "benchmarks/results/joins-memory-delivery/2026-12-02t15-24-53-709z-13568.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded memory many-to-many workload (parents 16, fanout 4), native batch-64 p50 was 22.71 ms versus 26.20 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -568,7 +568,7 @@
       "sources": [
         "benchmarks/results/joins-memory-delivery/2026-12-02t15-24-53-709z-13568.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded memory nested workload (parents 16, fanout 4), native batch-64 p50 was 16.34 ms versus 16.13 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -628,7 +628,7 @@
       "sources": [
         "benchmarks/results/joins-memory-delivery/2026-12-02t15-24-53-709z-13568.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded memory multiple workload (parents 16, fanout 4), native batch-64 p50 was 18.67 ms versus 17.82 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -688,7 +688,7 @@
       "sources": [
         "benchmarks/results/joins-memory-delivery/2026-12-02t15-24-53-709z-13568.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded memory repeated-keys workload (parents 16, fanout 4), native batch-64 p50 was 13.68 ms versus 12.97 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -748,7 +748,7 @@
       "sources": [
         "benchmarks/results/joins-memory-delivery/2026-12-02t15-24-53-709z-13568.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded memory distinct-keys workload (parents 16, fanout 4), native batch-64 p50 was 11.69 ms versus 9.80 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -808,7 +808,7 @@
       "sources": [
         "benchmarks/results/joins-disk-delivery/2026-12-02t15-25-30-427z-31660.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded disk one-to-one workload (parents 8, fanout 4), native batch-64 p50 was 43.69 ms versus 42.64 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -868,7 +868,7 @@
       "sources": [
         "benchmarks/results/joins-disk-delivery/2026-12-02t15-25-30-427z-31660.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded disk one-to-many workload (parents 8, fanout 4), native batch-64 p50 was 94.76 ms versus 110.43 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -928,7 +928,7 @@
       "sources": [
         "benchmarks/results/joins-disk-delivery/2026-12-02t15-25-30-427z-31660.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded disk many-to-many workload (parents 8, fanout 4), native batch-64 p50 was 168.14 ms versus 178.29 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -988,7 +988,7 @@
       "sources": [
         "benchmarks/results/joins-disk-delivery/2026-12-02t15-25-30-427z-31660.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded disk nested workload (parents 8, fanout 4), native batch-64 p50 was 132.94 ms versus 140.83 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -1048,7 +1048,7 @@
       "sources": [
         "benchmarks/results/joins-disk-delivery/2026-12-02t15-25-30-427z-31660.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded disk multiple workload (parents 8, fanout 4), native batch-64 p50 was 148.25 ms versus 143.13 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -1108,7 +1108,7 @@
       "sources": [
         "benchmarks/results/joins-disk-delivery/2026-12-02t15-25-30-427z-31660.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded disk repeated-keys workload (parents 8, fanout 4), native batch-64 p50 was 88.66 ms versus 93.43 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -1168,7 +1168,7 @@
       "sources": [
         "benchmarks/results/joins-disk-delivery/2026-12-02t15-25-30-427z-31660.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded disk distinct-keys workload (parents 8, fanout 4), native batch-64 p50 was 50.10 ms versus 49.17 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -1228,7 +1228,7 @@
       "sources": [
         "benchmarks/results/joins-high-fanout-delivery/2026-12-02t15-26-23-331z-14504.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded memory one-to-many workload (parents 4, fanout 64), native batch-64 p50 was 15.36 ms versus 15.48 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -1288,7 +1288,7 @@
       "sources": [
         "benchmarks/results/joins-high-fanout-delivery/2026-12-02t15-26-23-331z-14504.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded memory many-to-many workload (parents 4, fanout 64), native batch-64 p50 was 189.96 ms versus 269.05 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -1348,7 +1348,7 @@
       "sources": [
         "benchmarks/results/joins-high-fanout-delivery/2026-12-02t15-26-23-331z-14504.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded memory multiple workload (parents 4, fanout 64), native batch-64 p50 was 40.04 ms versus 42.20 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -1408,7 +1408,7 @@
       "sources": [
         "benchmarks/results/joins-high-fanout-delivery/2026-12-02t15-26-23-331z-14504.json",
         "benchmarks/joins.mjs",
-        "docs/join-benchmarks-2026-12-02.md"
+        "docs/engineering-reports/join-benchmarks-2026-12-02.md"
       ],
       "approvedStatement": "In the recorded memory repeated-keys workload (parents 4, fanout 64), native batch-64 p50 was 36.18 ms versus 33.04 ms for the historical loader algorithm; this is not a universal latency improvement."
     },
@@ -1475,7 +1475,7 @@
       "sources": [
         "benchmarks/results/write-path-review.json",
         "benchmarks/document-paths.mjs",
-        "docs/write-path-review-2026-12-01.md"
+        "docs/engineering-reports/write-path-review-2026-12-01.md"
       ],
       "approvedStatement": "The recorded historical Memory validate-encode workload (256-byte text payload) measured p50 0.121 ms versus 0.259 ms; inspect instrumentation and missing metadata before reuse."
     },
@@ -1542,7 +1542,7 @@
       "sources": [
         "benchmarks/results/write-path-review.json",
         "benchmarks/document-paths.mjs",
-        "docs/write-path-review-2026-12-01.md"
+        "docs/engineering-reports/write-path-review-2026-12-01.md"
       ],
       "approvedStatement": "The recorded historical Memory insert workload (256-byte text payload) measured p50 2.985 ms versus 3.501 ms; inspect instrumentation and missing metadata before reuse."
     },
@@ -1609,7 +1609,7 @@
       "sources": [
         "benchmarks/results/write-path-review.json",
         "benchmarks/document-paths.mjs",
-        "docs/write-path-review-2026-12-01.md"
+        "docs/engineering-reports/write-path-review-2026-12-01.md"
       ],
       "approvedStatement": "The recorded historical Memory update workload (256-byte text payload) measured p50 1.684 ms versus 2.847 ms; inspect instrumentation and missing metadata before reuse."
     },
@@ -1676,7 +1676,7 @@
       "sources": [
         "benchmarks/results/write-path-review.json",
         "benchmarks/document-paths.mjs",
-        "docs/write-path-review-2026-12-01.md"
+        "docs/engineering-reports/write-path-review-2026-12-01.md"
       ],
       "approvedStatement": "The recorded historical Memory indexed-update workload (256-byte text payload) measured p50 2.343 ms versus 3.448 ms; inspect instrumentation and missing metadata before reuse."
     },
@@ -1743,7 +1743,7 @@
       "sources": [
         "benchmarks/results/write-path-review.json",
         "benchmarks/document-paths.mjs",
-        "docs/write-path-review-2026-12-01.md"
+        "docs/engineering-reports/write-path-review-2026-12-01.md"
       ],
       "approvedStatement": "The recorded historical Memory batch-20 workload (256-byte text payload) measured p50 16.518 ms versus 26.772 ms; inspect instrumentation and missing metadata before reuse."
     },
@@ -1810,7 +1810,7 @@
       "sources": [
         "benchmarks/results/write-path-review.json",
         "benchmarks/document-paths.mjs",
-        "docs/write-path-review-2026-12-01.md"
+        "docs/engineering-reports/write-path-review-2026-12-01.md"
       ],
       "approvedStatement": "The recorded historical Memory validate-encode workload (32768-byte text payload) measured p50 0.133 ms versus 0.268 ms; inspect instrumentation and missing metadata before reuse."
     },
@@ -1877,7 +1877,7 @@
       "sources": [
         "benchmarks/results/write-path-review.json",
         "benchmarks/document-paths.mjs",
-        "docs/write-path-review-2026-12-01.md"
+        "docs/engineering-reports/write-path-review-2026-12-01.md"
       ],
       "approvedStatement": "The recorded historical Memory insert workload (32768-byte text payload) measured p50 2.467 ms versus 2.708 ms; inspect instrumentation and missing metadata before reuse."
     },
@@ -1944,7 +1944,7 @@
       "sources": [
         "benchmarks/results/write-path-review.json",
         "benchmarks/document-paths.mjs",
-        "docs/write-path-review-2026-12-01.md"
+        "docs/engineering-reports/write-path-review-2026-12-01.md"
       ],
       "approvedStatement": "The recorded historical Memory update workload (32768-byte text payload) measured p50 1.897 ms versus 2.629 ms; inspect instrumentation and missing metadata before reuse."
     },
@@ -2011,7 +2011,7 @@
       "sources": [
         "benchmarks/results/write-path-review.json",
         "benchmarks/document-paths.mjs",
-        "docs/write-path-review-2026-12-01.md"
+        "docs/engineering-reports/write-path-review-2026-12-01.md"
       ],
       "approvedStatement": "The recorded historical Memory indexed-update workload (32768-byte text payload) measured p50 2.482 ms versus 7.778 ms; inspect instrumentation and missing metadata before reuse."
     },
@@ -2078,7 +2078,7 @@
       "sources": [
         "benchmarks/results/write-path-review.json",
         "benchmarks/document-paths.mjs",
-        "docs/write-path-review-2026-12-01.md"
+        "docs/engineering-reports/write-path-review-2026-12-01.md"
       ],
       "approvedStatement": "The recorded historical Memory batch-20 workload (32768-byte text payload) measured p50 22.647 ms versus 74.728 ms; inspect instrumentation and missing metadata before reuse."
     },
@@ -2145,7 +2145,7 @@
       "sources": [
         "benchmarks/results/write-path-review.json",
         "benchmarks/document-paths.mjs",
-        "docs/write-path-review-2026-12-01.md"
+        "docs/engineering-reports/write-path-review-2026-12-01.md"
       ],
       "approvedStatement": "The recorded historical Memory validate-encode workload (262144-byte text payload) measured p50 1.222 ms versus 1.794 ms; inspect instrumentation and missing metadata before reuse."
     },
@@ -2212,7 +2212,7 @@
       "sources": [
         "benchmarks/results/write-path-review.json",
         "benchmarks/document-paths.mjs",
-        "docs/write-path-review-2026-12-01.md"
+        "docs/engineering-reports/write-path-review-2026-12-01.md"
       ],
       "approvedStatement": "The recorded historical Memory insert workload (262144-byte text payload) measured p50 6.971 ms versus 8.762 ms; inspect instrumentation and missing metadata before reuse."
     },
@@ -2279,7 +2279,7 @@
       "sources": [
         "benchmarks/results/write-path-review.json",
         "benchmarks/document-paths.mjs",
-        "docs/write-path-review-2026-12-01.md"
+        "docs/engineering-reports/write-path-review-2026-12-01.md"
       ],
       "approvedStatement": "The recorded historical Memory update workload (262144-byte text payload) measured p50 10.652 ms versus 10.497 ms; inspect instrumentation and missing metadata before reuse."
     },
@@ -2346,7 +2346,7 @@
       "sources": [
         "benchmarks/results/write-path-review.json",
         "benchmarks/document-paths.mjs",
-        "docs/write-path-review-2026-12-01.md"
+        "docs/engineering-reports/write-path-review-2026-12-01.md"
       ],
       "approvedStatement": "The recorded historical Memory indexed-update workload (262144-byte text payload) measured p50 12.242 ms versus 11.604 ms; inspect instrumentation and missing metadata before reuse."
     },
@@ -2413,7 +2413,7 @@
       "sources": [
         "benchmarks/results/write-path-review.json",
         "benchmarks/document-paths.mjs",
-        "docs/write-path-review-2026-12-01.md"
+        "docs/engineering-reports/write-path-review-2026-12-01.md"
       ],
       "approvedStatement": "The recorded historical Memory batch-20 workload (262144-byte text payload) measured p50 100.992 ms versus 173.072 ms; inspect instrumentation and missing metadata before reuse."
     },
@@ -2478,7 +2478,7 @@
       "sources": [
         "benchmarks/results/security-hardening-1.0.0.json",
         "benchmarks/security-hardening.mjs",
-        "docs/security-hardening-1.0.0.md"
+        "docs/engineering-reports/security-hardening-1.0.0.md"
       ],
       "approvedStatement": "The recorded local memory-put hardening comparison measured p50 0.004 ms versus 0.003 ms; security work changes costs and regressions remain part of the evidence."
     },
@@ -2543,7 +2543,7 @@
       "sources": [
         "benchmarks/results/security-hardening-1.0.0.json",
         "benchmarks/security-hardening.mjs",
-        "docs/security-hardening-1.0.0.md"
+        "docs/engineering-reports/security-hardening-1.0.0.md"
       ],
       "approvedStatement": "The recorded local memory-get hardening comparison measured p50 0.001 ms versus 0.001 ms; security work changes costs and regressions remain part of the evidence."
     },
@@ -2608,7 +2608,7 @@
       "sources": [
         "benchmarks/results/security-hardening-1.0.0.json",
         "benchmarks/security-hardening.mjs",
-        "docs/security-hardening-1.0.0.md"
+        "docs/engineering-reports/security-hardening-1.0.0.md"
       ],
       "approvedStatement": "The recorded local disk-put hardening comparison measured p50 1.252 ms versus 1.232 ms; security work changes costs and regressions remain part of the evidence."
     },
@@ -2673,7 +2673,7 @@
       "sources": [
         "benchmarks/results/security-hardening-1.0.0.json",
         "benchmarks/security-hardening.mjs",
-        "docs/security-hardening-1.0.0.md"
+        "docs/engineering-reports/security-hardening-1.0.0.md"
       ],
       "approvedStatement": "The recorded local disk-get hardening comparison measured p50 0.491 ms versus 0.226 ms; security work changes costs and regressions remain part of the evidence."
     },
@@ -2738,7 +2738,7 @@
       "sources": [
         "benchmarks/results/security-hardening-1.0.0.json",
         "benchmarks/security-hardening.mjs",
-        "docs/security-hardening-1.0.0.md"
+        "docs/engineering-reports/security-hardening-1.0.0.md"
       ],
       "approvedStatement": "The recorded local disk-compaction hardening comparison measured p50 37.356 ms versus 33.058 ms; security work changes costs and regressions remain part of the evidence."
     },
@@ -2803,7 +2803,7 @@
       "sources": [
         "benchmarks/results/security-hardening-1.0.0.json",
         "benchmarks/security-hardening.mjs",
-        "docs/security-hardening-1.0.0.md"
+        "docs/engineering-reports/security-hardening-1.0.0.md"
       ],
       "approvedStatement": "The recorded local disk-recovery hardening comparison measured p50 189.330 ms versus 316.076 ms; security work changes costs and regressions remain part of the evidence."
     },
@@ -2868,7 +2868,7 @@
       "sources": [
         "benchmarks/results/security-hardening-1.0.0.json",
         "benchmarks/security-hardening.mjs",
-        "docs/security-hardening-1.0.0.md"
+        "docs/engineering-reports/security-hardening-1.0.0.md"
       ],
       "approvedStatement": "The recorded local tree-put hardening comparison measured p50 0.347 ms versus 0.362 ms; security work changes costs and regressions remain part of the evidence."
     },
@@ -2933,7 +2933,7 @@
       "sources": [
         "benchmarks/results/security-hardening-1.0.0.json",
         "benchmarks/security-hardening.mjs",
-        "docs/security-hardening-1.0.0.md"
+        "docs/engineering-reports/security-hardening-1.0.0.md"
       ],
       "approvedStatement": "The recorded local tree-get hardening comparison measured p50 0.053 ms versus 0.053 ms; security work changes costs and regressions remain part of the evidence."
     },
@@ -2998,7 +2998,7 @@
       "sources": [
         "benchmarks/results/security-hardening-1.0.0.json",
         "benchmarks/security-hardening.mjs",
-        "docs/security-hardening-1.0.0.md"
+        "docs/engineering-reports/security-hardening-1.0.0.md"
       ],
       "approvedStatement": "The recorded local tree-validation hardening comparison measured p50 1.963 ms versus 1.035 ms; security work changes costs and regressions remain part of the evidence."
     },
@@ -3063,7 +3063,7 @@
       "sources": [
         "benchmarks/results/security-hardening-1.0.0.json",
         "benchmarks/security-hardening.mjs",
-        "docs/security-hardening-1.0.0.md"
+        "docs/engineering-reports/security-hardening-1.0.0.md"
       ],
       "approvedStatement": "The recorded local transaction-put hardening comparison measured p50 1.915 ms versus 1.362 ms; security work changes costs and regressions remain part of the evidence."
     },
@@ -3128,7 +3128,7 @@
       "sources": [
         "benchmarks/results/security-hardening-1.0.0.json",
         "benchmarks/security-hardening.mjs",
-        "docs/security-hardening-1.0.0.md"
+        "docs/engineering-reports/security-hardening-1.0.0.md"
       ],
       "approvedStatement": "The recorded local transaction-get hardening comparison measured p50 0.412 ms versus 0.379 ms; security work changes costs and regressions remain part of the evidence."
     },
@@ -3193,7 +3193,7 @@
       "sources": [
         "benchmarks/results/security-hardening-1.0.0.json",
         "benchmarks/security-hardening.mjs",
-        "docs/security-hardening-1.0.0.md"
+        "docs/engineering-reports/security-hardening-1.0.0.md"
       ],
       "approvedStatement": "The recorded local batch-20 hardening comparison measured p50 7.664 ms versus 6.663 ms; security work changes costs and regressions remain part of the evidence."
     },
@@ -3258,7 +3258,7 @@
       "sources": [
         "benchmarks/results/security-hardening-1.0.0.json",
         "benchmarks/security-hardening.mjs",
-        "docs/security-hardening-1.0.0.md"
+        "docs/engineering-reports/security-hardening-1.0.0.md"
       ],
       "approvedStatement": "The recorded local outcome-oldest hardening comparison measured p50 0.452 ms versus 5.739 ms; security work changes costs and regressions remain part of the evidence."
     },
@@ -3323,7 +3323,7 @@
       "sources": [
         "benchmarks/results/security-hardening-1.0.0.json",
         "benchmarks/security-hardening.mjs",
-        "docs/security-hardening-1.0.0.md"
+        "docs/engineering-reports/security-hardening-1.0.0.md"
       ],
       "approvedStatement": "The recorded local history-verification hardening comparison measured p50 13.699 ms versus 5.927 ms; security work changes costs and regressions remain part of the evidence."
     },
@@ -3388,7 +3388,7 @@
       "sources": [
         "benchmarks/results/security-hardening-1.0.0.json",
         "benchmarks/security-hardening.mjs",
-        "docs/security-hardening-1.0.0.md"
+        "docs/engineering-reports/security-hardening-1.0.0.md"
       ],
       "approvedStatement": "The recorded local gc-dry-run hardening comparison measured p50 21.643 ms versus 13.097 ms; security work changes costs and regressions remain part of the evidence."
     },
@@ -3453,7 +3453,7 @@
       "sources": [
         "benchmarks/results/security-hardening-1.0.0.json",
         "benchmarks/security-hardening.mjs",
-        "docs/security-hardening-1.0.0.md"
+        "docs/engineering-reports/security-hardening-1.0.0.md"
       ],
       "approvedStatement": "The recorded local gc-destructive hardening comparison measured p50 44.297 ms versus 16.928 ms; security work changes costs and regressions remain part of the evidence."
     }

@@ -11,28 +11,44 @@ keywords: ["duraxis", "guides"]
 related: ["guides-rest-api", "guides-document-platform"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "guide"
+visibility: "public"
+navigationGroup: "guides"
+prerequisites: []
+nextSteps: []
 ---
 
 # Process data with native aggregates
 
-Compute application summaries with fewer object reads.
+Compute comment summaries using typed raw results, then inspect whether a composite index avoids document reads. Run streaming queries within the lifetime of their transaction. Hash grouping and DISTINCT grow with cardinality until the configured budget is reached; SUM and AVG use compensated floating-point arithmetic.
 
-## Scenario and requirements
+## Reproducible Workspace analytics
 
-Comment counts and per-document metrics must reflect pending writes and respect result budgets.
+The [complete application](../examples/analytics.ts) imports the shared [Workspace entities](../examples/workspace-model.ts), creates a local Memory database and inserts three comments for document `d1`:
 
-## Architecture and configuration
+| nodeId | score | body   |
+| ------ | ----: | ------ |
+| n1     |     2 | Review |
+| n1     |     4 | Review |
+| n2     |     4 | Review |
 
-Use typed raw Query Builder outputs backed by Core aggregation and a covering composite index. Start from the [working standalone application](../examples/standalone.ts) and [shared configuration](../fundamentals/configuration.md).
+It filters on `documentId`, projects `nodeId`, groups by it and selects COUNT(*), COUNT DISTINCT(score), SUM, AVG, MIN and MAX. HAVING retains totals at least four; ORDER BY total DESC and LIMIT 2 yield:
 
-## Implementation walkthrough
+```json
+[
+  {
+    "node": "n1",
+    "count": 2,
+    "different": 2,
+    "total": 6,
+    "average": 3,
+    "minimum": 2,
+    "maximum": 4
+  },
+  { "node": "n2", "count": 1, "different": 1, "total": 4, "average": 4, "minimum": 4, "maximum": 4 }
+]
+```
 
-Run the standalone example: nodeId selection, COUNT(*), WHERE documentId and GROUP BY nodeId. Add sum/avg for numeric fields, HAVING on output aliases and ORDER BY plus LIMIT for Top-K. Inspect EXPLAIN before relying on index-only eligibility.
+The application also asserts DISTINCT node projections and iterates a filtered `streamRaw()` query. The score aggregate requires document data because the composite index contains documentId and nodeId, not score. A separate covered grouped count uses that index: `database.explain` verifies `indexOnly`, and the `onMetrics` callback asserts zero document reads. A count on `body` requires three document reads in this local fixture. Those are measured operation counts for these inputs, not a cloud-cost claim.
 
-Use streamRaw inside an active transaction for incremental results, and actual query metrics for measured document reads.
-
-## Operation and verification
-
-Hash grouping and DISTINCT grow with cardinality until budget failure; SUM/AVG are compensated floating-point calculations. Index-only status is a proof, not a guarantee for every sparse/legacy data shape.
-
-Use [queries](../queries/introduction.md), [transaction errors](../transactions/error-handling.md) and [deployment controls](../operations/deployment.md) when extending this scenario. These guides describe implementation choices, not existing customer deployments.
+Build the repository and run `pnpm validate:docs:examples`; expected output includes `Analytics example passed: covered document reads 0; materialized reads 3`. In an application project, copy both source files, install Core, ORM and Memory packages, compile using the [TypeScript settings](../getting-started/installation.md), then run the emitted analytics file. No S3 service is accessed. For higher-cardinality data, set budgets deliberately and monitor actual metrics; hash grouping and DISTINCT can exhaust configured working memory.

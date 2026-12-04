@@ -11,8 +11,27 @@ keywords: ["duraxis", "queries"]
 related: ["queries-introduction", "queries-query-builder"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "concept"
+visibility: "public"
+navigationGroup: "queries"
+prerequisites: []
+nextSteps: []
 ---
 
 # Typed projections
 
 Array-form select belongs to entity hydration and preserves its existing primary-key mapping rules. Object-form select maps output aliases to scalar property paths and works with addSelect and aggregate methods. Raw output has no synthetic primary key. Projected scalar values include null for missing/unmatched bindings. Unsafe or duplicate aliases are rejected at runtime and statically where practical. Declared JSON fields remain available through entity retrieval but are outside the scalar relational result model.
+
+The [Workspace analytics example](../examples/analytics.ts) selects a scalar alias and counts comments in each node:
+
+```ts
+const rows = await comments
+  .createQueryBuilder("c")
+  .select({ node: "c.nodeId" })
+  .count("*", "count")
+  .where("c.documentId", "eq", "d1")
+  .groupBy(["c.nodeId"])
+  .getRawMany();
+```
+
+For its three seeded comments, the output is `[{ node: "n1", count: 2 }, { node: "n2", count: 1 }]` in unspecified order. This is a relational result, not a partially hydrated Comment. Fetch entities with repository methods when JSON metadata or relationship hydration is needed.

@@ -11,6 +11,11 @@ keywords: ["duraxis", "reference"]
 related: ["reference-compatibility", "reference-errors"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "api-reference"
+visibility: "public"
+navigationGroup: "reference"
+prerequisites: []
+nextSteps: []
 ---
 
 # core detailed contracts
@@ -63,9 +68,9 @@ The only runtime package dependency is `@duraxis/storage`. Install drivers separ
 
 ## Native indexed joins
 
-`LogicalQuery.joins` describes INNER and LEFT equality joins between aliased collections. The planner selects primary, unique or composite-prefix secondary indexes, and `BatchedIndexJoin` executes bounded multi-lookups on a shared snapshot. `resultMode: "roots"` preserves complete root graphs before pagination; `root-ids` supports counting without retaining graphs. Missing target indexes and joined pessimistic locks are rejected. See [join API, execution and resource semantics](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/batched-index-joins.md) and [measured benchmarks](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/join-benchmarks-2026-12-02.md).
+`LogicalQuery.joins` describes INNER and LEFT equality joins between aliased collections. The planner selects primary, unique or composite-prefix secondary indexes, and `BatchedIndexJoin` executes bounded multi-lookups on a shared snapshot. `resultMode: "roots"` preserves complete root graphs before pagination; `root-ids` supports counting without retaining graphs. Missing target indexes and joined pessimistic locks are rejected. See [join API, execution and resource semantics](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/queries/join-specification.md) and [measured benchmarks](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/engineering-reports/join-benchmarks-2026-12-02.md).
 
-Cooperating shared-storage writers use conditional publication and distributed ownership; see [distributed concurrency](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/distributed-concurrency.md). Requires Node.js 24.15.0+.
+Cooperating shared-storage writers use conditional publication and distributed ownership; see [distributed concurrency](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/transactions/distributed-specification.md). Requires Node.js 24.15.0+.
 
 ## Transactional schema evolution
 
@@ -92,7 +97,7 @@ For versioned evolution use [`@duraxis/migrations`](https://github.com/Joaopdias
 
 ## CLI project setup
 
-Run `npx --package @duraxis/cli@latest duraxis init` to generate one source-root configuration. NestJS AppModule integration is automatic; standalone applications call the public runtime factories. See the [shared configuration API and examples](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/cli-setup.md) and [setup guide](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/cli-setup.md).
+Run `npx --package @duraxis/cli@latest duraxis init` to generate one source-root configuration. NestJS AppModule integration is automatic; standalone applications call the public runtime factories. See the [shared configuration API and examples](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/cli/setup-reference.md) and [setup guide](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/cli/setup-reference.md).
 
 `defineDuraxisConfig`, `selectDuraxisConnection`, `normalizeDuraxisConnection`, `duraxisDriverContext` and `createDatabase` are framework-independent exports. Configuration accepts a driver/driver factory or a centralized named `connections` map. Core does not import ORM, NestJS or CLI. `createDatabase` owns factory-created drivers and closes them on initialization failure and default shutdown; supplied instances remain externally owned unless requested.
 

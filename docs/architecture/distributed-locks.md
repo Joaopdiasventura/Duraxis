@@ -11,6 +11,11 @@ keywords: ["duraxis", "architecture"]
 related: ["architecture-overview", "architecture-package-boundaries"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "architecture"
+visibility: "public"
+navigationGroup: "architecture"
+prerequisites: []
+nextSteps: []
 ---
 
 # Distributed record locks

@@ -1,10 +1,10 @@
 # Engine and storage architecture
 
-This detailed engine specification explains the implementation behind transactional application APIs. Start with the [architecture topics](architecture/README.md) for source-linked guides, and use the [compatibility record](reference/compatibility.md) for centralized version and format conditions.
+This detailed engine specification explains the implementation behind transactional application APIs. Start with the [architecture topics](README.md) for source-linked guides, and use the [compatibility record](../reference/compatibility.md) for centralized version and format conditions.
 
 ## Storage contract and publication
 
-A driver supplies versioned object reads, conditional puts and deletes, and prefix listing. Core requires the `boundedReads` capability. Optional iteration, ownership verification, closing, and metrics are described in [the interface](../packages/storage/src/contracts/storage-driver.interface.ts). Conditional versions must represent the actual object's current version; drivers and all cooperating writers must obey the same conditional semantics. Checksums detect corruption but do not authenticate a writer.
+A driver supplies versioned object reads, conditional puts and deletes, and prefix listing. Core requires the `boundedReads` capability. Optional iteration, ownership verification, closing, and metrics are described in [the interface](../../packages/storage/src/contracts/storage-driver.interface.ts). Conditional versions must represent the actual object's current version; drivers and all cooperating writers must obey the same conditional semantics. Checksums detect corruption but do not authenticate a writer.
 
 ```mermaid
 sequenceDiagram
@@ -23,11 +23,11 @@ sequenceDiagram
   end
 ```
 
-The head is the atomic publication point. A failed attempt may leave unreferenced immutable objects. Known contention permits bounded preparation retries without rerunning the callback. Changes can rebase only after dependency validation; conflicts are surfaced. A lost publication response can mean the commit succeeded: use commit-status/outcome APIs and application-level idempotency rather than assuming rollback. Commit status remains unknown when sufficient evidence is unavailable. The durable outcome index is preserved across checkpoints and logical ownership cleanup; missing or expired transient evidence is never proof of rollback. See [distributed concurrency](distributed-concurrency.md) for ownership, fencing, predicate dependencies, clock assumptions and reconciliation.
+The head is the atomic publication point. A failed attempt may leave unreferenced immutable objects. Known contention permits bounded preparation retries without rerunning the callback. Changes can rebase only after dependency validation; conflicts are surfaced. A lost publication response can mean the commit succeeded: use commit-status/outcome APIs and application-level idempotency rather than assuming rollback. Commit status remains unknown when sufficient evidence is unavailable. The durable outcome index is preserved across checkpoints and logical ownership cleanup; missing or expired transient evidence is never proof of rollback. See [distributed concurrency](../transactions/distributed-specification.md) for ownership, fencing, predicate dependencies, clock assumptions and reconciliation.
 
 ## Indexes, queries and transactions
 
-Documents and primary/secondary index roots are committed together. The B+ tree stores immutable nodes; mutations produce replacement paths, including split/merge handling, and validation checks structural invariants. Secondary indexes are maintained with document changes and can be checked by the integrity tools. The rule-based query planner selects available access paths; the compiler and executor apply predicates, sorting, projection, pagination and budgets. See the Core package for the supported query API and [document validation](document-validation.md) for JSON and schema constraints.
+Documents and primary/secondary index roots are committed together. The B+ tree stores immutable nodes; mutations produce replacement paths, including split/merge handling, and validation checks structural invariants. Secondary indexes are maintained with document changes and can be checked by the integrity tools. The rule-based query planner selects available access paths; the compiler and executor apply predicates, sorting, projection, pagination and budgets. See the Core package for the supported query API and [document validation](../orm/document-validation-specification.md) for JSON and schema constraints.
 
 Transactions read a captured snapshot and see their own staged writes. Optimistic transactions are the default; conflict checks cover observed dependencies and writes, with conservative conflicts for predicates. Do not assume unrestricted serializability, range locks, or that an arbitrary external side effect is rolled back. Pessimistic record ownership uses leases and fencing, not general predicate locks. Schema changes and foreign-key effects are validated during commit. The ORM maps decorated entities and relations onto Core; NestJS supplies injected repositories and transaction context. Their setup and lifetime rules are in their package READMEs.
 
@@ -59,7 +59,7 @@ flowchart LR
   Order --> Result[Projection and results]
 ```
 
-The selected driving path depends on the predicate and available indexes; sorting, pagination and resource budgets apply where required. Join targets require a usable primary or secondary index prefix. All join stages share a captured snapshot, transaction overlay and query page cache. ORM relation loading compiles to these Core operators. See [native joins](batched-index-joins.md) for cardinality, hydration, locking and memory semantics.
+The selected driving path depends on the predicate and available indexes; sorting, pagination and resource budgets apply where required. Join targets require a usable primary or secondary index prefix. All join stages share a captured snapshot, transaction overlay and query page cache. ORM relation loading compiles to these Core operators. See [native joins](../queries/join-specification.md) for cardinality, hydration, locking and memory semantics.
 
 ### ORM and NestJS transactions
 
@@ -90,10 +90,10 @@ unknown. Optimistic read-only transactions do not publish an identity.
 Recovery and verification use hierarchical traversal budgets for references, working memory,
 reads/bytes, duration, errors and cancellation. History can be verified in bounded pages.
 Index consistency streams membership checks and cardinality instead of materializing complete
-expected/actual maps. See [the hardening report](security-hardening-1.0.0.md) for exact guarantees,
+expected/actual maps. See [the hardening report](../engineering-reports/security-hardening-1.0.0.md) for exact guarantees,
 measured overhead and incomplete distributed lifecycle work.
 
-Core commit records link published generations and support history verification and commit-status lookup. This is distinct from the disk driver's physical checksummed journal (write-ahead log), which recovers local storage operations on open. Recovery cannot prove a timed-out remote write failed. Checkpoints and reachability-based garbage collection require appropriate exclusive ownership; destructive shared-storage GC is unsupported because remote snapshot reachability is not established. See [production hardening](production-hardening.md).
+Core commit records link published generations and support history verification and commit-status lookup. This is distinct from the disk driver's physical checksummed journal (write-ahead log), which recovers local storage operations on open. Recovery cannot prove a timed-out remote write failed. Checkpoints and reachability-based garbage collection require appropriate exclusive ownership; destructive shared-storage GC is unsupported because remote snapshot reachability is not established. See [production hardening](../operations/production-hardening.md).
 
 ### Snapshot reachability and garbage collection
 

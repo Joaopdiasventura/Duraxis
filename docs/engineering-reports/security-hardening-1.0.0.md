@@ -238,7 +238,7 @@ shared destructive GC is absent; the finding remains partial.
 AES-256-GCM version 4, random 96-bit nonce, 128-bit tag, SHA-256 legacy-key derivation, direct
 32-byte keyring keys, authenticated namespace/key ID/version, HMAC query binding, generation,
 15-minute default TTL and 16,384-character encoded bound are documented in
-[cursor security](cursor-security.md). The outdated claim of a separate signing-only mode is
+[cursor security](../operations/cursor-specification.md). The outdated claim of a separate signing-only mode is
 removed. The legacy name `cursorSigningKey` is explicitly identified as encryption key material;
 `cursorEncryption` is preferred for rotation. Invalid/coercible/shared keys fail at configuration
 capture. Existing tamper, key rotation, namespace/query/generation, expiry and unknown-key tests
@@ -258,7 +258,7 @@ token, extra workflow permission or release action is introduced. Static release
 cannot verify npm trusted-publisher bindings, environment reviewers, branch protection or secret
 push protection. Those settings require administrators. Cross-platform jobs have been configured
 but not executed from this Linux environment; future artifact attestations require an explicitly
-approved future publish. See [release controls](releasing.md).
+approved future publish. See [release controls](../contributing/releasing.md).
 
 ## Publication and isolation invariants
 
@@ -314,7 +314,7 @@ retain their original live/platform requirements.
 | Full-history and repository-file Gitleaks scans                                             | No leaks reported                                    |
 | Cross-platform CI execution, live AWS and power loss                                        | Not executed locally                                 |
 
-The complete [machine-readable comparison](../benchmarks/results/security-hardening-1.0.0.json)
+The complete [machine-readable comparison](../../benchmarks/results/security-hardening-1.0.0.json)
 retains three alternating baseline/current storage/maintenance runs, raw representative suite
 output, build digests, request counts and memory/latency/allocation samples. Local logs and the
 isolated baseline checkout remain under `.cache/security-hardening`. Source-overlapping or

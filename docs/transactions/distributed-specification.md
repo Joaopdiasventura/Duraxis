@@ -89,7 +89,7 @@ Validation includes independent S3StorageDriver instances, lost-response injecti
 
 ## Schema changes
 
-Schema-only transactions may rebase onto newer committed records when their catalog and observed dependencies are unchanged. Commit preparation streams validation against that newer view before publishing. Transactions with record-dependent schema transformations conflict instead of replaying their work. Stale document writers conflict after a catalog change, including after a failed publication CAS. Schema, transformed data and migration metadata share one atomic control-head publication. See [document validation](document-validation.md) for admission and resource behavior.
+Schema-only transactions may rebase onto newer committed records when their catalog and observed dependencies are unchanged. Commit preparation streams validation against that newer view before publishing. Transactions with record-dependent schema transformations conflict instead of replaying their work. Stale document writers conflict after a catalog change, including after a failed publication CAS. Schema, transformed data and migration metadata share one atomic control-head publication. See [document validation](../orm/document-validation-specification.md) for admission and resource behavior.
 
 ## Outcome evidence and reclamation boundaries
 
@@ -105,4 +105,4 @@ Prepared data/index references can be reused across control-only retries; a futu
 protocol must protect or fence all such references and every metadata publisher. Destructive
 shared-storage GC remains unsupported. The physical S3 inventory optimization is dry-run-only.
 The unresolved protocol and qualification requirements are recorded in the
-[1.0.0 hardening report](security-hardening-1.0.0.md).
+[1.0.0 hardening report](../engineering-reports/security-hardening-1.0.0.md).

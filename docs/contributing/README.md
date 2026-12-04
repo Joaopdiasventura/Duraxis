@@ -11,6 +11,11 @@ keywords: ["duraxis", "contributing"]
 related: ["contributing-workflow"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "contributor"
+visibility: "public"
+navigationGroup: "contributing"
+prerequisites: []
+nextSteps: []
 ---
 
 # Contributing

@@ -11,6 +11,11 @@ keywords: ["duraxis", "documentation"]
 related: ["getting-started-introduction", "product-overview"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "tutorial"
+visibility: "public"
+navigationGroup: "getting-started"
+prerequisites: []
+nextSteps: []
 ---
 
 # Duraxis documentation
@@ -38,6 +43,8 @@ Build applications with **the embedded database framework for TypeScript**. Choo
 
 ## Existing specifications and historical links
 
-Existing URLs remain available: [engine/storage](architecture.md), [joins](batched-index-joins.md), [distributed coordination](distributed-concurrency.md), [document validation](document-validation.md), [CLI configuration](cli-setup.md), [cursor security](cursor-security.md), [hardening](production-hardening.md), [testing](testing.md), [CI](ci-cd.md) and [releasing](releasing.md). They supply detailed compatibility/engineering contracts referenced by current topic guides. Dated measurements and reviews are indexed in the engineering archive, not presented as universal current guarantees.
+The detailed specifications have moved: [engine/storage](architecture/engine-specification.md), [joins](queries/join-specification.md), [distributed coordination](transactions/distributed-specification.md), [document validation](orm/document-validation-specification.md), [CLI configuration](cli/setup-reference.md), [cursor security](operations/cursor-specification.md), [hardening](operations/production-hardening.md), [testing](contributing/testing.md), [CI](contributing/ci-cd.md) and [releasing](contributing/releasing.md). They supply detailed compatibility/engineering contracts referenced by current topic guides. Dated measurements and reviews are indexed in the engineering archive, not presented as universal current guarantees.
 
 The [website context](../website-context/README.md) is portable product information for a separate website repository. It contains no frontend implementation or visual identity.
+
+Previously published GitHub links to removed paths do not automatically redirect. Consult the [path and anchor mapping](../website-context/document-redirects.json) or its immutable historical links.

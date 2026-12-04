@@ -11,6 +11,11 @@ keywords: ["duraxis", "getting-started"]
 related: ["getting-started-introduction", "getting-started-installation"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "tutorial"
+visibility: "public"
+navigationGroup: "getting-started"
+prerequisites: ["getting-started-installation"]
+nextSteps: ["orm-entities", "queries-introduction"]
 ---
 
 # Standalone ORM
@@ -25,6 +30,28 @@ npm install --save-dev typescript @types/node
 ```
 
 Use the [TypeScript settings](installation.md), save the following as `src/main.ts`, compile with `npx tsc` and run `node dist/main.js`. For a generated project, start with `npx --package @duraxis/cli@latest duraxis init` and select this adoption path.
+
+### 1. Define the model
+
+The User and Comment decorators map TypeScript properties to validated collection fields. The composite index matches the grouped comment query.
+
+### 2. Initialize storage and mappings
+
+`createORM` initializes the Memory driver and entity metadata. `schema: { mode: "create" }` is suitable for this new empty example; use reviewed migrations and validation for deployed data.
+
+### 3. Perform CRUD
+
+The User repository inserts, reads, updates and deletes a record. `findById` returns `null` when absent. Each standalone call completes before the next operation.
+
+### 4. Group related work
+
+The transaction callback obtains a transaction-bound Comment repository, inserts a record and reads it back through a grouped query before commit. Throwing from the callback rolls its staged changes back.
+
+### 5. Close and continue
+
+`orm.close()` closes the owned database and factory-created driver. Expected output: `Standalone ORM example passed`. Try the [Workspace application](../examples/workspace.ts) for relationships.
+
+## Complete runnable example
 
 ```ts
 import assert from "node:assert/strict";

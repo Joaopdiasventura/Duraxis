@@ -21,7 +21,7 @@ A package that does not yet exist on npm must first be published by an authorize
 
 ## Compatibility checks
 
-CI reads the pinned Node version from `.node-version`; all packages require Node.js 24.15.0 or newer. The CLI's pinned runtime TypeScript dependency is part of its decorator loader and migration artifact identity. Do not change it without checking compatibility. `pnpm pack:check:built` validates ESM, CommonJS, declarations, CLI and migration consumption in an external project. Migration metadata has downgrade restrictions described in the [Core package](../packages/core/README.md).
+CI reads the pinned Node version from `.node-version`; all packages require Node.js 24.15.0 or newer. The CLI's pinned runtime TypeScript dependency is part of its decorator loader and migration artifact identity. Do not change it without checking compatibility. `pnpm pack:check:built` validates ESM, CommonJS, declarations, CLI and migration consumption in an external project. Migration metadata has downgrade restrictions described in the [Core package](../../packages/core/README.md).
 
 ## Security gates before 1.0.0
 
@@ -48,5 +48,5 @@ No npm tokens or alternate publication fallback are added here.
 Live AWS tests remain opt-in and must use a dedicated test bucket/prefix, least-privilege
 credentials, lifecycle/cleanup controls and a request budget. The local fake/HTTP suites do not
 establish provider behavior or live cost. Power-loss durability needs deployment-specific
-filesystem and hardware testing. Consult [the 1.0.0 hardening report](security-hardening-1.0.0.md)
+filesystem and hardware testing. Consult [the 1.0.0 hardening report](../engineering-reports/security-hardening-1.0.0.md)
 for unresolved release blockers before changing package versions or publishing.

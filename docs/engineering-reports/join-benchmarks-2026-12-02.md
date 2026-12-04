@@ -6,9 +6,9 @@ These are local, small-dataset measurements on Windows 10.0.26200, Node 24.21.0,
 
 Build with `pnpm build`, then run `node benchmarks/run.mjs joins`. The runner records the base commit, dirty working-tree state, platform, package versions, non-secret settings, command, raw stdout/stderr and exit status. Each query sample records latency, throughput inputs, CPU, sampled RSS/heap, logical storage operations, payload bytes and index page reads. Actual HTTP request attempts are recorded only in live S3 mode.
 
-- [joins-memory-delivery raw evidence](../benchmarks/results/joins-memory-delivery/2026-12-02t15-24-53-709z-13568.json): 16 parents, fanout 4, tags per child 1, 5 measured repetitions per scenario, batches 4, 16, 64.
-- [joins-disk-delivery raw evidence](../benchmarks/results/joins-disk-delivery/2026-12-02t15-25-30-427z-31660.json): 8 parents, fanout 4, tags per child 1, 3 measured repetitions per scenario, batches 4, 64.
-- [joins-high-fanout-delivery raw evidence](../benchmarks/results/joins-high-fanout-delivery/2026-12-02t15-26-23-331z-14504.json): 4 parents, fanout 64, tags per child 4, 3 measured repetitions per scenario, batches 8, 64.
+- [joins-memory-delivery raw evidence](../../benchmarks/results/joins-memory-delivery/2026-12-02t15-24-53-709z-13568.json): 16 parents, fanout 4, tags per child 1, 5 measured repetitions per scenario, batches 4, 16, 64.
+- [joins-disk-delivery raw evidence](../../benchmarks/results/joins-disk-delivery/2026-12-02t15-25-30-427z-31660.json): 8 parents, fanout 4, tags per child 1, 3 measured repetitions per scenario, batches 4, 64.
+- [joins-high-fanout-delivery raw evidence](../../benchmarks/results/joins-high-fanout-delivery/2026-12-02t15-26-23-331z-14504.json): 4 parents, fanout 64, tags per child 4, 3 measured repetitions per scenario, batches 8, 64.
 
 The comparator is a benchmark-only snapshot of RelationLoader from commit `1c7f2c3dd7d94bdcd1dabe3d33e9ad70c43550c8`, running against the current Core. Its lookup primitives therefore also benefit from Core multi-lookup improvements. This is an algorithm comparison, not a comparison against an old release binary. The individual baseline performs sequential indexed lookups. No baseline intentionally uses full target scans.
 
@@ -43,7 +43,7 @@ Native joins reduced read counts in these displayed cases, while latency did not
 
 ## Regression investigation and measurement limits
 
-An exploratory five-repetition memory run showed a 1.92x slowdown for a selective warm one-to-many query at batch 64 (7.12ms native versus 3.71ms loader). A [30-repetition rerun](../benchmarks/results/joins-selective-investigation/2026-12-02t15-16-05-570z-24140.json) did not reproduce that result: 4.41ms native versus 6.07ms loader. This is evidence of substantial variance, not proof that regressions cannot occur. Other cases in the final table retain small-query or high-fanout regressions. No global speedup is claimed.
+An exploratory five-repetition memory run showed a 1.92x slowdown for a selective warm one-to-many query at batch 64 (7.12ms native versus 3.71ms loader). A [30-repetition rerun](../../benchmarks/results/joins-selective-investigation/2026-12-02t15-16-05-570z-24140.json) did not reproduce that result: 4.41ms native versus 6.07ms loader. This is evidence of substantial variance, not proof that regressions cannot occur. Other cases in the final table retain small-query or high-fanout regressions. No global speedup is claimed.
 
 The exploratory runs in the other `joins-*` result directories are retained, including regressions. Seed layout, read-window scheduling and redundant binding handling evolved during investigation; use the delivery directories for the final comparison. The final implementation conservatively sizes concurrent object-read windows from the working-memory budget, document byte ceiling and pending-operation limit, with a hard maximum of eight. This reserves room for both storage buffers and decoded records.
 

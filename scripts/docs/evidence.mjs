@@ -146,7 +146,11 @@ export function deriveEvidence(root) {
           "Small sample count; uncontrolled OS caches; regressions retained",
           "No real AWS measurements",
         ],
-        sources: [source, "benchmarks/joins.mjs", "docs/join-benchmarks-2026-12-02.md"],
+        sources: [
+          source,
+          "benchmarks/joins.mjs",
+          "docs/engineering-reports/join-benchmarks-2026-12-02.md",
+        ],
         approvedStatement: `In the recorded ${config.driver} ${current.workload} workload (parents ${config.size}, fanout ${config.fanout}), native batch-64 p50 was ${current.p50.toFixed(2)} ms versus ${old.p50.toFixed(2)} ms for the historical loader algorithm; this is not a universal latency improvement.`,
       });
     }
@@ -205,7 +209,7 @@ export function deriveEvidence(root) {
     sources: [
       writesSource,
       "benchmarks/document-paths.mjs",
-      "docs/write-path-review-2026-12-01.md",
+      "docs/engineering-reports/write-path-review-2026-12-01.md",
     ],
     approvedStatement: `The recorded historical Memory ${c.workload} workload (${c.payloadBytes}-byte text payload) measured p50 ${c.current.latencyMs.p50.toFixed(3)} ms versus ${c.baseline.latencyMs.p50.toFixed(3)} ms; inspect instrumentation and missing metadata before reuse.`,
   }));
@@ -270,7 +274,7 @@ export function deriveEvidence(root) {
     sources: [
       securitySource,
       "benchmarks/security-hardening.mjs",
-      "docs/security-hardening-1.0.0.md",
+      "docs/engineering-reports/security-hardening-1.0.0.md",
     ],
     approvedStatement: `The recorded local ${c.workload} hardening comparison measured p50 ${c.current.latencyMs.p50.toFixed(3)} ms versus ${c.baseline.latencyMs.p50.toFixed(3)} ms; security work changes costs and regressions remain part of the evidence.`,
   }));

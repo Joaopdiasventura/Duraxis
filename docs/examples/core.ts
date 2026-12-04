@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createDatabase, defineDuraxisConfig, TransactionConcurrency } from "@duraxis/core";
+import { createDatabase, defineDuraxisConfig } from "@duraxis/core";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 
 const config = defineDuraxisConfig({ driver: () => new MemoryStorageDriver() });
@@ -16,21 +16,21 @@ try {
   await database.transaction(async (tx) => {
     await tx.insertDocument("projects", { id: "project-1", available: 3 });
   });
-  await database.transaction(
-    async (tx) => {
-      const project = await tx.getDocument("projects", "project-1");
-      if (!project || typeof project.available !== "number" || project.available < 1)
-        throw new Error("No capacity available");
-      await tx.updateDocument("projects", "project-1", { available: project.available - 1 });
-    },
-    { concurrency: TransactionConcurrency.PESSIMISTIC_WRITE },
-  );
+  const first = await database.getDocument("projects", "project-1");
+  assert.equal(first?.available, 3);
+  await database.transaction(async (tx) => {
+    await tx.updateDocument("projects", "project-1", { available: 2 });
+  });
   assert.equal((await database.getDocument("projects", "project-1"))?.available, 2);
   const counts = await database.aggregateAll({
     collection: "projects",
     relational: { select: [{ type: "aggregate", function: "count", field: "*", alias: "count" }] },
   });
   assert.equal(counts[0]?.count, 1);
+  await database.transaction(async (tx) => {
+    await tx.deleteDocument("projects", "project-1");
+  });
+  assert.equal(await database.getDocument("projects", "project-1"), null);
   console.log("Core example passed");
 } finally {
   await database.close();

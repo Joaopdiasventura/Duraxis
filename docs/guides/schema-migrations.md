@@ -11,6 +11,11 @@ keywords: ["duraxis", "guides"]
 related: ["guides-rest-api", "guides-document-platform"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "guide"
+visibility: "public"
+navigationGroup: "guides"
+prerequisites: []
+nextSteps: []
 ---
 
 # Evolve an application schema
@@ -36,3 +41,9 @@ Inspect resulting history and application validation before allowing incompatibl
 Each migration is one transaction, not an external unbounded data job. Preserve artifact identity; a destructive down migration cannot reconstruct discarded values.
 
 Use [queries](../queries/introduction.md), [transaction errors](../transactions/error-handling.md) and [deployment controls](../operations/deployment.md) when extending this scenario. These guides describe implementation choices, not existing customer deployments.
+
+## Verify existing data survives evolution
+
+The [executable migration application](../examples/migration.ts) applies an initial users schema, inserts `user-1`, then applies a second version adding the `active` field. It asserts that the existing user remains readable after the second migration. Compile it using the [installation settings](../getting-started/installation.md) and run it with Node; expected output is `Migration example passed`.
+
+The example uses Memory for a single process. Persisted deployments use immutable migration artifacts and should use the CLI loader's documented checksum identity. Back up before destructive changes and coordinate incompatible writers.

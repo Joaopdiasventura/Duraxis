@@ -23,7 +23,7 @@ const object = await storage.get("example");
 console.log(object?.version);
 ```
 
-Options can bound stored bytes, entry count, and object size. The driver supplies conditional operations, bounded reads, listing and metrics. Pass the same instance to Core when sharing in-process state. See [architecture](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/architecture.md) and [production hardening](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/production-hardening.md).
+Options can bound stored bytes, entry count, and object size. The driver supplies conditional operations, bounded reads, listing and metrics. Pass the same instance to Core when sharing in-process state. See [architecture](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/architecture/engine-specification.md) and [production hardening](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/operations/production-hardening.md).
 
 ## Central documentation
 

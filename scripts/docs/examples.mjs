@@ -8,6 +8,7 @@ import {
   symlink,
   rm,
   copyFile,
+  cp,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -40,6 +41,11 @@ try {
       join(temp, "node_modules/@nestjs", name),
       process.platform === "win32" ? "junction" : "dir",
     );
+  await symlink(
+    join(root, "node_modules/@nestjs/platform-express"),
+    join(temp, "node_modules/@nestjs/platform-express"),
+    process.platform === "win32" ? "junction" : "dir",
+  );
   for (const name of ["reflect-metadata", "rxjs"])
     await symlink(
       join(root, "packages/nestjs/node_modules", name),
@@ -54,6 +60,15 @@ try {
   const names = exampleNames;
   for (const name of names)
     await copyFile(join(root, `docs/examples/${name}.ts`), join(temp, `src/${name}.ts`));
+  await copyFile(
+    join(root, "docs/examples/workspace-model.ts"),
+    join(temp, "src/workspace-model.ts"),
+  );
+  await cp(join(root, "docs/examples/nestjs-http-app"), join(temp, "src/nestjs-http-app"), {
+    recursive: true,
+  });
+  // Compile the S3 configuration without invoking the factory or accessing AWS.
+  await copyFile(join(root, "docs/examples/s3-config.ts"), join(temp, "src/s3-config.ts"));
   // Root and changed package quick-start blocks with imports are independently typechecked.
   let blocks = 0;
   for (const file of readmeFiles) {
@@ -103,8 +118,23 @@ try {
     "--json",
   ]);
   JSON.parse(plan);
+  // Keep CLI discovery isolated from the example project and its nested configs.
+  const cliProject = join(temp, "cli-lifecycle");
+  await mkdir(cliProject);
+  await writeFile(
+    join(cliProject, "package.json"),
+    JSON.stringify({ name: "duraxis-cli-lifecycle", private: true, type: "module" }),
+  );
+  await symlink(
+    join(temp, "node_modules"),
+    join(cliProject, "node_modules"),
+    process.platform === "win32" ? "junction" : "dir",
+  );
+  for (const name of ["migration-smoke.mjs", "typescript-loader-smoke.mjs"])
+    await copyFile(join(root, "scripts/fixtures", name), join(cliProject, name));
+  console.log(execute(["migration-smoke.mjs"], cliProject).trim());
   console.log(
-    `Typechecked six executable examples and ${blocks} README blocks; all six ran successfully. CLI help/offline init passed. No cloud access or package installation.`,
+    `Typechecked ${names.length} executable examples and ${blocks} README blocks; all ${names.length} ran successfully. CLI help/offline init passed. No cloud access or package installation.`,
   );
   if (process.argv.includes("--record"))
     await writeFile(
@@ -118,8 +148,9 @@ try {
           sourceFingerprints: exampleFingerprints(root),
           checks: [
             "strict TypeScript compilation",
-            "six local executable examples",
+            `${names.length} local executable examples`,
             "CLI help and offline initialization",
+            "isolated CLI migration lifecycle on temporary disk",
           ],
         },
         null,

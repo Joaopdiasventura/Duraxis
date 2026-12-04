@@ -11,6 +11,11 @@ keywords: ["duraxis", "guides"]
 related: ["guides-rest-api", "guides-document-platform"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "guide"
+visibility: "public"
+navigationGroup: "guides"
+prerequisites: []
+nextSteps: []
 ---
 
 # Manage concurrent writes

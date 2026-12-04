@@ -11,6 +11,11 @@ keywords: ["duraxis", "guides"]
 related: ["guides-rest-api", "guides-document-platform"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "guide"
+visibility: "public"
+navigationGroup: "guides"
+prerequisites: []
+nextSteps: []
 ---
 
 # Guides
@@ -27,3 +32,5 @@ Choose a topic to move from application decisions to the corresponding implement
 - [Manage concurrent writes](concurrent-writes.md): Choose conflict detection or record ownership for business invariants.
 - [Process data with native aggregates](native-analytics.md): Compute application summaries with fewer object reads.
 - [Evolve an application schema](schema-migrations.md): Deploy reviewed changes with reproducible history.
+
+- [NestJS HTTP application](nestjs-application.md): Build and verify a controller and transactional service.

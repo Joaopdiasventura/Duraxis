@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "baseline": "3d5f579df38c349682d99aff12e7e3a028be11bf",
   "pages": [
     {
@@ -158,26 +158,6 @@
       "path": "docs/cli/README.md"
     },
     {
-      "id": "contributing-readme",
-      "slug": "/docs/contributing",
-      "path": "docs/contributing/README.md"
-    },
-    {
-      "id": "contributing-workflow",
-      "slug": "/docs/contributing/workflow",
-      "path": "docs/contributing/workflow.md"
-    },
-    {
-      "id": "decisions-readme",
-      "slug": "/docs/decisions",
-      "path": "docs/decisions/README.md"
-    },
-    {
-      "id": "engineering-reports-readme",
-      "slug": "/docs/engineering-reports",
-      "path": "docs/engineering-reports/README.md"
-    },
-    {
       "id": "fundamentals-collections",
       "slug": "/docs/fundamentals/collections",
       "path": "docs/fundamentals/collections.md"
@@ -281,6 +261,11 @@
       "id": "guides-native-analytics",
       "slug": "/docs/guides/native-analytics",
       "path": "docs/guides/native-analytics.md"
+    },
+    {
+      "id": "guides-nestjs-application",
+      "slug": "/docs/guides/nestjs-application",
+      "path": "docs/guides/nestjs-application.md"
     },
     {
       "id": "guides-readme",

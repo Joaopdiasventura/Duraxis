@@ -11,6 +11,11 @@ keywords: ["duraxis", "transactions"]
 related: ["transactions-introduction", "transactions-isolation"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "concept"
+visibility: "public"
+navigationGroup: "transactions"
+prerequisites: []
+nextSteps: []
 ---
 
 # Transaction context

@@ -11,16 +11,21 @@ keywords: ["duraxis", "engineering-reports"]
 related: []
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "historical"
+visibility: "public"
+navigationGroup: "engineering-reports"
+prerequisites: []
+nextSteps: []
 ---
 
 # Engineering evidence archive
 
 Historical reports retain their existing URLs and recorded bytes/metadata. They describe the implementation and conditions measured at the time, including regressions and unresolved hardening work.
 
-- [Write-path review, 2026-12-01](../write-path-review-2026-12-01.md)
-- [Security review, 2026-12-01](../security-review-2026-12-01.md)
-- [Join review, 2026-12-02](../join-benchmarks-2026-12-02.md)
-- [1.0.0 hardening qualification record](../security-hardening-1.0.0.md)
+- [Write-path review, 2026-12-01](write-path-review-2026-12-01.md)
+- [Security review, 2026-12-01](security-review-2026-12-01.md)
+- [Join review, 2026-12-02](join-benchmarks-2026-12-02.md)
+- [1.0.0 hardening qualification record](security-hardening-1.0.0.md)
 - [Recorded native aggregate measurements](../../benchmarks/results/aggregates-2026-12-03.md)
 - [Raw benchmark archive](../../benchmarks/README.md)
 

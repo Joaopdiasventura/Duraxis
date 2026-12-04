@@ -17,7 +17,14 @@ class UsersService {
   @Transactional()
   async register() {
     await this.users.insert({ id: "user-1", email: "user@example.com" });
-    return this.users.createQueryBuilder().count("*", "count").getRawOne();
+    const found = await this.users.findById("user-1");
+    assert.equal(found?.email, "user@example.com");
+    await this.users.update("user-1", { email: "updated@example.com" });
+    assert.equal((await this.users.findById("user-1"))?.email, "updated@example.com");
+    const count = await this.users.createQueryBuilder().count("*", "count").getRawOne();
+    await this.users.delete("user-1");
+    assert.equal(await this.users.findById("user-1"), null);
+    return count;
   }
 }
 @Module({

@@ -11,6 +11,11 @@ keywords: ["duraxis", "performance"]
 related: ["performance-aggregations", "performance-joins"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "concept"
+visibility: "public"
+navigationGroup: "performance"
+prerequisites: []
+nextSteps: []
 ---
 
 # Write performance

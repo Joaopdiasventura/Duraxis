@@ -11,11 +11,16 @@ keywords: ["duraxis", "reference"]
 related: ["reference-compatibility", "reference-errors"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "api-reference"
+visibility: "public"
+navigationGroup: "reference"
+prerequisites: []
+nextSteps: []
 ---
 
 # Portable content metadata
 
-Current canonical documentation uses YAML frontmatter with required id, title, description, category, audience, slug, order, packages, keywords, related, baseline and status. IDs and public slugs are unique. order is stable within a category; related contains document IDs. Packages must match workspace names, including independently versioned metadata in the manifest. status is current for this baseline, not a claim of npm publication.
+Current canonical documentation uses YAML frontmatter with required id, title, description, category, audience, slug, order, packages, keywords, related, baseline, status, documentType, visibility, navigationGroup, prerequisites and nextSteps. IDs and public slugs are unique. order is stable within a category; related contains document IDs. Packages must match workspace names, including independently versioned metadata in the manifest. status is current for this baseline, not a claim of npm publication.
 
 The [JSON schema](../../website-context/metadata.schema.json) defines the portable shape; the repository validator also checks cross-file references, source paths and evidence calculations. The content manifest is generated from these frontmatter records, while navigation and sitemap use IDs and version-independent slugs. Legacy detailed specifications and historical reports stay reachable by their existing file URLs; they are indexed as legacy/reference evidence rather than silently rewritten into current marketing.
 

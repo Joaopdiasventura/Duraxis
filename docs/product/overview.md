@@ -11,6 +11,11 @@ keywords: ["duraxis", "product"]
 related: ["product-why-duraxis", "product-design-philosophy"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "product"
+visibility: "public"
+navigationGroup: "product"
+prerequisites: []
+nextSteps: []
 ---
 
 # Duraxis: Embedded Database Framework

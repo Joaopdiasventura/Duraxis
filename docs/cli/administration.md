@@ -11,6 +11,11 @@ keywords: ["duraxis", "cli"]
 related: ["cli-introduction", "cli-initialization"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "concept"
+visibility: "public"
+navigationGroup: "cli"
+prerequisites: []
+nextSteps: []
 ---
 
 # Inspect configuration and storage

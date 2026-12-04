@@ -1,6 +1,17 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-export const exampleNames = ["core", "standalone", "nestjs", "disk", "migration", "rest-api"];
+export const exampleNames = [
+  "core",
+  "standalone",
+  "nestjs",
+  "disk",
+  "migration",
+  "rest-api",
+  "workspace",
+  "reservations",
+  "analytics",
+  "nestjs-http",
+];
 export const readmeFiles = [
   "README.md",
   ...[
@@ -22,6 +33,27 @@ export function exampleFingerprints(root = process.cwd()) {
     fingerprints[`docs/examples/${name}.ts`] = hash(
       readFileSync(`${root}/docs/examples/${name}.ts`, "utf8"),
     );
+  fingerprints["docs/examples/s3-config.ts"] = hash(
+    readFileSync(`${root}/docs/examples/s3-config.ts`, "utf8"),
+  );
+  fingerprints["docs/examples/workspace-model.ts"] = hash(
+    readFileSync(`${root}/docs/examples/workspace-model.ts`, "utf8"),
+  );
+  for (const name of [
+    "user.ts",
+    "duraxis.config.ts",
+    "users.service.ts",
+    "users.controller.ts",
+    "app.module.ts",
+  ]) {
+    const path = `docs/examples/nestjs-http-app/${name}`;
+    fingerprints[path] = hash(readFileSync(`${root}/${path}`, "utf8"));
+  }
+  for (const path of [
+    "scripts/fixtures/migration-smoke.mjs",
+    "scripts/fixtures/typescript-loader-smoke.mjs",
+  ])
+    fingerprints[path] = hash(readFileSync(`${root}/${path}`, "utf8"));
   for (const file of readmeFiles) {
     let index = 0;
     for (const match of readFileSync(`${root}/${file}`, "utf8").matchAll(

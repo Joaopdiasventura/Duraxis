@@ -11,6 +11,11 @@ keywords: ["duraxis", "reference"]
 related: ["reference-compatibility", "reference-errors"]
 baseline: "3d5f579df38c349682d99aff12e7e3a028be11bf"
 status: "current"
+documentType: "api-reference"
+visibility: "public"
+navigationGroup: "reference"
+prerequisites: []
+nextSteps: []
 ---
 
 # migrations detailed contracts
@@ -209,7 +214,7 @@ is unsuitable.
 
 ## CLI project setup
 
-Run `npx --package @duraxis/cli@latest duraxis init` to generate one source-root configuration. NestJS AppModule integration is automatic; standalone applications call the public runtime factories. See the [shared configuration API and examples](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/cli-setup.md) and [setup guide](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/cli-setup.md).
+Run `npx --package @duraxis/cli@latest duraxis init` to generate one source-root configuration. NestJS AppModule integration is automatic; standalone applications call the public runtime factories. See the [shared configuration API and examples](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/cli/setup-reference.md) and [setup guide](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/cli/setup-reference.md).
 
 Enable shared migrations with `migrations: true`, or customize `directory` and `snapshots`. Core normalizes these settings for CLI/runtime; migrations imply validation and never enable schema creation. CLI resolves entity files without starting Nest. New CLI artifacts use `.mts`/`.mjs`; old artifacts, snapshots, history and locking remain unchanged.
 

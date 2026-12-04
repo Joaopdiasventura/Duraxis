@@ -162,4 +162,4 @@ Start at the [documentation portal](docs/README.md). Explore [why Duraxis](docs/
 
 Duraxis is open source under [ISC](LICENSE). Packages version independently. The [compatibility record](docs/reference/compatibility.md) centralizes current maturity, runtime, peer and format guidance; consult each package changelog for release history.
 
-Use the declared repository Node/pnpm versions and follow [contribution checks](docs/contributing/workflow.md), [testing](docs/testing.md) and [release procedures](docs/releasing.md). Contributions should preserve transaction correctness, evidence and package boundaries.
+Use the declared repository Node/pnpm versions and follow [contribution checks](docs/contributing/workflow.md), [testing](docs/contributing/testing.md) and [release procedures](docs/contributing/releasing.md). Contributions should preserve transaction correctness, evidence and package boundaries.
