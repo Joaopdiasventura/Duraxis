@@ -58,9 +58,7 @@ Engine/extension or supporting type. [Declaration](../../packages/storage-s3/src
 ```ts
 export interface S3StorageDriverOptions {
   readonly bucket: string;
-  /** Deliberate opt-in to experimental shared-engine operation using stable V1 storage. */
   readonly experimentalMultiRuntime?: boolean;
-  /** Offline backup/reconstruction access. Every mutation is rejected; does not acquire or release ownership. */
   readonly recoveryReadOnly?: boolean;
   readonly prefix?: string;
   readonly maxObjectBytes?: number;
