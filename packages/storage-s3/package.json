@@ -52,7 +52,7 @@
     "prepack": "pnpm build"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1168.0",
+    "@aws-sdk/client-s3": "3.1184.0",
     "@duraxis/storage": "workspace:*"
   },
   "devDependencies": {
