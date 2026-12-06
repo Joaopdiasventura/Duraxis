@@ -62,7 +62,7 @@
     "@duraxis/core": "workspace:*",
     "@duraxis/migrations": "workspace:*",
     "@duraxis/orm": "workspace:*",
-    "typescript": "5.9.3"
+    "typescript": "7.0.2"
   },
   "devDependencies": {
     "@duraxis/storage-memory": "workspace:*",
