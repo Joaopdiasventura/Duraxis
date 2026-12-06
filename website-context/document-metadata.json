@@ -2736,6 +2736,32 @@
       "documentType": "guide",
       "visibility": "public",
       "navigationGroup": "operations"
+    },
+    "docs/contributing/release-decision-1.0.0.md": {
+      "id": "contributing-release-decision-1-0-0",
+      "title": "1.0.0 release decision and evidence",
+      "description": "Verified publication, automated validation and unresolved release qualification decisions.",
+      "category": "contributing",
+      "audience": ["developers", "architects"],
+      "slug": "/docs/contributing/release-decision-1-0-0",
+      "order": 31,
+      "packages": [
+        "@duraxis/cli",
+        "@duraxis/core",
+        "@duraxis/migrations",
+        "@duraxis/nestjs",
+        "@duraxis/orm",
+        "@duraxis/storage",
+        "@duraxis/storage-disk",
+        "@duraxis/storage-memory",
+        "@duraxis/storage-s3"
+      ],
+      "keywords": ["duraxis", "release", "qualification"],
+      "related": ["contributing-release-scope-1-0-0"],
+      "documentType": "guide",
+      "visibility": "public",
+      "navigationGroup": "contributing",
+      "baseline": "65bc315e64f8210c19a7cb9d0dfb507fa98462e9"
     }
   },
   "uncataloged": {

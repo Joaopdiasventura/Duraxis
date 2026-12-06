@@ -1,4 +1,5 @@
-<!-- Keep applicable sections concise; use “Not applicable” where appropriate. Remove unused instructions. -->
+<!-- Keep applicable sections concise. Remove irrelevant sections or mark them “Not applicable”.
+For engine, persistence, migration, concurrency or security changes, retain the relevant impact and evidence sections. -->
 
 ## Summary
 
@@ -56,8 +57,6 @@ measurements, workload, environment, independent repetitions and raw sanitized e
 <!-- Mark applicable items; explain exceptions rather than claiming checks you did not run.
 These confirmations communicate review scope; CI remains authoritative for automated results. -->
 
-- [ ] Relevant tests pass; the evidence above states the tested scope and limitations.
-- [ ] Applicable formatting and type checks pass; omitted checks are explained above.
 - [ ] Regression coverage demonstrates the reported defect and fix, where applicable.
 - [ ] Documentation reflects changed public behavior and operational restrictions.
 - [ ] A consumer-facing Changeset is included when required by release policy.

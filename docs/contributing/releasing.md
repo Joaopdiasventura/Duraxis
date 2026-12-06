@@ -29,6 +29,10 @@ A package that does not yet exist on npm must first be published by an authorize
 
 CI reads the pinned Node version from `.node-version`; all packages require Node.js 24.15.0 or newer. The CLI's pinned runtime TypeScript dependency is part of its decorator loader and migration artifact identity. Do not change it without checking compatibility. `pnpm pack:check:built` validates ESM, CommonJS, declarations, CLI and migration consumption in an external project. Migration metadata has downgrade restrictions described in the [Core package](../../packages/core/README.md).
 
+## 1.0.0 decision and qualification
+
+The [release decision record](release-decision-1.0.0.md) reconciles actual publication with the original NO-GO recommendation, later automated results and remaining external gates. Do not interpret publication as proof of qualification or invent a superseding maintainer decision. The following gate descriptions preserve the original readiness context.
+
 ## Security gates before 1.0.0
 
 The CI matrix executes complete workspace validation on Linux and Windows, including
@@ -47,11 +51,11 @@ Repository administrators must separately verify branch protection and required 
 secret push protection, the protected `npm` environment's reviewers, and npm trusted-publisher
 bindings for each package to this repository and `publish.yml`. Keep `contents: read` by default;
 only the existing version/publish jobs receive their necessary elevated permissions. Verify
-published provenance after an explicitly approved future release. Trusted publishing generates
+published provenance for released versions and after each explicitly approved future release. Trusted publishing generates
 provenance automatically, according to [npm's trusted publishing documentation](https://docs.npmjs.com/trusted-publishers/).
 No npm tokens or alternate publication fallback are added here.
 
 Live AWS tests remain opt-in and must use a dedicated test bucket/prefix, least-privilege
 credentials, lifecycle/cleanup controls and a request budget. The local fake/HTTP suites do not
 establish provider behavior or live cost. Power-loss durability needs deployment-specific
-filesystem and hardware testing. Consult the [authoritative 1.0.0 release contract](release-scope-1.0.0.md) and its current NO-GO qualification gates before changing package versions or publishing. The historical hardening report remains an audit record, not the current scope definition.
+filesystem and hardware testing. Consult the [authoritative 1.0.0 release contract](release-scope-1.0.0.md) and its recorded NO-GO qualification gates, reconciled by the [release decision record](release-decision-1.0.0.md), before changing package versions or publishing. The historical hardening report remains an audit record, not the current scope definition.

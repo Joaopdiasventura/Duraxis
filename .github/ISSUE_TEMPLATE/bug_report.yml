@@ -9,6 +9,11 @@ body:
         Search existing issues first. Use synthetic data only. Do not post credentials, connection
         secrets, personal information, database dumps, production records or undisclosed vulnerabilities.
         Report potentially sensitive data-integrity or security problems privately through [SECURITY.md](https://github.com/Joaopdiasventura/Duraxis/blob/main/SECURITY.md).
+  - type: markdown
+    attributes:
+      value:
+        Start with the required triage details. Add relevant environment details below when known;
+        maintainers may request driver-specific evidence during triage.
   - type: textarea
     id: summary
     attributes:
@@ -37,7 +42,7 @@ body:
   - type: textarea
     id: versions
     attributes:
-      label: Installed package versions
+      label: Affected version or commit
       description: List exact installed @duraxis/* versions (and commit if testing source).
     validations:
       required: true
@@ -46,20 +51,20 @@ body:
     attributes:
       label: Node.js version
     validations:
-      required: true
+      required: false
   - type: input
     id: manager
     attributes:
       label: Package manager and version
     validations:
-      required: true
+      required: false
   - type: input
     id: os
     attributes:
       label: Operating system
       description: Include OS version and architecture.
     validations:
-      required: true
+      required: false
   - type: dropdown
     id: driver
     attributes:
@@ -72,7 +77,7 @@ body:
         - Not applicable
         - Unknown
     validations:
-      required: true
+      required: false
   - type: textarea
     id: topology
     attributes:
@@ -98,7 +103,9 @@ body:
     id: steps
     attributes:
       label: Reproduction steps
-      description: Include minimal schema, operations and configuration using synthetic data.
+      description:
+        Provide synthetic reproduction steps or explain why reproduction is limited. A separate
+        complete example is optional.
     validations:
       required: true
   - type: textarea
@@ -106,10 +113,10 @@ body:
     attributes:
       label: Minimal reproducible example
       description:
-        Paste a self-contained example or link a minimal public repository with exact commands.
-        Explain if a public reproduction cannot safely be shared.
+        Optional self-contained example or minimal public repository; omit when the steps above
+        suffice.
     validations:
-      required: true
+      required: false
   - type: textarea
     id: logs
     attributes:
@@ -126,7 +133,7 @@ body:
         - "No"
         - Unknown
     validations:
-      required: true
+      required: false
   - type: input
     id: last-working
     attributes:

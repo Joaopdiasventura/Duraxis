@@ -8,7 +8,7 @@
 
 Duraxis brings a transactional database engine, type-safe ORM, native query execution, schema migrations and pluggable storage directly into Node.js applications. Build data-driven services with greater control over persistence architecture, without managing a dedicated database server for the Duraxis engine.
 
-The [1.0.0 release contract](docs/contributing/release-scope-1.0.0.md) records supported capabilities, enforced restrictions and outstanding qualification. S3 supports one owning runtime per namespace with concurrent application requests and transactions. Multi-instance operation requires explicit experimental opt-in; destructive S3 GC is unavailable.
+The [1.0.0 release contract](docs/contributing/release-scope-1.0.0.md) records supported capabilities, enforced restrictions and outstanding qualification. The [release decision record](docs/contributing/release-decision-1.0.0.md) distinguishes publication from qualification and records unresolved decision evidence. S3 supports one owning runtime per namespace with concurrent application requests and transactions. Multi-instance operation requires explicit experimental opt-in; destructive S3 GC is unavailable.
 
 ## Why Duraxis
 

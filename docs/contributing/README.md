@@ -9,3 +9,5 @@
 Choose a topic to move from application decisions to the corresponding implementation and operating contract.
 
 - [Contribute to Duraxis](workflow.md): Make changes reproducible across packages, drivers and documentation.
+
+- [1.0.0 release decision and evidence](release-decision-1.0.0.md): Publication, automated results and unresolved qualification.

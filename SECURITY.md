@@ -8,7 +8,7 @@
 
 ## Report privately
 
-Use [GitHub Private Vulnerability Reporting](https://github.com/Joaopdiasventura/Duraxis/security/advisories/new), verified enabled on 2026-12-06, for suspected security vulnerabilities and sensitive data-integrity defects. If that channel is unavailable, contact the current maintainer at [joaopdias.dev@gmail.com](mailto:joaopdias.dev@gmail.com), the address declared in the repository manifest. This is a maintainer contact, not a staffed security service.
+Use [GitHub Private Vulnerability Reporting](https://github.com/Joaopdiasventura/Duraxis/security/advisories/new) for suspected security vulnerabilities and sensitive data-integrity defects. If that channel is unavailable, contact the current maintainer at [joaopdias.dev@gmail.com](mailto:joaopdias.dev@gmail.com), the address declared in the repository manifest. This is a maintainer contact, not a staffed security service.
 
 Do not open a public issue containing an undisclosed vulnerability, credentials, connection secrets, personal information, production records or database dumps. Ordinary non-sensitive defects belong in the [bug form](https://github.com/Joaopdiasventura/Duraxis/issues/new/choose). When uncertain whether a corruption or isolation defect creates a security exposure, report privately first.
 
@@ -22,11 +22,11 @@ Maintainers assess reports, seek clarification, coordinate a fix and regression 
 
 ## Versions and evidence
 
-All nine public packages have published GitHub **1.0.0** release records as verified on 2026-12-06; see [releases](https://github.com/Joaopdiasventura/Duraxis/releases). Packages version independently. Verify the registry artifact and package-specific release notes for the version actually installed. Publication is not proof of provider or deployment qualification.
+Consult the [1.0.0 release decision record](docs/contributing/release-decision-1.0.0.md) for verified publication, automated validation and unresolved qualification. Packages version independently; check registry metadata and release notes for the installed version. Publication alone does not prove provider or deployment qualification.
 
 No formal security maintenance window, LTS policy or backport matrix has been established. Report suspected issues in any version, stating the exact versions; acceptance of a report does not promise a fix for every historical release. The latest stable package versions are the starting point for investigation. All 0.x versions are beta and their persistence formats have no stable compatibility guarantee.
 
-The [compatibility record](docs/reference/compatibility.md), [1.0.0 scope](docs/contributing/release-scope-1.0.0.md) and [recorded validation](docs/contributing/release-validation-1.0.0.json) describe their own revisions. In particular, the 2026-12-05 NO-GO recommendation records outstanding external qualification; later release records do not themselves resolve those evidence gaps. Historical readiness reports must not be interpreted as current successful qualification.
+The [compatibility record](docs/reference/compatibility.md) and [release decision record](docs/contributing/release-decision-1.0.0.md) distinguish current scope from dated readiness evidence. The original [2026-12-05 validation record](docs/contributing/release-validation-1.0.0.json) retains its NO-GO recommendation; later publication does not resolve its external qualification gaps.
 
 ## Operating boundaries
 

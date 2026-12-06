@@ -6,6 +6,19 @@ import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { classify, changedFiles } from "./detect-changes.mjs";
 import { trustedRun, validGate } from "./release-eligibility.mjs";
+function assertDiagnosticPath(stderr, path) {
+  assert.ok(stderr.replaceAll("\\", "/").includes(path), `Missing diagnostic path: ${path}`);
+}
+test("diagnostic path comparison accepts both separators and preserves case", () => {
+  for (const diagnostic of [
+    ".github/PULL_REQUEST_TEMPLATE.md: missing path: absent.md",
+    ".github\\PULL_REQUEST_TEMPLATE.md: missing path: absent.md",
+  ]) {
+    assertDiagnosticPath(diagnostic, ".github/PULL_REQUEST_TEMPLATE.md");
+    assert.throws(() => assertDiagnosticPath(diagnostic, ".github/pull_request_template.md"));
+    assert.throws(() => assertDiagnosticPath(diagnostic, ".github/OTHER.md"));
+  }
+});
 test("conservative change detection, deleted and renamed sources, missing history", () => {
   assert.equal(classify(["docs/guide.md", "packages/core/CHANGELOG.md"]), "documentation-only");
   for (const files of [
@@ -105,7 +118,7 @@ test("community documents and PR templates reject broken local links", () => {
         encoding: "utf8",
       });
       assert.equal(result.status, 1);
-      assert.ok(result.stderr.includes(path));
+      assertDiagnosticPath(result.stderr, path);
       writeFileSync(join(dir, path), "# Community\n");
     }
     assert.equal(

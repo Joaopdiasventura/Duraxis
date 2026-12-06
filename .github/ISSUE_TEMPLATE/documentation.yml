@@ -20,7 +20,7 @@ body:
     attributes:
       label: Affected package or documentation category
     validations:
-      required: true
+      required: false
   - type: dropdown
     id: kind
     attributes:
@@ -30,8 +30,9 @@ body:
         - Outdated
         - Missing
         - Unclear
+      description: Optional classification; describe the problem below.
     validations:
-      required: true
+      required: false
   - type: textarea
     id: problem
     attributes:
@@ -45,7 +46,7 @@ body:
       label: Expected correction
       description: Explain the intended behavior and supporting source if known.
     validations:
-      required: true
+      required: false
   - type: textarea
     id: wording
     attributes:

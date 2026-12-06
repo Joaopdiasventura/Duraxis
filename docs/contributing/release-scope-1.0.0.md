@@ -6,7 +6,10 @@
 
 # Duraxis 1.0.0 scope and release readiness
 
-Reviewed on 2026-12-05 (America/Sao_Paulo). This is the authoritative current release contract.
+Reviewed on 2026-12-05 (America/Sao_Paulo). This remains the authoritative technical scope contract.
+The readiness recommendation below is preserved as dated pre-publication evidence. For actual
+publication, later hosted validation and unresolved decision/qualification gaps, use the
+[release decision record](release-decision-1.0.0.md).
 It supersedes the release criteria in the [historical hardening report](../engineering-reports/security-hardening-1.0.0.md),
 whose original findings and measurements remain unchanged. A scope decision is not a publication
 or proof of provider qualification. The final recommendation and execution evidence appear below.

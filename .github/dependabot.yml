@@ -28,10 +28,13 @@ updates:
     # Review Node/pnpm baselines, CLI TypeScript identity, NestJS peers and S3 SDK
     # changes explicitly. No auto-merge or release-check bypass is configured.
   - package-ecosystem: github-actions
-    directory: /
+    # Root scans workflows/root action manifests; it does not recurse into local actions.
+    directories:
+      - /
+      - /.github/actions/setup-workspace
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
     labels: []
     # Keep updates individual for review; preserve full commit-SHA pins.
-    # Review composite setup action references as well as workflow references.
+    # Review both manifest locations; add a directory when introducing another local action.

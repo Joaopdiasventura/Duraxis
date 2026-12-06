@@ -16,9 +16,21 @@ Look for verified `good first issue` and `help wanted` labels, or ask on an issu
 
 Fork the repository, create a focused branch from current `main` (for example `fix/transaction-regression`), and keep unrelated changes separate. Use clear, imperative commit subjects explaining the change; describe motivation and compatibility implications in the pull request. No special commit prefix is required by this guide.
 
+## Signed commits and merging
+
+Changes targeting `main` must satisfy the [live ruleset](https://github.com/Joaopdiasventura/Duraxis/rules/27120359): pull requests, verified signatures and linear history; `main` is protected against deletion and force pushes. See [CI operations](docs/contributing/ci-cd.md#repository-rules-and-administrator-review) for the dated settings review and the separate deployment-rule concern.
+
+GitHub supports GPG, SSH and S/MIME signatures. Follow [signature setup](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification) and [signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits); configure your key, then enable repository-local signing with `git config commit.gpgsign true` or sign explicitly with `git commit -S`. Check GitHub's verification status. A `Signed-off-by` trailer is not a cryptographic signature; this guide adds no DCO or CLA requirement.
+
+Amending or rebasing creates new commits: sign the replacements (for example `git commit --amend -S` or `git rebase --gpg-sign`) and verify them again. Rewrite only your contribution branch, coordinating with collaborators and respecting its protections; never force-push `main`.
+
+Squash and rebase merges produce linear history; merge commits do not. Signature checks also apply, and GitHub's rebase merge rewrites commits without preserving their original signatures. Do not assume that option is usable with required signing. Prefer an available compliant merge method. GitHub evaluates introduced commits and can reject unsigned head-branch commits even for squash; its signed final commit is not a blanket exemption. Sign development commits to avoid this, rather than assuming every historical commit must be re-signed. See [GitHub's ruleset behavior](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
+
+Provide relevant local evidence and wait for PR validation, including **CI / ci-gate**, before maintainer review/merge. Administrators should require that aggregate check; the inspected ruleset does not itself declare a status-check requirement. Other branch protection settings could not be verified with the available integration.
+
 ## Development environment
 
-Use the Node.js version in [.node-version](.node-version), currently **24.15.0**, and the pnpm version in [package.json](package.json)'s `packageManager`, currently **12.26.0**. These files, the engine constraints and [workspace configuration](pnpm-workspace.yaml) remain authoritative. Install the declared toolchain before running:
+Use the Node.js version in [.node-version](.node-version) and the pnpm version in [package.json](package.json)'s `packageManager`. These files, the engine constraints and [workspace configuration](pnpm-workspace.yaml) remain authoritative. Install the declared toolchain before running:
 
 ```bash
 pnpm install --frozen-lockfile

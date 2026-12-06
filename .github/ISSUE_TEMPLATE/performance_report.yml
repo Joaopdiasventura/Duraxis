@@ -31,14 +31,16 @@ body:
     id: driver
     attributes:
       label: Storage driver
-      description: For S3 distinguish AWS, emulator, HTTP simulator and SDK fixture.
+      description: Optional additional driver details; the required environment field can provide this information.
     validations:
-      required: true
+      required: false
   - type: textarea
     id: runtime
     attributes:
-      label: Runtime and operating system
-      description: Node.js, package manager, OS/kernel, architecture and runtime topology.
+      label: Relevant environment and storage driver
+      description:
+        Include the driver/transport, Node.js, OS and topology where known. Distinguish real
+        AWS from emulators or fixtures; mark unavailable details.
     validations:
       required: true
   - type: textarea
@@ -47,12 +49,12 @@ body:
       label: Hardware configuration
       description: CPU, memory, disk/filesystem, container limits and network/region when relevant.
     validations:
-      required: true
+      required: false
   - type: textarea
     id: dataset
     attributes:
-      label: Dataset size and approximate document size
-      description: Record counts, size distribution and relevant data shape.
+      label: Workload description
+      description: Describe the operation and dataset; approximate document sizes and counts help when available.
     validations:
       required: true
   - type: textarea
@@ -61,21 +63,21 @@ body:
       label: Query shape and index configuration
       description: Provide synthetic schema/query and EXPLAIN evidence where relevant.
     validations:
-      required: true
+      required: false
   - type: input
     id: concurrency
     attributes:
       label: Concurrency level
       description: Requests, transactions, workers/processes and owning runtimes.
     validations:
-      required: true
+      required: false
   - type: textarea
     id: methodology
     attributes:
-      label: Benchmark methodology
+      label: Benchmark methodology or reproduction instructions
       description:
-        Warm-up, cold/warm cache, duration, measurement boundaries, instrumentation and controlled
-        differences.
+        Explain how measurements were obtained or give reproducible commands. State unavailable
+        or non-applicable details; a separate reproduction field is optional.
     validations:
       required: true
   - type: textarea
@@ -86,14 +88,14 @@ body:
         Known-good version/commit and comparable environment; explain if this is a new optimization
         without a historical baseline.
     validations:
-      required: true
+      required: false
   - type: textarea
     id: current
     attributes:
       label: Current measurements
       description:
-        "Where applicable: throughput, p50/p95/p99 latency, memory, logical reads/writes, physical
-        storage operations and S3 request counts. Include units; distinguish measurements from estimates."
+        "Provide observed measurements with units. Clearly label estimates. Optional: throughput,
+        p50/p95/p99, memory, logical reads/writes, physical operations and S3 request counts."
     validations:
       required: true
   - type: input
@@ -102,18 +104,18 @@ body:
       label: Number of independent repetitions
       description: Include variability; distinguish independent runs from operations within one run.
     validations:
-      required: true
+      required: false
   - type: textarea
     id: reproduce
     attributes:
       label: Reproduction instructions
       description: Commands, configuration and synthetic dataset generation.
     validations:
-      required: true
+      required: false
   - type: textarea
     id: evidence
     attributes:
       label: Raw benchmark output or sanitized evidence
       description: Paste output or link reproducible artifacts; remove secrets and production data.
     validations:
-      required: true
+      required: false

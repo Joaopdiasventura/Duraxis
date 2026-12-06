@@ -19,7 +19,7 @@ body:
   - type: textarea
     id: solution
     attributes:
-      label: Proposed solution
+      label: Proposed improvement
     validations:
       required: true
   - type: textarea
@@ -47,31 +47,27 @@ body:
         - Unknown
       multiple: true
     validations:
-      required: true
+      required: false
   - type: textarea
     id: alternatives
     attributes:
       label: Alternatives considered
     validations:
-      required: true
+      required: false
   - type: textarea
     id: compatibility
     attributes:
       label: Expected compatibility impact
-      description:
-        Consider public APIs, persisted data, migrations, Node.js and peer requirements; state
-        unknowns.
+      description: "Optional: describe compatibility concerns you know about; no prior analysis is required."
     validations:
-      required: true
+      required: false
   - type: textarea
     id: architecture
     attributes:
       label: Potential architectural implications
-      description:
-        Consider transaction correctness, storage contracts, operational cost and security. State
-        unknowns.
+      description: "Optional: implications you know about. Internal architecture knowledge is not required."
     validations:
-      required: true
+      required: false
   - type: textarea
     id: contribute
     attributes:

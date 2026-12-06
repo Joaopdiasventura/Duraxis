@@ -246,7 +246,7 @@
     },
     {
       "category": "contributing",
-      "documents": ["contributing-release-scope-1-0-0"]
+      "documents": ["contributing-release-scope-1-0-0", "contributing-release-decision-1-0-0"]
     }
   ]
 }

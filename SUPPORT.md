@@ -17,7 +17,7 @@ Start with the [documentation portal](docs/README.md), [getting started](docs/ge
 | Performance regression or optimization               | Use the performance form and [benchmark methodology](docs/performance/methodology.md)                                                                                                   |
 | Security vulnerability or sensitive integrity defect | Report privately through [SECURITY.md](SECURITY.md)                                                                                                                                     |
 
-GitHub Discussions was disabled when checked on 2026-12-06. Issues provide the public fallback for legitimate questions that do not fit a form. Search before opening a duplicate and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+Use the channels linked from the repository and issue chooser. A blank issue is the fallback for legitimate questions that do not fit a form. Search before opening a duplicate and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 Public reports must not contain credentials, connection secrets, personal information, database dumps or production records. Describe topology, driver and package versions where relevant; do not run destructive recovery experiments to obtain support evidence. See [contributing](CONTRIBUTING.md) for development and review expectations.
 

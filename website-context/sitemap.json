@@ -158,6 +158,11 @@
       "path": "docs/cli/README.md"
     },
     {
+      "id": "contributing-release-decision-1-0-0",
+      "slug": "/docs/contributing/release-decision-1-0-0",
+      "path": "docs/contributing/release-decision-1.0.0.md"
+    },
+    {
       "id": "contributing-release-scope-1-0-0",
       "slug": "/docs/contributing/release-scope-1-0-0",
       "path": "docs/contributing/release-scope-1.0.0.md"
