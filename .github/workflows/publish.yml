@@ -27,7 +27,7 @@ jobs:
       sha: ${{ steps.eligible.outputs.sha }}
       release-mode: ${{ steps.changesets.outputs.mode }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
@@ -56,7 +56,7 @@ jobs:
       pull-requests: write
       actions: write
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ needs.mode.outputs.sha }}
           fetch-depth: 0
@@ -89,7 +89,7 @@ jobs:
       actions: read
       id-token: write
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ needs.mode.outputs.sha }}
           fetch-depth: 0
