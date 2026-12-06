@@ -10,4 +10,5 @@ Choose a topic to move from application decisions to the corresponding implement
 
 - [Contribute to Duraxis](workflow.md): Make changes reproducible across packages, drivers and documentation.
 
-- [1.0.0 release decision and evidence](release-decision-1.0.0.md): Publication, automated results and unresolved qualification.
+- [Stable release policy](release-policy.md): Ongoing Semantic Versioning, compatibility and engineering requirements.
+- [Release procedure](releasing.md): Changesets and protected publication.

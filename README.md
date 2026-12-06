@@ -4,11 +4,11 @@
 
 <p align="center"><strong>Your application. Your storage. Your database.</strong></p>
 
-### The embedded database framework for TypeScript.
+### The stable embedded database framework for TypeScript and Node.js.
 
 Duraxis brings a transactional database engine, type-safe ORM, native query execution, schema migrations and pluggable storage directly into Node.js applications. Build data-driven services with greater control over persistence architecture, without managing a dedicated database server for the Duraxis engine.
 
-The [1.0.0 release contract](docs/contributing/release-scope-1.0.0.md) records supported capabilities, enforced restrictions and outstanding qualification. The [release decision record](docs/contributing/release-decision-1.0.0.md) distinguishes publication from qualification and records unresolved decision evidence. S3 supports one owning runtime per namespace with concurrent application requests and transactions. Multi-instance operation requires explicit experimental opt-in; destructive S3 GC is unavailable.
+Duraxis 1.0.0 is stable and generally available. All nine public packages follow Semantic Versioning, with stable V1 persistence formats. The [stability contract](docs/reference/stability.md) defines supported public scope. Memory, Disk and Amazon S3 are stable backends; S3 supports one owning runtime per namespace with concurrent requests and transactions. Shared-engine S3 requires explicit experimental opt-in, and destructive S3 GC is unsupported.
 
 ## Why Duraxis
 

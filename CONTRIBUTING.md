@@ -76,7 +76,7 @@ Consumer-visible public package behavior requires an appropriate Changeset:
 pnpm changeset
 ```
 
-Select affected public packages and explain the consumer impact: patch for compatible fixes, minor for compatible additions, major for breaking public contracts. Explicitly document persistence, migration, runtime and peer-requirement implications. Dependency updates require review for consumer impact too. Repository-only documentation, governance and tooling changes with no consumer-visible package effect do not require package releases or an empty Changeset. Follow [release policy](docs/contributing/releasing.md), [compatibility](docs/reference/compatibility.md) and the [release scope and qualification record](docs/contributing/release-scope-1.0.0.md). Contributors should not manually bump versions or run publication commands.
+Select affected public packages and explain the consumer impact: patch for compatible fixes, minor for compatible additions, major for breaking public contracts. Explicitly document persistence, migration, runtime and peer-requirement implications. Dependency updates require review for consumer impact too. Repository-only documentation, governance and tooling changes with no consumer-visible package effect do not require package releases or an empty Changeset. Follow [release policy](docs/contributing/releasing.md), [compatibility](docs/reference/compatibility.md) and the [stable release policy](docs/contributing/release-policy.md). Contributors should not manually bump versions or run publication commands.
 
 ## Dependency update review
 

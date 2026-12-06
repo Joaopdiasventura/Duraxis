@@ -22,11 +22,11 @@ Maintainers assess reports, seek clarification, coordinate a fix and regression 
 
 ## Versions and evidence
 
-Consult the [1.0.0 release decision record](docs/contributing/release-decision-1.0.0.md) for verified publication, automated validation and unresolved qualification. Packages version independently; check registry metadata and release notes for the installed version. Publication alone does not prove provider or deployment qualification.
+Duraxis V1 and all nine public packages are stable. The [stability contract](docs/reference/stability.md) defines maturity and supported boundaries; the [release policy](docs/contributing/release-policy.md) governs ongoing fixes and publication. Packages version independently; check package-specific release notes and registry metadata for the version installed.
 
 No formal security maintenance window, LTS policy or backport matrix has been established. Report suspected issues in any version, stating the exact versions; acceptance of a report does not promise a fix for every historical release. The latest stable package versions are the starting point for investigation. All 0.x versions are beta and their persistence formats have no stable compatibility guarantee.
 
-The [compatibility record](docs/reference/compatibility.md) and [release decision record](docs/contributing/release-decision-1.0.0.md) distinguish current scope from dated readiness evidence. The original [2026-12-05 validation record](docs/contributing/release-validation-1.0.0.json) retains its NO-GO recommendation; later publication does not resolve its external qualification gaps.
+The [compatibility record](docs/reference/compatibility.md) describes runtime, peer and format requirements. Deployment-specific assurance is distinct from stable software classification. Infrastructure suites remain available when relevant; no universal real AWS execution requirement is imposed on stable maintenance releases.
 
 ## Operating boundaries
 
