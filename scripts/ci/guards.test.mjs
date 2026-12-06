@@ -86,6 +86,37 @@ test("permanent docs reject existing and consumed Changesets, retain README/conf
   }
 });
 
+test("community documents and PR templates reject broken local links", () => {
+  const dir = mkdtempSync(join(tmpdir(), "duraxis-community-"));
+  try {
+    for (const name of [".changeset", "docs", "benchmarks", "packages", ".github"])
+      mkdirSync(join(dir, name));
+    writeFileSync(join(dir, "README.md"), "# Project\n");
+    for (const path of [
+      "CONTRIBUTING.md",
+      "CODE_OF_CONDUCT.md",
+      "SECURITY.md",
+      "SUPPORT.md",
+      "GOVERNANCE.md",
+      ".github/PULL_REQUEST_TEMPLATE.md",
+    ]) {
+      writeFileSync(join(dir, path), "[missing](absent.md)");
+      const result = spawnSync(process.execPath, [resolve("scripts/check-doc-links.mjs"), dir], {
+        encoding: "utf8",
+      });
+      assert.equal(result.status, 1);
+      assert.ok(result.stderr.includes(path));
+      writeFileSync(join(dir, path), "# Community\n");
+    }
+    assert.equal(
+      spawnSync(process.execPath, [resolve("scripts/check-doc-links.mjs"), dir]).status,
+      0,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("structural publication policy rejects unsafe workflow changes", async () => {
   const { loadPolicy, validatePolicy } = await import("../check-release-security.mjs");
   const [workflows, setup] = loadPolicy();

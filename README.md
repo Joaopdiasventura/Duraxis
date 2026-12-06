@@ -169,3 +169,7 @@ Duraxis is open source under [ISC](LICENSE). Packages version independently. The
 Use the declared repository Node/pnpm versions and follow [contribution checks](docs/contributing/workflow.md), [testing](docs/contributing/testing.md) and [release procedures](docs/contributing/releasing.md). Contributions should preserve transaction correctness, evidence and package boundaries.
 
 All 0.x releases were beta releases. Duraxis 1.0.0 establishes the first stable public APIs and persistence formats at V1. Beta storage is unsupported: use a fresh directory or S3 namespace. See the [stable format contract](docs/architecture/physical-formats.md) for rejection, recovery and future versioning rules.
+
+## Community
+
+Read [contributing](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md), [security policy](SECURITY.md), [support](SUPPORT.md) and [governance](GOVERNANCE.md). Use the [issue chooser](https://github.com/Joaopdiasventura/Duraxis/issues/new/choose) for public reports and questions, or support the project through [GitHub Sponsors](https://github.com/sponsors/Joaopdiasventura).

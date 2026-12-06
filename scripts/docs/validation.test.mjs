@@ -294,7 +294,16 @@ test("documentation uses the official branding header", () => {
     .filter((entry) => entry.isDirectory())
     .map((entry) => `packages/${entry.name}/README.md`)
     .filter((path) => existsSync(path));
-  for (const path of ["README.md", ...packageReadmes, ...markdownFiles("docs")]) {
+  for (const path of [
+    "README.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "SECURITY.md",
+    "SUPPORT.md",
+    "GOVERNANCE.md",
+    ...packageReadmes,
+    ...markdownFiles("docs"),
+  ]) {
     const text = readFileSync(path, "utf8");
     const header = brandingHeader(path);
     const heading = path === "README.md" ? "### " : "# ";
