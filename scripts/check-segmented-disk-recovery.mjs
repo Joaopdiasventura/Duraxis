@@ -76,14 +76,14 @@ try {
     mixedSnapshotVerified: true,
     conversionResumed: true,
     statisticsReused: true,
-    defaultWriterReopenedV2: true,
+    defaultWriterReopenedV1: true,
     projectedPhysicalBytes: metrics.physicalBytesRead,
     projectedRangeRequests: metrics.rangeRequests,
     integrity,
     gc,
   };
   await writeFile(
-    new URL("../benchmarks/results/segmented-disk-recovery.json", import.meta.url),
+    new URL("../benchmarks/results/segmented-disk-recovery-v1.json", import.meta.url),
     JSON.stringify(result, null, 2) + "\n",
   );
   console.log(JSON.stringify(result));

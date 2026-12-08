@@ -300,7 +300,7 @@ export class RecordMaterializer {
         context.metrics.projectedDocumentReads++;
         context.metrics.lastMaterializationReason =
           "selected fields have lower estimated total cost";
-          
+
         return result;
       } finally {
         lease.release();

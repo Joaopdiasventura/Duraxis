@@ -293,12 +293,7 @@ export class QueryPlanningService {
         )
           return baselinePlan;
 
-        const covered = entityCoverage(
-          baselinePlan,
-          query,
-          context.catalog,
-          context.snapshot.manifest.format === 2,
-        );
+        const covered = entityCoverage(baselinePlan, query, context.catalog, true);
 
         if ((query.projection || query.relational) && !covered.access.indexOnly)
           this.prepare(query, context, this.statistics.get(query.collection));
@@ -320,7 +315,6 @@ export class QueryPlanningService {
         query,
         planningContext(query, {
           catalog: context.catalog,
-          recordFormat: context.snapshot.manifest.format,
           generation: context.snapshot.manifest.transactionId,
           statistics,
           collectionStatistics,
@@ -355,7 +349,7 @@ export class QueryPlanningService {
       const covered =
         overlay.protectedSelection || overlay.hasSchemaChanges || query.lock
           ? plan
-          : entityCoverage(plan, query, context.catalog, context.snapshot.manifest.format === 2);
+          : entityCoverage(plan, query, context.catalog, true);
 
       const estimate = estimateMaterialization(
         covered,
@@ -363,7 +357,7 @@ export class QueryPlanningService {
         context.catalog,
         materializationStatistics,
         this.options,
-        context.snapshot.manifest.format === 2,
+        true,
         context.supportsAuthenticatedRanges,
       );
 

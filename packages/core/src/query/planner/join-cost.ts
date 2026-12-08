@@ -81,7 +81,6 @@ export function estimateJoinWork(
     );
 
     const partial =
-      context.recordFormat === 2 &&
       context.authenticatedRanges &&
       !fields?.requiresFullDocument &&
       context.options.materialization.strategy !== "full-document" &&

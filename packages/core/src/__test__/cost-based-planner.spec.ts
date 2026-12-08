@@ -189,17 +189,19 @@ describe("storage-aware CBO rollout", () => {
     try {
       await db.analyze("items");
       const original = storage.get.bind(storage);
-      let corruptReads = 0;
+      const corruptReads = new Map<string, number>();
       vi.spyOn(storage, "get").mockImplementation(async (key, options) => {
         const object = await original(key, options);
         if (!key.includes("/objects/") || !object) return object;
-        corruptReads++;
+        corruptReads.set(key, (corruptReads.get(key) ?? 0) + 1);
         const data = new Uint8Array(object.data);
         data[0] ^= 1;
         return { ...object, data };
       });
       await expect(db.queryAll(skew)).rejects.toThrow();
-      expect(corruptReads).toBe(1);
+      // Per-reference materialization can schedule the four selected rows together.
+      // Every corrupt object is fetched once; integrity failures never trigger a retry.
+      expect([...corruptReads.values()]).toEqual([1, 1, 1, 1]);
     } finally {
       vi.restoreAllMocks();
       await db.close();
@@ -218,7 +220,9 @@ describe("storage-aware CBO rollout", () => {
       expect(plan.optimizer?.candidates[0]?.index).toBe("active");
       expect(plan.optimizer?.estimatedSavings).toBeGreaterThan(0);
       expect(plan.optimizer?.materialization).toBe("full-document");
-      expect(plan.optimizer?.materializationReason).toContain("verification");
+      expect(plan.optimizer?.materializationReason).toBe(
+        "Estimated complete-read cost is lower than directory plus field requests",
+      );
       expect(await db.queryAll(skew)).toHaveLength(4);
       expect(
         (await db.queryAll(skew)).every((r) => Object.keys(r.document).join() === "category"),

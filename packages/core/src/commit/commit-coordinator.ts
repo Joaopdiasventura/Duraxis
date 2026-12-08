@@ -307,9 +307,7 @@ export class CommitCoordinator {
           continue;
         }
 
-        const segmented =
-          (this.recordFormat === "segmented" || prepared.snapshot.manifest.format === 2) &&
-          parseRecordKey(key) !== null;
+        const segmented = this.recordFormat === "segmented" && parseRecordKey(key) !== null;
 
         const digest = `${segmented ? "segmented" : "json"}:${sha256(operation.data)}`;
         const cached = cache.objects.get(key);
@@ -380,8 +378,7 @@ export class CommitCoordinator {
       }
 
       const manifest: Manifest = {
-        format:
-          this.recordFormat === "segmented" || prepared.snapshot.manifest.format === 2 ? 2 : 1,
+        format: 1,
         transactionId,
         commitHead: commitKey,
         primaryRoot,

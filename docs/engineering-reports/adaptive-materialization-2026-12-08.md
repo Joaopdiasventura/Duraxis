@@ -6,6 +6,11 @@
 
 # Adaptive materialization qualification — 2026-12-08
 
+Historical qualification note: the measurements below used the manifest V2 implementation.
+Manifest versioning was subsequently consolidated into V1 as an incremental feature addition.
+Namespace-wide admission and early older-runtime rejection no longer apply; see the current
+[compatibility contract](../reference/compatibility.md). Historical measurements are unchanged.
+
 ## Delivered scope and release boundary
 
 This delivery extends reference commit `ca04bb15130837347f3b39de36c3fab097f6d257` in the

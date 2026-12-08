@@ -79,13 +79,13 @@ must increment the affected family's format version and have deliberate document
 rules before deployment. Package and format versions remain independent. Unsupported formats
 must always reject safely. No speculative future migration framework is implemented.
 
-## Segmented records and manifest V2
+## Segmented records
 
-Core additionally supports explicit `recordFormat: "segmented"` admission. A successful write
-publishes a manifest with `format: 2`; older V1-only Core decoders reject it. Compatible writers
-retain V2 thereafter. JSON remains the default for namespaces that have not admitted V2.
-Existing JSON references and new segmented references coexist in V2 snapshots. Disk/S3
-envelopes, control heads, B+Tree pages and commit records retain their V1 format identities.
+Core supports optional `recordFormat: "segmented"` within Duraxis V1. JSON remains the default.
+All manifests use `format: 1`; immutable references identify document encoding independently.
+Existing JSON references and segmented references coexist in snapshots. Each writer uses its
+configured encoding. Disk/S3 envelopes, control heads, B+Tree pages and commit records retain
+their existing format identities.
 
 A segmented document is one immutable object. Its 16-byte header contains `DXREC002`, a big
 endian directory length and total length. The bounded UTF-8 JSON directory declares format 2,
@@ -106,9 +106,10 @@ small scalar documents; physical projection does not guarantee a net latency or 
 
 `convertRecords()` rewrites a bounded transactional batch while preserving values and generated
 timestamps. Its continuation permits interruption between atomic batches. There is no automatic
-destructive conversion or in-place downgrade. Use logical export into a fresh JSON/V1 namespace
-or a verified pre-admission backup to return to older Core. Upgrade readers, writers and admin
-tools before admission. The Core major Changeset records this format compatibility boundary.
+destructive conversion or in-place downgrade. Use logical export into a fresh JSON namespace
+or a verified backup without segmented records to return to older Core. Older runtimes may
+open and mutate the namespace before encountering an unsupported reference; see
+[compatibility](../reference/compatibility.md).
 
 Statistics use a separate optional `namespace/statistics/catalog-v1` advisory cache, with
 `duraxis.query-statistics`, format 1 and a SHA-256 checksum. It contains schema hashes and

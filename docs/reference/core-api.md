@@ -2121,6 +2121,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 export interface PlanningContext {
   readonly authenticatedRanges?: boolean;
   readonly collectionStatistics?: ReadonlyMap<string, CollectionStatistics>;
+  /** Retained for caller compatibility; record encoding is identified per immutable reference. */
   readonly recordFormat?: 1 | 2;
   readonly catalog: ReadonlyMap<string, CollectionDefinition>;
   readonly generation: string;

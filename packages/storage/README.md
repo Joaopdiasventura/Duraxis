@@ -8,6 +8,8 @@
 
 Shared contracts and types for Duraxis storage drivers. This package does not provide persistence; it defines `StorageDriver`, conditional operations and results, metrics, `StorageError`, and key validation.
 
+Optional query optimization and adaptive retrieval are described in the [query optimization guide](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/queries/optimization.md).
+
 ## Installation
 
 ```bash
@@ -49,11 +51,3 @@ the iterator begins.
 This package is part of Duraxis V1, the stable, generally available embedded database framework for TypeScript and Node.js. The [stability contract](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/reference/stability.md) governs supported APIs and storage compatibility. S3 defaults to one owning runtime per isolated namespace; application requests and transactions remain concurrent. Shared-engine S3 operation requires deliberate experimental opt-in. Destructive S3 GC is unavailable. Stop the owning application before a separate CLI or migration runtime accesses its namespace.
 
 All 0.x releases were beta releases. Duraxis 1.0.0 establishes the first stable public APIs and persistence formats at V1. Beta storage is unsupported: use a fresh directory or S3 namespace. See the [stable format contract](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/architecture/physical-formats.md) for rejection, recovery and future versioning rules.
-
-## Authenticated native ranges
-
-Optional `getRange()` and `authenticatedRanges` capabilities permit bounded native payload reads
-with caller-provided SHA-256 commitments and opaque version checks. Responses report logical
-offset/size and actual physical bytes. Drivers without these capabilities retain complete-read
-compatibility. Optional `costProfile` and `hasCached()` support storage-aware optimization. See the
-[range contract](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/architecture/storage-contract.md).

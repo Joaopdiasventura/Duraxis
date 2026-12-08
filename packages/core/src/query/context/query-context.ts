@@ -770,14 +770,11 @@ export class QueryContext {
           : this.limits.maxDocumentBytes,
       });
 
-    if (reference && this.snapshot.manifest.format !== 2)
-      throw new Error("Segmented reference in incompatible manifest");
-
     if (this.materializer) {
       const fields = this.fieldsFor(collection, alias);
 
       const usable =
-        fields && available
+        reference && fields && available
           ? Object.fromEntries(
               Object.entries(available)
                 .filter(([field]) => fields.includes(field))

@@ -14,9 +14,12 @@ All existing 0.x packages were beta releases. The coordinated 1.0.0 release esta
 
 The [content manifest](../../website-context/content-manifest.json) records each baseline package version, engine and peer constraints. No single framework version is inferred. The [stable persistence contract](../architecture/physical-formats.md) gives each format family its V1 identity. Future incompatible formats require explicit increments and deliberate documented migration procedures. The catalog retains versions at its documented baseline; it is not a live registry index. The baseline is a published stable release. Do not downgrade a database merely because an earlier package can be installed.
 
-Core's segmented-record delivery adds manifest V2 under explicit `recordFormat: "segmented"`
-admission and carries a major-version Changeset. New Core reads existing stable V1 JSON records
-and mixed-format V2 snapshots. Older V1-only Core rejects V2 and must not share an admitted
-namespace. Default JSON writes preserve V1 until admission. Storage envelope formats remain V1.
-Read the [conversion and rollback contract](../queries/optimization.md#compatibility-and-operations)
-before admission; no destructive automatic migration or in-place version downgrade is supported.
+Segmented records are an optional document encoding within Duraxis V1. JSON remains the default;
+JSON and segmented records can coexist, and each writer uses its configured encoding. Manifests
+exclusively use format 1; this does not establish backward-readable compatibility. Older runtimes
+cannot decode extended segmented references. They can open the namespace, read unaffected JSON
+records and publish mutations before encountering an unsupported reference. There is no
+namespace-wide rejection barrier or permanent encoding admission. Use compatible readers,
+writers and administrative tools for namespaces containing segmented records. Returning to an
+older runtime requires logical reconstruction into a fresh JSON namespace or a verified backup
+without segmented records. See [conversion and operations](../queries/optimization.md#compatibility-and-operations).

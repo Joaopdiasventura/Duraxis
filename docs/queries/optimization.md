@@ -15,7 +15,7 @@ and transactions share one optimizer service. Rule-Based planning remains the de
 ```typescript
 const database = new DuraxisDatabase({
   storage,
-  recordFormat: "segmented", // explicit V2 namespace admission; see compatibility below
+  recordFormat: "segmented", // optional V1 document encoding; see compatibility below
   optimizer: { strategy: "cost-based" },
 });
 ```
@@ -143,24 +143,28 @@ Never infer physical savings from the size of returned JavaScript objects.
 
 ## Compatibility and operations
 
-Default JSON namespaces stay V1. Explicit `recordFormat: "segmented"` admits manifest V2 on a
-successful write and writes new top-level segmented documents. Existing immutable JSON records
-remain readable in mixed snapshots. Admission is permanent even if a later writer omits the
-option. Older V1-only Core runtimes reject manifest V2 before publication. Storage envelopes,
-B+Tree pages and commit records retain their own V1 identities. This is a Core major-version
-format addition; deploy compatible runtimes and administrative tooling before admission.
+JSON is the default; `recordFormat: "segmented"` selects the optional segmented document
+encoding for that writer. All manifests remain format 1, and existing JSON and segmented
+records coexist. Reads identify encoding through immutable references and physical records.
+Older runtimes may open and mutate a namespace before rejecting an unsupported segmented
+reference. Deploy compatible readers, writers and administrative tools; see
+[compatibility](../reference/compatibility.md). Storage envelopes, B+Tree pages and commit
+records retain their existing identities. Adaptive materialization is an internal query
+execution capability and validates each record independently of the manifest version.
+Planner estimates may consider selective retrieval in mixed snapshots; execution uses complete
+verification for JSON records and selects physical field reads only for eligible segmented references.
 
 `convertRecords(collection, { after, maxRecords, maxBytes, signal })` atomically rewrites one
 bounded batch without changing values, defaults or generated timestamps. Persist the returned
 `continuation` only after success and resume until it is null. Concurrent changes use ordinary
-transaction validation; a failed batch publishes nothing. New writes already use V2. Conversion
+transaction validation; a failed batch publishes nothing. New writes use the writer’s configured encoding. Conversion
 can be interrupted between batches; no automatic destructive migration occurs.
 
 Checkpoint, integrity verification and supported GC follow immutable references as before.
-Closed Disk backups include the V2 objects and separate statistics cache. S3 offline
+Closed Disk backups include segmented objects and separate statistics cache. S3 offline
 reconstruction can omit the advisory cache and refresh it later. Rollback to an older Core
-requires logical export/reconstruction into a fresh V1 namespace with JSON writes, or restoring
-a verified pre-admission backup. Do not edit the manifest version or reuse an old runtime in
+requires logical export/reconstruction into a fresh namespace with JSON writes, or restoring
+a verified backup without segmented records. Do not edit the manifest version or reuse an old runtime in
 place. Follow the existing storage ownership, recovery and backup procedures.
 
 See [physical formats](../architecture/physical-formats.md),

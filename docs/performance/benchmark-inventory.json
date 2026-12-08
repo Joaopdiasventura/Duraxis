@@ -943,6 +943,28 @@
       "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
     },
     {
+      "path": "benchmarks/results/segmented-compatibility-v1.json",
+      "sha256": "a65298349b343c3793f01a83fd796a15286694f516011f27efaafef63735cee7",
+      "metadata": {
+        "runtime": null,
+        "commit": null,
+        "platform": null,
+        "configuration": null,
+        "sourceMetadata": null
+      },
+      "rootKeys": [
+        "baseline",
+        "oldRuntimeReadsAndWritesJSON",
+        "oldRuntimeOpensMixedNamespace",
+        "oldRuntimeReadsUnaffectedJSON",
+        "oldRuntimeMutatesBeforeUnsupportedReference",
+        "writesBeforeUnsupportedReference",
+        "oldRuntimeRejectsSegmentedReference",
+        "newRuntimeReopensMixedV1"
+      ],
+      "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
+    },
+    {
       "path": "benchmarks/results/segmented-compatibility.json",
       "sha256": "1a54eedbc7478fc1d5624cec9f433ca4780016a32ff7206785e1f9a86a5d41b3",
       "metadata": {
@@ -959,6 +981,30 @@
         "oldRuntimeRejectsV2Writes",
         "writesDuringRejectedOperations",
         "newRuntimeReopensMixedV2"
+      ],
+      "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
+    },
+    {
+      "path": "benchmarks/results/segmented-disk-recovery-v1.json",
+      "sha256": "583b5eab019c496cd5256f93fe3e621f27520f3ee2dd35531f377e30d05939b5",
+      "metadata": {
+        "runtime": null,
+        "commit": null,
+        "platform": null,
+        "configuration": null,
+        "sourceMetadata": null
+      },
+      "rootKeys": [
+        "closedDiskBackupRestored",
+        "compactedJournalReplayed",
+        "mixedSnapshotVerified",
+        "conversionResumed",
+        "statisticsReused",
+        "defaultWriterReopenedV1",
+        "projectedPhysicalBytes",
+        "projectedRangeRequests",
+        "integrity",
+        "gc"
       ],
       "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
     },

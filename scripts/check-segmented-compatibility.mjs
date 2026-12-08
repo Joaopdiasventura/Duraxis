@@ -55,33 +55,41 @@ try {
   await db.transaction((tx) => tx.updateDocument("items", 1, { value: "segmented" }));
   await db.close();
   const incompatible = new previous.DuraxisDatabase({ storage });
+  // Opening and operations on unaffected JSON keys do not inspect every reference.
+  assert.equal((await incompatible.getDocument("items", 2)).value, "old runtime");
   const before = storage.getMetrics().writes;
+  await incompatible.transaction((tx) => tx.put("legacy-marker", new Uint8Array([1])));
+  const writesBeforeUnsupportedReference = storage.getMetrics().writes - before;
+  assert.ok(writesBeforeUnsupportedReference > 0);
+  const writesBeforeRejectedReads = storage.getMetrics().writes;
+  await assert.rejects(
+    incompatible.getDocument("items", 1),
+    /Invalid or foreign Duraxis object reference/,
+  );
   await assert.rejects(
     incompatible.queryAll({ collection: "items" }),
-    /Invalid Duraxis manifest metadata/,
+    /Invalid or foreign Duraxis object reference/,
   );
-  await assert.rejects(
-    incompatible.transaction((tx) =>
-      tx.insertDocument("items", { id: 3, value: "must not publish" }),
-    ),
-    /Invalid Duraxis manifest metadata/,
-  );
-  assert.equal(storage.getMetrics().writes, before);
+  assert.equal(storage.getMetrics().writes, writesBeforeRejectedReads);
   await incompatible.close();
   db = new DuraxisDatabase({ storage });
   assert.equal((await db.queryAll({ collection: "items" })).length, 2);
+  assert.deepEqual(await db.snapshot((reader) => reader.get("legacy-marker")), new Uint8Array([1]));
+  await db.verifyIntegrity();
   await db.close();
   const result = {
     baseline,
-    oldRuntimeReadsAndWritesV1: true,
-    oldRuntimeRejectsV2Reads: true,
-    oldRuntimeRejectsV2Writes: true,
-    writesDuringRejectedOperations: storage.getMetrics().writes - before,
-    newRuntimeReopensMixedV2: true,
+    oldRuntimeReadsAndWritesJSON: true,
+    oldRuntimeOpensMixedNamespace: true,
+    oldRuntimeReadsUnaffectedJSON: true,
+    oldRuntimeMutatesBeforeUnsupportedReference: true,
+    writesBeforeUnsupportedReference,
+    oldRuntimeRejectsSegmentedReference: true,
+    newRuntimeReopensMixedV1: true,
   };
   await mkdir(join(root, "benchmarks/results"), { recursive: true });
   await writeFile(
-    join(root, "benchmarks/results/segmented-compatibility.json"),
+    join(root, "benchmarks/results/segmented-compatibility-v1.json"),
     JSON.stringify(result, null, 2) + "\n",
   );
   console.log(JSON.stringify(result));

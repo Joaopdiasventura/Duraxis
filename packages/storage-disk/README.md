@@ -8,6 +8,8 @@
 
 Persist self-contained services using exclusively owned local storage. Part of Duraxis, the embedded database framework for TypeScript. AsyncDiskStorageDriver.open, recoverAbandonedOwnership, conditional operations, durability and ownership option types.
 
+Optional query optimization and adaptive retrieval are described in the [query optimization guide](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/queries/optimization.md).
+
 ## Installation
 
 ```bash
@@ -52,11 +54,3 @@ Earlier section links remain mapped to the centralized detailed contract.
 This package is part of Duraxis V1, the stable, generally available embedded database framework for TypeScript and Node.js. The [stability contract](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/reference/stability.md) governs supported APIs and storage compatibility. S3 defaults to one owning runtime per isolated namespace; application requests and transactions remain concurrent. Shared-engine S3 operation requires deliberate experimental opt-in. Destructive S3 GC is unavailable. Stop the owning application before a separate CLI or migration runtime accesses its namespace.
 
 All 0.x releases were beta releases. Duraxis 1.0.0 establishes the first stable public APIs and persistence formats at V1. Beta storage is unsupported: use a fresh directory or S3 namespace. See the [stable format contract](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/architecture/physical-formats.md) for rejection, recovery and future versioning rules.
-
-## Selective reads
-
-The driver advertises the Disk cost profile and authenticated native ranges. Positioned reads
-verify protected physical metadata, selected bytes, version and file identity without loading the
-complete payload. Exclusive ownership, no-follow path checks, bounded reads and cancellation
-remain in force. The Disk envelope stays V1; segmented documents are a separate Core V2 format.
-See [adaptive materialization](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/queries/optimization.md).

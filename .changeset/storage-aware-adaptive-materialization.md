@@ -1,5 +1,5 @@
 ---
-"@duraxis/core": major
+"@duraxis/core": minor
 "@duraxis/storage": minor
 "@duraxis/storage-memory": minor
 "@duraxis/storage-disk": minor
@@ -18,14 +18,11 @@ versioned non-sensitive advisory persistence, execution counters and EXPLAIN cos
 Existing ORM, NestJS and shared configuration entry points inherit these database options.
 Complete entity relationship bindings and partial-entity save semantics remain intact.
 
-**Core format compatibility requires a major release.** Default JSON namespaces remain V1.
-Explicit `recordFormat: "segmented"` admits manifest V2 and new immutable segmented records;
-new Core reads existing V1 JSON records and mixed snapshots. Admission remains V2 for subsequent
-writers. Older V1-only Core rejects admitted namespaces. Upgrade all readers, writers and
-administrative tools before admission. `convertRecords()` provides bounded resumable batches
-without changing values or generated timestamps. Downgrade requires logical reconstruction
-into a fresh V1 namespace or a verified pre-admission backup; no in-place version edit or
-destructive automatic migration is supported. Disk/S3 physical envelopes remain V1.
+Segmented records are an optional document encoding within Duraxis V1; JSON and Rule-Based
+planning remain defaults. Manifests retain format 1. Older runtimes cannot read extended
+segmented references and may open or mutate a namespace before encountering one; use compatible
+readers, writers and administrative tools. Bounded `convertRecords()` batches preserve values
+and generated timestamps. Storage envelopes remain unchanged.
 
 Storage range capabilities are optional. Third-party drivers continue to use complete reads.
 Strict physical projection remains unavailable. S3 qualification uses a local SDK fixture and

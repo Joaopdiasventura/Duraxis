@@ -81,7 +81,7 @@ export class CostBasedPlanner implements QueryPlanner {
       !context.protectedSelection &&
       !context.hasSchemaChanges &&
       !query.lock
-        ? entityCoverage(base, query, context.catalog, context.recordFormat === 2)
+        ? entityCoverage(base, query, context.catalog, true)
         : base;
 
     const options = context.options;
@@ -242,7 +242,7 @@ export class CostBasedPlanner implements QueryPlanner {
           context.catalog,
           statistics,
           materializationOptions,
-          context.recordFormat === 2,
+          true,
           context.authenticatedRanges ?? false,
         );
 
@@ -332,7 +332,7 @@ export class CostBasedPlanner implements QueryPlanner {
           this.baseline.planCandidate(query, context.catalog, access, context.limits),
           query,
           context.catalog,
-          context.recordFormat === 2,
+          true,
         );
 
         const fingerprint = JSON.stringify(plan.access);

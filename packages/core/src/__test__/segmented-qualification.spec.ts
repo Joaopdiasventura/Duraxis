@@ -234,16 +234,16 @@ it("keeps old snapshots readable during bounded conversion, checkpoint, GC, and 
     expect(last.converted).toBe(3);
     expect(last.continuation).toBeNull();
     const keys = new StorageKeyManager();
-    expect(decodeManifest((await storage.get(keys.manifestKey))!.data).format).toBe(2);
+    expect(decodeManifest((await storage.get(keys.manifestKey))!.data).format).toBe(1);
     await db.verifyIntegrity();
     await db.checkpointHistory();
     await db.collectGarbage(storage, { dryRun: false, exclusiveMaintenance: true, olderThanMs: 0 });
     await db.close();
-    // Reopening with the default writer retains the admitted V2 namespace.
+    // The default writer uses JSON while existing segmented records remain readable.
     db = new DuraxisDatabase({ storage });
     expect(await db.queryAll({ collection: "items" })).toEqual(expected);
     await db.transaction((tx) => tx.updateDocument("items", 0, { name: "updated" }));
-    expect(decodeManifest((await storage.get(keys.manifestKey))!.data).format).toBe(2);
+    expect(decodeManifest((await storage.get(keys.manifestKey))!.data).format).toBe(1);
   } finally {
     await db.close();
   }
@@ -262,6 +262,22 @@ it("authenticates directory bounds and every decoded segment", () => {
   corrupt[corrupt.length - 1]! ^= 1;
   expect(() => decodeSegmentedRecord(corrupt)).toThrow();
   expect(() => decodeRecordDirectory(encoded.subarray(0, directoryLength - 1))).toThrow();
+  const unknownHeader = encoded.slice();
+  unknownHeader[7] = "3".charCodeAt(0);
+  expect(() => decodeSegmentedRecord(unknownHeader)).toThrow("header");
+  const invalidLength = encoded.slice();
+  new DataView(invalidLength.buffer).setUint32(12, encoded.byteLength + 1, false);
+  expect(() => decodeSegmentedRecord(invalidLength)).toThrow();
+  const keys = new StorageKeyManager();
+  const reference = keys.objectKey(encoded, true);
+  expect(() => keys.validateObjectKey(reference + "~unknown")).toThrow("reference");
+  expect(() => keys.validateObjectKey(reference.replace(/~[0-9]+~/, "~15~"))).toThrow(
+    "directory size",
+  );
+  expect(
+    () =>
+      new DuraxisDatabase({ storage: new MemoryStorageDriver(), recordFormat: "unknown" as never }),
+  ).toThrow("Invalid record format");
 });
 
 it("retrieves independent self-join alias fields and preserves complete entity bindings", async () => {

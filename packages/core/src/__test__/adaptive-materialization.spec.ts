@@ -22,7 +22,7 @@ const primary: LogicalQuery = {
   projection: ["name"],
 };
 
-it("re-prepares the physical encoding when a publication retry observes V2 admission", async () => {
+it("preserves configured JSON encoding when a publication retry observes segmented writes", async () => {
   const storage = new MemoryStorageDriver();
   const put = storage.put.bind(storage);
   const otherStorage = {
@@ -52,7 +52,7 @@ it("re-prepares the physical encoding when a publication retry observes V2 admis
     await legacy.transaction((tx) => tx.updateDocument("items", "b", { name: "rebased" }));
     expect(interleave).toBe(false);
     const stored = await legacy.snapshot((reader) => reader.get(recordKey("items", "b")));
-    expect(Buffer.from(stored!.subarray(0, 8)).toString()).toBe("DXREC002");
+    expect(JSON.parse(Buffer.from(stored!).toString()).name).toBe("rebased");
     expect((await legacy.getDocument("items", "a"))?.name).toBe("admitted");
     expect((await legacy.getDocument("items", "b"))?.name).toBe("rebased");
   } finally {
@@ -81,7 +81,7 @@ it("physically fetches and authenticates narrow fields of a large segmented prim
     );
     const keys = new StorageKeyManager();
     const head = await storage.get(keys.manifestKey);
-    expect(decodeManifest(head!.data).format).toBe(2);
+    expect(decodeManifest(head!.data).format).toBe(1);
     const before = storage.getMetrics();
     expect(await db.queryAll(primary)).toEqual([{ id: "a", document: { name: "selected" } }]);
     expect(storage.getMetrics().bytesRead - before.bytesRead).toBeLessThan(16000);
