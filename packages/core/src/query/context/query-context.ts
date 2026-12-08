@@ -51,6 +51,7 @@ import {
 import type { QueryRow } from "../executor/predicate.js";
 
 export interface QueryMetrics {
+  planningDurationMs: number;
   aggregateInputRows: number;
   aggregateOutputRows: number;
   groupsCreated: number;
@@ -122,6 +123,7 @@ export class QueryContext {
   private readonly cancellationReturns = new Set<() => Promise<unknown>>();
 
   public readonly metrics: QueryMetrics = {
+    planningDurationMs: 0,
     aggregateInputRows: 0,
     aggregateOutputRows: 0,
     groupsCreated: 0,

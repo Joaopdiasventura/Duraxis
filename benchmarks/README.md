@@ -1,5 +1,25 @@
 # Benchmarks
 
+## Experimental optimizer rollout
+
+After building, run `pnpm bench optimizer`. Set `BENCH_OPTIMIZER=rule-based|cost-based|shadow`,
+`BENCH_DRIVER=memory|disk|s3-fixture`, `BENCH_SIZE`, `BENCH_REPEATS` and
+`BENCH_DOCUMENT_BYTES`. Compare strategies sequentially under identical settings. The suite
+uses deterministic data, query-local caches and one warmup per workload. It measures primary
+lookup, selective/unselective indexes, a skewed conjunction and covering grouping, including
+explicit statistics-analysis time/reads/bytes. The benchmark raises query working memory to
+256 MiB and derives document/read bounds from the configured payload size.
+
+End-to-end explain timings include snapshot acquisition. CBO `optimizerPlanningMs` isolates
+the synchronous planner. `driverPayloadBytes` measures actual adapter payload reads, not the
+entire Disk physical envelope. S3 fixture output separately counts GET commands and physical
+response-body bytes, including its envelope. Fixtures have no real network latency or AWS
+qualification. There is no live AWS mode, physical field-read comparison, or provider price
+assumption in this suite. Keep those absent measurements distinct from zero.
+
+See the [rollout qualification report](../docs/engineering-reports/optimizer-rollout-2026-12-08.md)
+for executed settings, raw evidence, regressions and remaining acceptance gates.
+
 Build first with `pnpm build`. Implementations remain in this directory, shared stress workloads in `scripts/stress`, and historical machine-readable measurements in `results`. Dated interpretation and baseline details are in [write-path review](../docs/engineering-reports/write-path-review-2026-12-01.md) and [security review](../docs/engineering-reports/security-review-2026-12-01.md). Historical measurements are preserved as recorded; missing metadata cannot be reconstructed reliably.
 
 | Domain                                            | Workload                                                  | Example after build                                            |

@@ -91,6 +91,7 @@ import type { QueryOperator } from "../query/executor/operators/operators.js";
 import type { LogicalQuery } from "../query/model/query.js";
 import type { QueryRow } from "../query/executor/predicate.js";
 import { RuleBasedPlanner } from "../query/planner/rule-based-planner.js";
+import { QueryPlanningService } from "../query/planner/query-planning-service.js";
 import { PlanCompiler } from "../query/planner/plan-compiler.js";
 
 export const SCHEMA_TRANSFORMATION = Symbol("Duraxis administrative schema transformation");
@@ -233,6 +234,7 @@ export class Transaction {
   private readonly readWaiters: Array<() => void> = [];
   private readonly queryContexts = new Set<QueryContext>();
   private readonly planner = new RuleBasedPlanner();
+  private readonly queryPlanning: QueryPlanningService;
   private readonly planCompiler = new PlanCompiler();
 
   public constructor(
@@ -250,6 +252,7 @@ export class Transaction {
     private readonly assertAccessScope?: () => void,
 
     private readonly runtimeHooks: {
+      readonly queryPlanning?: QueryPlanningService;
       readonly observeMutation?: (metric: keyof MutationMetrics, amount: number) => void;
       readonly observeConcurrency?: ConcurrencyObserver;
       readonly onPublicationRejected?: () => void;
@@ -292,6 +295,8 @@ export class Transaction {
     });
 
     this.resources.reserve({ transactions: 1 });
+    this.queryPlanning =
+      runtimeHooks.queryPlanning ?? new QueryPlanningService(undefined, this.resources);
     this.resources.reserve({
       workingBytes: estimateBytes(
         [...snapshot.manifest.catalog],
@@ -934,11 +939,7 @@ export class Transaction {
 
     try {
       source =
-        explicit ??
-        this.planCompiler.compile(
-          this.planner.plan(query, context.catalog, context.limits),
-          context.catalog,
-        );
+        explicit ?? this.planCompiler.compile(this.planQuery(query, context), context.catalog);
     } catch (error) {
       context.close();
       throw error;
@@ -968,7 +969,11 @@ export class Transaction {
     const context = this.createQueryContext(query.accessPolicy, false);
 
     try {
-      return explainPhysicalPlan(this.planner.plan(query, context.catalog, context.limits));
+      const plan = this.planQuery(query, context);
+      return {
+        ...explainPhysicalPlan(plan),
+        ...(plan.optimizer ? { planningDurationMs: context.metrics.planningDurationMs } : {}),
+      };
     } finally {
       context.close();
     }
@@ -989,10 +994,7 @@ export class Transaction {
     let source: QueryOperator;
 
     try {
-      source = this.planCompiler.compile(
-        this.planner.plan(query, context.catalog, context.limits),
-        context.catalog,
-      );
+      source = this.planCompiler.compile(this.planQuery(query, context), context.catalog);
     } catch (error) {
       context.close();
       throw error;
@@ -1117,17 +1119,21 @@ export class Transaction {
       unbindSignal = this.bindSignal(context, options?.signal);
 
       const source =
-        explicit ??
-        this.planCompiler.compile(
-          this.planner.plan(query, context.catalog, context.limits),
-          context.catalog,
-        );
+        explicit ?? this.planCompiler.compile(this.planQuery(query, context), context.catalog);
 
       return await new QueryExecutor(this.queryOptions(options)).page(context, query, source);
     } finally {
       unbindSignal();
       context.close();
     }
+  }
+
+  private planQuery(query: LogicalQuery, context: QueryContext) {
+    return this.queryPlanning.plan(query, context, {
+      hasPendingWrites: this.writes.size > 0,
+      hasSchemaChanges: this.schemas.size > 0,
+      protectedSelection: this.concurrency === TransactionConcurrency.PESSIMISTIC_WRITE,
+    });
   }
 
   private async prepareMutationRelations(options: MutationOptions): Promise<void> {

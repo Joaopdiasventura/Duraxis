@@ -77,6 +77,10 @@ import type { QueryOperator } from "../query/executor/operators/operators.js";
 import type { LogicalQuery } from "../query/model/query.js";
 import type { QueryRow } from "../query/executor/predicate.js";
 import { RuleBasedPlanner } from "../query/planner/rule-based-planner.js";
+import { QueryPlanningService } from "../query/planner/query-planning-service.js";
+import type { OptimizerOptions } from "../query/planner/optimizer-options.js";
+import { collectStatistics } from "../query/statistics/statistics-collector.js";
+import type { AnalyzeOptions, CollectionStatistics } from "../query/statistics/statistics.types.js";
 import { PlanCompiler } from "../query/planner/plan-compiler.js";
 import { explainPhysicalPlan } from "../query/planner/explain.js";
 import type { ExplainResult, PhysicalPlan } from "../query/planner/physical-plan.js";
@@ -96,6 +100,7 @@ import {
 import { MutationOptions } from "../mutations/mutation.types.js";
 
 export interface DuraxisDatabaseOptions {
+  readonly optimizer?: OptimizerOptions;
   readonly transactions?: LockOptions & { concurrency?: TransactionConcurrency };
   readonly storage: StorageDriver;
   readonly clock?: () => Date;
@@ -185,6 +190,7 @@ export class DuraxisDatabase {
   private readonly storage: StorageDriver;
   private readonly keys: StorageKeyManager;
   private readonly planner = new RuleBasedPlanner();
+  private readonly queryPlanning: QueryPlanningService;
   private readonly planCompiler = new PlanCompiler();
   private readonly metrics = {
     mutations: createMutationMetrics(),
@@ -230,6 +236,7 @@ export class DuraxisDatabase {
 
     this.resourceLimits = resourceLimits(options.resources);
     this.resources = databaseScope(this.resourceLimits);
+    this.queryPlanning = new QueryPlanningService(options.optimizer, this.resources);
 
     this.accessScope = options.accessScope ? Object.freeze({ ...options.accessScope }) : undefined;
 
@@ -358,6 +365,7 @@ export class DuraxisDatabase {
           owner.assertActive();
         },
         {
+          queryPlanning: this.queryPlanning,
           observeConcurrency: concurrency.record,
           observeMutation: (metric, amount) => {
             this.metrics.mutations[metric] += amount;
@@ -1386,6 +1394,7 @@ export class DuraxisDatabase {
           owner.assertActive();
         },
         {
+          queryPlanning: this.queryPlanning,
           cursorEncryption: this.cursorEncryption,
           clock: this.options.clock,
           onPendingCleanup: (promise) => owner.holdCleanup(promise),
@@ -1502,7 +1511,7 @@ export class DuraxisDatabase {
         const source =
           explicit ??
           database.planCompiler.compile(
-            database.planner.plan(query, context.catalog, context.limits),
+            database.queryPlanning.plan(query, context),
             context.catalog,
           );
         yield* new QueryExecutor(database.queryOptions(options)).execute(context, query, source);
@@ -1546,7 +1555,7 @@ export class DuraxisDatabase {
         unbindSignal = database.bindSignal(context, options?.signal);
 
         const source = database.planCompiler.compile(
-          database.planner.plan(query, context.catalog, context.limits),
+          database.queryPlanning.plan(query, context),
           context.catalog,
         );
 
@@ -1616,10 +1625,7 @@ export class DuraxisDatabase {
 
       const source =
         explicit ??
-        this.planCompiler.compile(
-          this.planner.plan(query, context.catalog, context.limits),
-          context.catalog,
-        );
+        this.planCompiler.compile(this.queryPlanning.plan(query, context), context.catalog);
 
       return await new QueryExecutor(this.queryOptions(options)).page(context, query, source);
     } finally {
@@ -1655,11 +1661,57 @@ export class DuraxisDatabase {
 
   public async explain(query: LogicalQuery): Promise<ExplainResult> {
     const snapshot = await this.acquireSnapshot();
+
+    if (this.queryPlanning.options.strategy === "rule-based")
+      try {
+        return explainPhysicalPlan(
+          this.planner.plan(query, snapshot.manifest.catalog, this.resourceLimits),
+        );
+      } finally {
+        this.finishSnapshot(snapshot);
+      }
+
+    const context = this.queryContext(snapshot);
+
     try {
-      return explainPhysicalPlan(
-        this.planner.plan(query, snapshot.manifest.catalog, this.resourceLimits),
-      );
+      const plan = this.queryPlanning.plan(query, context);
+
+      return {
+        ...explainPhysicalPlan(plan),
+        ...(plan.optimizer ? { planningDurationMs: context.metrics.planningDurationMs } : {}),
+      };
     } finally {
+      context.close();
+      this.finishSnapshot(snapshot);
+    }
+  }
+
+  public setQueryStatistics(statistics: CollectionStatistics): void {
+    this.assertAccess();
+    if (this.closed) throw new Error("Database is closed");
+    this.queryPlanning.setStatistics(statistics);
+  }
+
+  public async analyze(
+    collection: string,
+    options: AnalyzeOptions = {},
+  ): Promise<CollectionStatistics> {
+    options.signal?.throwIfAborted();
+
+    const snapshot = await this.acquireSnapshot();
+    const context = this.queryContext(snapshot);
+
+    const unbind = this.bindSignal(context, options.signal);
+
+    try {
+      const statistics = await collectStatistics(context, collection, options);
+
+      this.queryPlanning.setStatistics(statistics);
+
+      return statistics;
+    } finally {
+      unbind();
+      context.close();
       this.finishSnapshot(snapshot);
     }
   }
@@ -1710,8 +1762,20 @@ export class DuraxisDatabase {
         const source = database.planCompiler.compile(plan, context.catalog);
         const expected = database.planner.plan(query, context.catalog, context.limits);
 
-        if (query.relational && JSON.stringify(plan) !== JSON.stringify(expected))
-          throw new Error("Physical aggregate plan is incompatible with the logical query");
+        if (query.relational) {
+          const { optimizer: suppliedDiagnostics, ...supplied } = plan;
+
+          const { optimizer: chosenDiagnostics, ...selected } = database.queryPlanning.plan(
+            query,
+            context,
+          );
+
+          if (
+            JSON.stringify(supplied) !== JSON.stringify(expected) &&
+            JSON.stringify(supplied) !== JSON.stringify(selected)
+          )
+            throw new Error("Physical aggregate plan is incompatible with the logical query");
+        }
 
         if (
           JSON.stringify(plan.joins ?? []) !== JSON.stringify(expected.joins ?? []) ||
@@ -2340,6 +2404,8 @@ export class DuraxisDatabase {
 
           if (!this.operations.size) complete();
         });
+
+      this.queryPlanning.close();
 
       if (options.closeStorage) await this.storage.close?.();
 

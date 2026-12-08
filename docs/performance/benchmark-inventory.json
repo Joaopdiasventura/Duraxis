@@ -9,6 +9,11 @@
       "policy": "Preserved dated evidence; do not treat as a universal current claim."
     },
     {
+      "path": "docs/engineering-reports/optimizer-rollout-2026-12-08.md",
+      "kind": "historical-evidence",
+      "policy": "Preserved dated evidence; do not treat as a universal current claim."
+    },
+    {
       "path": "docs/engineering-reports/security-hardening-1.0.0.md",
       "kind": "historical-evidence",
       "policy": "Preserved dated evidence; do not treat as a universal current claim."
@@ -497,6 +502,33 @@
         "repetitions",
         "runs",
         "finishedAt"
+      ],
+      "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
+    },
+    {
+      "path": "benchmarks/results/optimizer-rollout.json",
+      "sha256": "a6423042cc93fa4ea4dc50dce2336e8140260f40d48d00592edf4b2414dc2b57",
+      "metadata": {
+        "runtime": null,
+        "commit": "2208a92c7a337c86a3018b41bfcddc381f42ea90",
+        "platform": null,
+        "configuration": null,
+        "sourceMetadata": null
+      },
+      "rootKeys": [
+        "recordedAt",
+        "commit",
+        "workingTreeDirty",
+        "host",
+        "method",
+        "preRefactorBaseline",
+        "runs",
+        "qualificationRuns",
+        "qualificationMethod",
+        "qualificationFinishedAt",
+        "finalRuns",
+        "finalRevision",
+        "finalFinishedAt"
       ],
       "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
     },

@@ -121,6 +121,19 @@ export interface AggregateQuery extends LogicalQuery {
 }
 ```
 
+## AnalyzeOptions
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/statistics/statistics.types.ts).
+
+```ts
+export interface AnalyzeOptions {
+  readonly maxRecords?: number;
+  readonly maxBytes?: number;
+  readonly maxDistinctValues?: number;
+  readonly signal?: AbortSignal;
+}
+```
+
 ## BatchDelete
 
 Engine/extension or supporting type. [Declaration](../../packages/core/src/mutations/mutation.types.ts).
@@ -300,6 +313,20 @@ class BPlusTreeValidator {
 }
 ```
 
+## CandidateDiagnostic
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/cost-based-planner.ts).
+
+```ts
+export interface CandidateDiagnostic {
+  readonly id: string;
+  readonly access: PhysicalAccess["type"];
+  readonly index?: string;
+  readonly cost?: PlanCost;
+  readonly rejected?: string;
+}
+```
+
 ## captureDocumentInput
 
 Engine/extension or supporting type. [Declaration](../../packages/core/src/generation/generated-value.ts).
@@ -362,6 +389,26 @@ class CollectionScan implements QueryOperator {
   name: "CollectionScan";
   constructor(collection: string, direction?: "ASC" | "DESC");
   execute(context: QueryContext): AsyncIterable<QueryRow>;
+}
+```
+
+## CollectionStatistics
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/statistics/statistics.types.ts).
+
+```ts
+/** Explicitly populated, process-local estimates. Never a correctness certificate. */
+export interface CollectionStatistics {
+  readonly collection: string;
+  readonly schemaSignature: string;
+  readonly generation: string;
+  readonly recordCount: number;
+  readonly totalRecordBytes: number;
+  readonly averageRecordBytes: number;
+  readonly sampleSize: number;
+  readonly confidence: number;
+  readonly fields: readonly FieldStatistics[];
+  readonly indexes: readonly IndexStatistics[];
 }
 ```
 
@@ -468,6 +515,16 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/confi
 
 ```ts
 export type ConfigEntity = new (...args: never[]) => object;
+```
+
+## CostBasedPlanner
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/cost-based-planner.ts).
+
+```ts
+class CostBasedPlanner implements QueryPlanner {
+  plan(query: LogicalQuery, context: PlanningContext): PhysicalPlan;
+}
 ```
 
 ## createDatabase
@@ -727,6 +784,8 @@ class DuraxisDatabase {
   queryAll(query: LogicalQuery, options?: QueryExecutorOptions): Promise<readonly QueryRow[]>;
   createMaterializationBudget<T>(): { add(value: T): void; close(): void };
   explain(query: LogicalQuery): Promise<ExplainResult>;
+  setQueryStatistics(statistics: CollectionStatistics): void;
+  analyze(collection: string, options?: AnalyzeOptions): Promise<CollectionStatistics>;
   executePlan(
     query: AggregateQuery,
     plan: PhysicalPlan,
@@ -781,6 +840,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/datab
 
 ```ts
 export interface DuraxisDatabaseOptions {
+  readonly optimizer?: OptimizerOptions;
   readonly transactions?: LockOptions & {
     concurrency?: TransactionConcurrency;
   };
@@ -946,6 +1006,32 @@ function estimateBytes(
 ): number;
 ```
 
+## estimatePlanCost
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/cost-model.ts).
+
+```ts
+function estimatePlanCost(
+  plan: PhysicalPlan,
+  query: LogicalQuery,
+  statistics: CollectionStatistics,
+  schema: CollectionDefinition,
+  profile: StorageCostProfile,
+  objective: OptimizationObjective,
+): PlanCost;
+```
+
+## estimateSelectivity
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/statistics/selectivity-estimator.ts).
+
+```ts
+function estimateSelectivity(
+  predicate: QueryPredicate | undefined,
+  statistics: CollectionStatistics,
+): SelectivityEstimate;
+```
+
 ## evaluatePredicate
 
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/executor/predicate.ts).
@@ -998,6 +1084,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface ExplainResult {
+  readonly planningDurationMs?: number;
+  readonly optimizer?: OptimizerDiagnostics;
   readonly distinctStrategy?: PhysicalPlan["distinctStrategy"];
   readonly aggregationStrategy?: PhysicalPlan["aggregationStrategy"];
   readonly indexOnly?: boolean;
@@ -1049,6 +1137,26 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/catal
 ```ts
 export interface FieldDefinition extends GenerationRule {
   readonly unique?: boolean;
+}
+```
+
+## FieldStatistics
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/statistics/statistics.types.ts).
+
+```ts
+export interface FieldStatistics {
+  readonly field: string;
+  readonly averageBytes: number;
+  readonly nullFraction: number;
+  readonly missingFraction: number;
+  readonly distinctValues: number;
+  readonly distinctValuesExact: boolean;
+  /** Counts refer to the entire bounded analysis, not an unweighted sample. */
+  readonly valueCounts: readonly {
+    readonly value: IndexScalar;
+    readonly count: number;
+  }[];
 }
 ```
 
@@ -1321,6 +1429,20 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/catal
 export type IndexScalar = string | number | boolean | Date | null;
 ```
 
+## IndexStatistics
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/statistics/statistics.types.ts).
+
+```ts
+export interface IndexStatistics {
+  readonly index: string;
+  readonly entryCount: number;
+  readonly distinctPrefixes: readonly number[];
+  readonly distinctPrefixesExact: readonly boolean[];
+  readonly averageEntryBytes: number;
+}
+```
+
 ## Intersection
 
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/executor/operators/operators.ts).
@@ -1514,6 +1636,14 @@ class ManifestSnapshotReader implements SnapshotReader {
 }
 ```
 
+## MaterializationStrategy
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/cost-model.ts).
+
+```ts
+export type MaterializationStrategy = "none" | "index-only" | "full-document";
+```
+
 ## materialize
 
 Engine/extension or supporting type. [Declaration](../../packages/core/src/resources/resource-manager.ts).
@@ -1656,6 +1786,7 @@ function normalizeDuraxisConnection(options: DuraxisConnectionOptions): {
       concurrency?: import("packages/core/src/index").TransactionConcurrency;
     };
     accessScope?: { readonly tenant: string; readonly currentTenant: () => string | undefined };
+    optimizer?: import("packages/core/src/index").OptimizerOptions;
     clock?: () => Date;
     resources?: Partial<import("packages/core/src/index").ResourceLimits>;
     cursorEncryption?: import("packages/core/src/index").CursorKeyring;
@@ -1694,6 +1825,61 @@ export interface OperatorOrdering {
   readonly fields: readonly QueryOrder[];
   readonly deterministic: boolean;
 }
+```
+
+## OptimizationObjective
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/optimizer-options.ts).
+
+```ts
+export type OptimizationObjective =
+  "balanced" | "latency" | "throughput" | "memory" | "monetary-cost";
+```
+
+## OptimizerDiagnostics
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/cost-based-planner.ts).
+
+```ts
+export interface OptimizerDiagnostics {
+  readonly requestedStrategy: OptimizerStrategy;
+  readonly effectiveStrategy: "rule-based" | "cost-based";
+  readonly objective: OptimizationObjective;
+  readonly statistics: "available" | "missing" | "stale" | "incompatible";
+  readonly statisticsConfidence: number;
+  readonly candidates: readonly CandidateDiagnostic[];
+  readonly selectedCandidate: string;
+  readonly shadowCandidate?: string;
+  readonly fallbackReason?: string;
+  readonly estimatedSavings?: number;
+  readonly planningWork: number;
+  readonly materialization: MaterializationStrategy;
+  readonly materializationReason: string;
+}
+```
+
+## OptimizerOptions
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/optimizer-options.ts).
+
+```ts
+export interface OptimizerOptions {
+  readonly strategy?: OptimizerStrategy;
+  readonly objective?: OptimizationObjective;
+  readonly storageProfile?: "memory" | "disk" | "s3" | StorageCostProfile;
+  readonly maxCandidates?: number;
+  readonly maxPlanningWork?: number;
+  readonly maxPlanningBytes?: number;
+  readonly maxStatisticsBytes?: number;
+}
+```
+
+## OptimizerStrategy
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/optimizer-options.ts).
+
+```ts
+export type OptimizerStrategy = "rule-based" | "cost-based" | "shadow";
 ```
 
 ## parseRecordKey
@@ -1784,6 +1970,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface PhysicalPlan {
+  readonly optimizer?: OptimizerDiagnostics;
   readonly distinctStrategy?: "streaming" | "hash";
   readonly requiredFields?: readonly string[];
   readonly indexOnly?: boolean;
@@ -1817,6 +2004,58 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 ```ts
 class PlanCompiler {
   compile(plan: PhysicalPlan, catalog: ReadonlyMap<string, CollectionDefinition>): QueryOperator;
+}
+```
+
+## PlanCost
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/cost-model.ts).
+
+```ts
+export interface PlanCost {
+  readonly estimatedRows: number;
+  readonly entriesExamined: number;
+  readonly storageRequests: number;
+  readonly physicalBytesRead: number;
+  readonly documentRetrievals: number;
+  readonly cpuWork: number;
+  readonly peakMemoryBytes: number;
+  readonly startupCost: number;
+  readonly totalCost: number;
+  readonly monetaryCostUsd?: number;
+  readonly confidence: number;
+  readonly materialization: MaterializationStrategy;
+}
+```
+
+## planningContext
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/query-planner.ts).
+
+```ts
+function planningContext(
+  query: LogicalQuery,
+  input: Omit<PlanningContext, "schemaSignature">,
+): PlanningContext;
+```
+
+## PlanningContext
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/query-planner.ts).
+
+```ts
+export interface PlanningContext {
+  readonly catalog: ReadonlyMap<string, CollectionDefinition>;
+  readonly generation: string;
+  readonly schemaSignature: string;
+  readonly statistics?: CollectionStatistics;
+  readonly options: ResolvedOptimizerOptions;
+  readonly limits: Readonly<ResourceLimits>;
+  readonly resources: ResourceScope;
+  readonly hasPendingWrites: boolean;
+  readonly hasSchemaChanges: boolean;
+  readonly protectedSelection: boolean;
+  readonly signal?: AbortSignal;
 }
 ```
 
@@ -2129,6 +2368,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface QueryMetrics {
+  planningDurationMs: number;
   aggregateInputRows: number;
   aggregateOutputRows: number;
   groupsCreated: number;
@@ -2183,6 +2423,16 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 export interface QueryPage {
   readonly rows: readonly QueryRow[];
   readonly nextCursor: string | null;
+}
+```
+
+## QueryPlanner
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/query-planner.ts).
+
+```ts
+export interface QueryPlanner {
+  plan(query: LogicalQuery, context: PlanningContext): PhysicalPlan;
 }
 ```
 
@@ -2430,6 +2680,30 @@ export interface RelationalSelection {
 }
 ```
 
+## ResolvedOptimizerOptions
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/optimizer-options.ts).
+
+```ts
+export interface ResolvedOptimizerOptions {
+  readonly strategy: OptimizerStrategy;
+  readonly objective: OptimizationObjective;
+  readonly storageProfile: Readonly<StorageCostProfile>;
+  readonly maxCandidates: number;
+  readonly maxPlanningWork: number;
+  readonly maxPlanningBytes: number;
+  readonly maxStatisticsBytes: number;
+}
+```
+
+## resolveOptimizerOptions
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/optimizer-options.ts).
+
+```ts
+function resolveOptimizerOptions(options?: OptimizerOptions): ResolvedOptimizerOptions;
+```
+
 ## Resource
 
 Engine/extension or supporting type. [Declaration](../../packages/core/src/resources/resource-manager.ts).
@@ -2544,6 +2818,12 @@ class RuleBasedPlanner {
   plan(
     query: LogicalQuery,
     catalog: ReadonlyMap<string, CollectionDefinition>,
+    limits?: { readonly maxPredicateDepth: number; readonly maxPredicateNodes: number },
+  ): PhysicalPlan;
+  planCandidate(
+    query: LogicalQuery,
+    catalog: ReadonlyMap<string, CollectionDefinition>,
+    candidate: AccessCandidate,
     limits?: { readonly maxPredicateDepth: number; readonly maxPredicateNodes: number },
   ): PhysicalPlan;
 }
@@ -2811,6 +3091,51 @@ export interface SortSpillStore {
 }
 ```
 
+## StatisticsCatalog
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/statistics/statistics-catalog.ts).
+
+```ts
+class StatisticsCatalog {
+  constructor(resources: ResourceScope, maximumBytes?: number);
+  set(statistics: CollectionStatistics): void;
+  get(collection: string): CollectionStatistics | undefined;
+  clear(): void;
+}
+```
+
+## STORAGE_COST_PROFILES
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/optimizer-options.ts).
+
+```ts
+const STORAGE_COST_PROFILES: Readonly<
+  Record<"memory" | "disk" | "s3", Readonly<StorageCostProfile>>
+>;
+```
+
+## StorageCostProfile
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/optimizer-options.ts).
+
+```ts
+/** Coefficients convert work to relative cost units, not predicted milliseconds. */
+export interface StorageCostProfile {
+  readonly requestCost: number;
+  readonly sequentialReadCost: number;
+  readonly randomReadCost: number;
+  readonly readByteCost: number;
+  readonly cpuUnitCost: number;
+  readonly effectiveReadConcurrency: number;
+  readonly pageBytes: number;
+  readonly entriesPerPage: number;
+  readonly requestPriceUsd?: number;
+  readonly transferPricePerGbUsd?: number;
+  /** USD per relative monetary unit; required for the monetary objective. */
+  readonly monetaryUnitUsd?: number;
+}
+```
+
 ## Transaction
 
 Application API. [Declaration](../../packages/core/src/transactions/transaction.ts).
@@ -2836,6 +3161,7 @@ class Transaction {
     onPublication?: () => void,
     assertAccessScope?: () => void,
     runtimeHooks?: {
+      readonly queryPlanning?: QueryPlanningService;
       readonly observeMutation?: (metric: keyof MutationMetrics, amount: number) => void;
       readonly observeConcurrency?: ConcurrencyObserver;
       readonly onPublicationRejected?: () => void;
