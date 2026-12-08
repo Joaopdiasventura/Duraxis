@@ -8,6 +8,7 @@ import { MemoryStorageDriver } from "../packages/storage-memory/dist/index.js";
 
 const size = Number(process.env.BENCH_SIZE ?? 1000);
 const repeats = Number(process.env.BENCH_REPEATS ?? 20);
+const warmup = Number(process.env.BENCH_WARMUP ?? 20);
 const documentBytes = Number(process.env.BENCH_DOCUMENT_BYTES ?? 10000);
 const strategy = process.env.BENCH_OPTIMIZER ?? "rule-based";
 const driver = process.env.BENCH_DRIVER ?? "memory";
@@ -47,7 +48,11 @@ else if (driver === "disk") {
 } else throw new Error("Choose memory, disk or s3-fixture; no live AWS mode is provided");
 const db = new DuraxisDatabase({
   storage,
-  optimizer: { strategy, storageProfile: driver === "s3-fixture" ? "s3" : driver },
+  optimizer: {
+    strategy,
+    storageProfile: driver === "s3-fixture" ? "s3" : driver,
+    statistics: { autoAnalyze: false, persist: false },
+  },
   resources: {
     maxQueryDurationMs: 300000,
     maxSnapshotLifetimeMs: 300000,
@@ -143,13 +148,25 @@ try {
   ];
   const percentile = (values, p) =>
     [...values].sort((a, b) => a - b)[Math.ceil(values.length * p) - 1];
-  for (const [name, fields] of workloads) {
+  for (const [name, fields] of workloads.filter(
+    ([name]) => !process.env.BENCH_WORKLOAD || name === process.env.BENCH_WORKLOAD,
+  )) {
     const query = { collection: "items", ...fields };
-    const run = () => (query.relational ? db.aggregateAll(query) : db.queryAll(query));
-    await run();
+    let observed;
+    const executionOptions = {
+      onMetrics: (metrics) => {
+        observed = metrics;
+      },
+    };
+    const run = () =>
+      query.relational
+        ? db.aggregateAll(query, executionOptions)
+        : db.queryAll(query, executionOptions);
+    for (let i = 0; i < warmup; i++) await run();
     const planning = [],
       optimizerPlanning = [],
-      execution = [];
+      execution = [],
+      executionPlanning = [];
     const before = storage.getMetrics();
     const beforeTransportGets = transportGets,
       beforeTransportBytes = transportBytes;
@@ -163,6 +180,7 @@ try {
       started = performance.now();
       await run();
       execution.push(performance.now() - started);
+      executionPlanning.push(observed.planningDurationMs);
     }
     const usedCpu = process.cpuUsage(cpu);
     const after = storage.getMetrics();
@@ -193,6 +211,11 @@ try {
         p95: percentile(execution, 0.95),
         p99: percentile(execution, 0.99),
       },
+      executionPlanningMs: {
+        p50: percentile(executionPlanning, 0.5),
+        p95: percentile(executionPlanning, 0.95),
+        p99: percentile(executionPlanning, 0.99),
+      },
       cpuMicros: usedCpu.user + usedCpu.system,
       driverReads: after.reads - before.reads,
       driverPayloadBytes: after.bytesRead - before.bytesRead,
@@ -210,7 +233,7 @@ try {
         runtime: process.version,
         driver,
         environment: { platform: platform(), cpu: cpus()[0]?.model },
-        cache: "query-local; one warmup",
+        cache: `query-local; ${warmup} warmup queries`,
         size,
         repeats,
         documentBytes,

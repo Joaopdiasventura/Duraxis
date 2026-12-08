@@ -39,7 +39,7 @@ try {
 
 [Start with the application guide](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/storage/amazon-s3.md). [Detailed API and operational conditions](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/reference/s3-details.md) preserve the full contract, including lifecycle, format compatibility, resource limits and recovery. [Public exports and return types](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/reference/storage-s3-api.md) distinguish application entry points from extension APIs.
 
-This quick start opens live storage when queried. Provision a supported bucket and IAM credentials through the normal provider chain. Use one owning runtime per namespace. IAM must cover the encoded physical root and sibling runtime claim. Reconcile uncertain mutations; interruption retains ownership and requires offline reconstruction, never deletion of the claim. Format 2 is required; destructive distributed GC is unsupported.
+This quick start opens live storage when queried. Provision a supported bucket and IAM credentials through the normal provider chain. Use one owning runtime per namespace. IAM must cover the encoded physical root and sibling runtime claim. Reconcile uncertain mutations; interruption retains ownership and requires offline reconstruction, never deletion of the claim. Stable V1 physical envelopes are required; Core manifest V2 is an independent record-format admission. Destructive distributed GC is unsupported.
 
 ## Existing documentation anchors
 
@@ -61,3 +61,12 @@ Earlier section links remain mapped to the centralized detailed contract.
 This package is part of Duraxis V1, the stable, generally available embedded database framework for TypeScript and Node.js. The [stability contract](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/reference/stability.md) governs supported APIs and storage compatibility. S3 defaults to one owning runtime per isolated namespace; application requests and transactions remain concurrent. Shared-engine S3 operation requires deliberate experimental opt-in. Destructive S3 GC is unavailable. Stop the owning application before a separate CLI or migration runtime accesses its namespace.
 
 All 0.x releases were beta releases. Duraxis 1.0.0 establishes the first stable public APIs and persistence formats at V1. Beta storage is unsupported: use a fresh directory or S3 namespace. See the [stable format contract](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/architecture/physical-formats.md) for rejection, recovery and future versioning rules.
+
+## Selective reads
+
+The driver advertises the S3 cost profile and authenticated native ranges. Each `getRange()` uses
+one contiguous Range GET, protected namespace/header metadata, exact response bounds, selected
+digests and optional If-Match. Core coalesces economically useful gaps. Complete small/cached
+records can be cheaper than extra requests. Physical envelope V1 and existing ownership/recovery
+restrictions remain unchanged. Local SDK fixtures do not measure AWS performance or billing.
+See [adaptive materialization](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/queries/optimization.md).

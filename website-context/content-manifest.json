@@ -3786,6 +3786,11 @@
   ],
   "legacyDocuments": [
     {
+      "path": "docs/engineering-reports/adaptive-materialization-2026-12-08.md",
+      "kind": "historical-evidence",
+      "policy": "Preserved dated evidence; do not treat as a universal current claim."
+    },
+    {
       "path": "docs/engineering-reports/join-benchmarks-2026-12-02.md",
       "kind": "historical-evidence",
       "policy": "Preserved dated evidence; do not treat as a universal current claim."

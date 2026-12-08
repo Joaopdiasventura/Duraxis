@@ -8,10 +8,22 @@ import { estimateSelectivity } from "../statistics/selectivity-estimator.js";
 import type { CollectionStatistics } from "../statistics/statistics.types.js";
 import type { OptimizationObjective, StorageCostProfile } from "./optimizer-options.js";
 import type { PhysicalAccess, PhysicalPlan } from "./physical-plan.js";
+import type { MaterializationEstimate } from "./materialization-estimate.js";
 
-export type MaterializationStrategy = "none" | "index-only" | "full-document";
+export type MaterializationStrategy = MaterializationEstimate["strategy"];
+
+export interface JoinCostEstimate {
+  readonly alias: string;
+  readonly inputRows: number;
+  readonly fanout: number;
+  readonly targetLookups: number;
+  readonly storageRequests: number;
+  readonly physicalBytesRead: number;
+  readonly confidence: number;
+}
 
 export interface PlanCost {
+  readonly joinEstimates?: readonly JoinCostEstimate[];
   readonly estimatedRows: number;
   readonly entriesExamined: number;
   readonly storageRequests: number;
@@ -177,9 +189,18 @@ export function estimatePlanCost(
   schema: CollectionDefinition,
   profile: StorageCostProfile,
   objective: OptimizationObjective,
+  materialization?: MaterializationEstimate,
+  joins?: {
+    readonly requests: number;
+    readonly bytes: number;
+    readonly rows: number;
+    readonly cpu: number;
+    readonly memory: number;
+    readonly details?: readonly JoinCostEstimate[];
+  },
 ): PlanCost {
   const work = accessWork(plan.access, statistics, schema, profile);
-  const recordBytes = statistics.averageRecordBytes || 1024;
+  const recordBytes = materialization?.bytesPerDocument ?? (statistics.averageRecordBytes || 1024);
 
   let filtered = Math.min(
     work.rows,
@@ -189,7 +210,7 @@ export function estimatePlanCost(
     ),
   );
 
-  const canStop = !plan.requiresSort && !query.relational;
+  const canStop = !plan.requiresSort && !query.relational && !query.joins?.length;
 
   let fraction = 1;
 
@@ -215,11 +236,15 @@ export function estimatePlanCost(
         );
 
   const entries = work.entries * fraction;
-  const requests = pages + documents;
 
-  const bytes = pages * profile.pageBytes + documents * recordBytes;
+  const requests =
+    pages + documents * (materialization?.requestsPerDocument ?? 1) + (joins?.requests ?? 0);
+
+  const bytes = pages * profile.pageBytes + documents * recordBytes + (joins?.bytes ?? 0);
 
   filtered *= fraction;
+
+  if (joins) filtered = joins.rows;
 
   const groupCount = query.relational?.groupBy?.length
     ? Math.min(
@@ -245,7 +270,8 @@ export function estimatePlanCost(
   const cpu =
     entries * (1 + (query.relational?.select.length ?? 0)) +
     (documents * recordBytes) / 64 +
-    sorted * Math.log2(Math.max(2, sortWidth));
+    sorted * Math.log2(Math.max(2, sortWidth)) +
+    (joins?.cpu ?? 0);
 
   const window = ["collection-scan", "primary-range-scan"].includes(plan.access.type) ? 1 : 32;
 
@@ -258,7 +284,8 @@ export function estimatePlanCost(
         (plan.distinctStrategy === "hash" ? groupCount * 128 : 0) +
         sortWidth * (query.relational ? 128 : recordBytes * 2) +
         (documents ? Math.min(documents, window) * recordBytes * 2 : 0) +
-        Math.min(pages * profile.pageBytes, 4 * 1024 * 1024);
+        Math.min(pages * profile.pageBytes, 4 * 1024 * 1024) +
+        (joins?.memory ?? 0);
 
   const cpuCost = cpu * profile.cpuUnitCost;
 
@@ -269,7 +296,10 @@ export function estimatePlanCost(
     bytes * profile.readByteCost;
 
   const latencyCost =
-    (pages + Math.ceil(documents / concurrency)) * profile.requestCost +
+    (pages +
+      Math.ceil(documents / concurrency) * (materialization?.requestsPerDocument ?? 1) +
+      (joins?.requests ?? 0)) *
+      profile.requestCost +
     pages * profile.sequentialReadCost +
     (documents * profile.randomReadCost) / concurrency +
     bytes * profile.readByteCost +
@@ -292,6 +322,7 @@ export function estimatePlanCost(
             : (ioCost + cpuCost + latencyCost) / 2;
 
   return {
+    ...(joins?.details ? { joinEstimates: joins.details } : {}),
     estimatedRows: filtered,
     entriesExamined: entries,
     storageRequests: requests,
@@ -302,12 +333,17 @@ export function estimatePlanCost(
     startupCost: fraction === 0 ? 0 : work.depth * profile.requestCost,
     totalCost: score,
     ...(monetary !== undefined ? { monetaryCostUsd: monetary } : {}),
-    confidence: Math.min(statistics.confidence, work.confidence),
+    confidence: Math.min(
+      statistics.confidence,
+      work.confidence,
+      ...(joins?.details?.map((j) => j.confidence) ?? [1]),
+    ),
     materialization:
-      plan.access.type === "empty" || plan.limit === 0
+      materialization?.strategy ??
+      (plan.access.type === "empty" || plan.limit === 0
         ? "none"
         : plan.access.indexOnly
           ? "index-only"
-          : "full-document",
+          : "full-document"),
   };
 }

@@ -14,6 +14,7 @@ Historical reports retain their existing URLs and recorded bytes/metadata. They 
 - [1.0.0 hardening qualification record](security-hardening-1.0.0.md)
 - [Recorded native aggregate measurements](../../benchmarks/results/aggregates-2026-12-03.md)
 - [Experimental optimizer rollout, 2026-12-08](optimizer-rollout-2026-12-08.md)
+- [Adaptive materialization qualification, 2026-12-08](adaptive-materialization-2026-12-08.md)
 - [Raw benchmark archive](../../benchmarks/README.md)
 
 Current maturity is defined only by the [stability contract](../reference/stability.md); ongoing releases follow the [release policy](../contributing/release-policy.md). Historical reports are excluded from current product-status evaluation and website navigation.

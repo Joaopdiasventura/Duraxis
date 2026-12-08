@@ -6,44 +6,38 @@
 
 # Query planning
 
-## Experimental cost-based rollout
+## Storage-aware cost-based optimization
 
-`optimizer.strategy` explicitly enables `cost-based` ranking or `shadow` comparison.
-The default remains `rule-based`. This rollout ranks existing physical operators; segmented
-records and physical field reads are not implemented. It is not the completed adaptive
-materialization feature.
+`QueryPlanningService` owns shared resolved configuration, the bounded statistics catalog,
+collection mutation lifecycle and verified directory cache. Database and transaction queries,
+pages, aggregates and EXPLAIN share the service. Official drivers advertise automatic cost
+profiles through optional capabilities; custom drivers remain compatible with complete reads.
 
-`QueryPlanningService` owns one resolved configuration and a bounded, process-local statistics
-catalog. Database queries, pages, aggregates and explains share it with database-created
-transactions. `PlanningContext` captures the query catalog, schema signature, manifest transaction
-generation, statistics, storage profile, limits, resource scope and overlay/protection flags.
-Planning is synchronous and performs no storage I/O. Snapshot acquisition can still perform the
-normal control/manifest reads; transaction explain needs no additional reads.
+`RuleBasedPlanner.planCandidate()` constructs the same full execution pipeline for both
+planners. `AccessPathEnumerator` enumerates existing primary, secondary, set and covering paths.
+The compiler validates coverage, access policy, ordering, joins and complete logical requirements.
+Statistics are advisory. Sparse row completeness is a schema/predicate proof. Reliable baseline
+paths win equal or marginal estimated costs. Candidate/work/memory budgets bound exploration.
 
-`RuleBasedPlanner.planCandidate()` reuses the baseline's complete pipeline construction.
-Candidates retain full residual predicates, grouping and DISTINCT decisions, boundary eligibility,
-ordering and logical projections. `AccessPathEnumerator` requires row completeness before using
-a secondary index, including entity ordering and constrained compound prefixes. Statistics
-never authorize a sparse index or prove an empty result. The compiler validates each additional
-candidate before scoring. Baseline plans win equal-cost ties.
+Primary and unique lookups and proven-empty access avoid enumeration and execution diagnostic
+allocation. A narrow direct lookup still performs adaptive materialization. Planning is synchronous
+and performs no storage reads. Access ranking supports cursor continuation, pending writes and
+mandatory indexed access. Existing batched index joins retain their order and algorithm while
+costing fan-out, target access, coverage, cache reuse and intermediate memory. Locking, protected
+mutation selection and local schema changes retain Rule-Based access. Unsupported or uncertain
+estimates have explicit fallbacks. Execution errors never trigger a query restart.
 
-Initial exploration includes collection scans, primary multi/range access, secondary range/multi
-access and complete covering aggregate scans. Existing union, boundary, late materialization and
-aggregation strategies remain available through the baseline pipeline. Independent intersections,
-join alternatives and unrestricted join reordering are not enumerated. Primary/unique lookups
-and proven-empty queries retain their direct fast paths.
+Field requirements distinguish returned fields from residual predicates, ordering/cursor fields,
+JOIN keys, grouping and aggregate arguments for each alias. Entity coverage uses the same
+proofs as relational index-only access. Combined retrieval retains index values and reads only
+missing fields. Segmented records bind their directories to immutable references; selected
+payload hashes and storage versions are verified independently. Complete reads remain available
+when extra requests, format overhead, caches or wide projections make them cheaper.
 
-Mutation selection, `require-index`, protected reads, transaction overlays, joins and cursor
-continuations retain explicit Rule-Based fallbacks. No execution error triggers fallback or
-restarts a partially consumed iterator. Supplied aggregate plans must still exactly match a freshly
-reconstructed baseline or selected CBO plan, after removing optimizer diagnostics. Existing
-restrictions on other supplied plans remain in force.
-
-Candidate, work and accounted memory budgets bound additional exploration. Runtime cancellation,
-storage integrity checks, admission and query resource limits remain independent safeguards.
-Budgets do not replace the baseline's logical validation limits. See the
-[qualification report](../engineering-reports/optimizer-rollout-2026-12-08.md) for measured
-evidence and outstanding acceptance gates.
+Collection-aware summaries survive unrelated commits, decay with relevant mutations and age,
+and refresh through bounded idle maintenance. A versioned advisory cache permits reuse after
+restart without making statistics a correctness dependency. See
+[configuration, lifecycle and diagnostics](../queries/optimization.md) for operational controls.
 
 ## Rule-Based baseline
 

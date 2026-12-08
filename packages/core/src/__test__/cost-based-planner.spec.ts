@@ -76,9 +76,10 @@ async function collect<T>(rows: AsyncIterable<T>): Promise<T[]> {
 
 async function fixture(
   optimizer: OptimizerOptions = { strategy: "cost-based", storageProfile: "memory" },
+  recordFormat: "json" | "segmented" = "json",
 ) {
   const storage = new MemoryStorageDriver();
-  const db = new DuraxisDatabase({ storage, optimizer });
+  const db = new DuraxisDatabase({ storage, optimizer, recordFormat });
   await db.defineCollection(schema);
   await db.transaction(async (tx) => {
     for (let i = 0; i < 80; i++)
@@ -316,7 +317,10 @@ describe("storage-aware CBO rollout", () => {
           payload: {},
         }),
       );
-      expect((await db.explain(skew)).optimizer?.statistics).toBe("stale");
+      expect((await db.explain(skew)).optimizer?.statistics).toBe("available");
+      expect((await db.explain(skew)).optimizer?.statisticsConfidence).toBeLessThan(
+        stats.confidence,
+      );
       expect(await db.queryAll(skew)).toHaveLength(5);
     } finally {
       await db.close();
@@ -356,7 +360,7 @@ describe("storage-aware CBO rollout", () => {
           payload: {},
         });
         await tx.upsertDocument("items", { id: "021", category: "common" });
-        expect((await tx.explain(skew)).optimizer?.fallbackReason).toContain("overlay");
+        expect((await tx.explain(skew)).optimizer?.effectiveStrategy).toBe("cost-based");
         const actual = await collect(tx.query(skew));
         const context = tx.createQueryContext();
         try {
@@ -389,7 +393,8 @@ describe("storage-aware CBO rollout", () => {
       }
       await db.analyze("items");
       const explanation = await db.explain({ ...skew, accessPolicy: "require-index" });
-      expect(explanation.optimizer?.fallbackReason).toContain("indexed selection");
+      expect(explanation.optimizer?.effectiveStrategy).toBe("cost-based");
+      expect(explanation.plan.access.type).not.toBe("collection-scan");
       await expect(
         db.explain({ collection: "items", accessPolicy: "require-index" }),
       ).rejects.toThrow("Index required");
@@ -511,7 +516,7 @@ describe("storage-aware CBO rollout", () => {
       strategy: "cost-based" as const,
       materialization: { strategy: "strict" },
     };
-    expect(() => resolveOptimizerOptions(unsupported)).toThrow(
+    expect(() => Reflect.apply(resolveOptimizerOptions, undefined, [unsupported])).toThrow(
       "materialization policies are unsupported",
     );
     expect(() =>
@@ -533,79 +538,82 @@ describe("storage-aware CBO rollout", () => {
     ).toBe("monetary-cost");
   });
 
-  it("differentially qualifies seeded predicates, sparse indexes, ordering and logical projections", async () => {
-    const { db } = await fixture();
-    try {
-      await db.analyze("items");
-      let seed = 0x5eed;
-      const random = () => {
-        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-        return seed;
-      };
-      const predicates: QueryPredicate[] = [
-        { type: "comparison", field: "active", operator: "eq", value: true },
-        { type: "comparison", field: "category", operator: "eq", value: "rare" },
-        { type: "comparison", field: "score", operator: "gte", value: 3 },
-        { type: "isNull", field: "score" },
-        { type: "isMissing", field: "score" },
-        { type: "in", field: "category", values: ["common", "rare", "rare"] },
-        { type: "in", field: "$id", values: ["001", "002", "002"] },
-      ];
-      await db.transaction(async (tx) => {
-        for (let i = 0; i < 50; i++) {
-          const left = predicates[random() % predicates.length]!;
-          const right = predicates[random() % predicates.length]!;
-          const where: QueryPredicate =
-            i % 4 === 0
-              ? { type: "not", predicate: left }
-              : i % 3 === 0
-                ? { type: "or", predicates: [left, right] }
-                : { type: "and", predicates: [left, right] };
-          const query: LogicalQuery = {
-            collection: "items",
-            where,
-            projection: ["category", "score"],
-            orderBy: [{ field: "score", direction: i % 2 ? "ASC" : "DESC" }],
-            limit: 7,
-          };
-          const context = tx.createQueryContext();
-          try {
-            const reference = await collect(new ReferenceQueryExecutor().execute(context, query));
-            const baseline = new PlanCompiler().compile(
-              new RuleBasedPlanner().plan(query, context.catalog),
-              context.catalog,
-            );
-            expect(await collect(tx.query(query, baseline)), JSON.stringify(query)).toEqual(
-              reference,
-            );
-            expect(await collect(tx.query(query))).toEqual(reference);
-          } finally {
-            context.close();
+  it.each(["json", "segmented"] as const)(
+    "differentially qualifies %s predicates, sparse indexes, ordering and projections",
+    async (recordFormat) => {
+      const { db } = await fixture(undefined, recordFormat);
+      try {
+        await db.analyze("items");
+        let seed = 0x5eed;
+        const random = () => {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          return seed;
+        };
+        const predicates: QueryPredicate[] = [
+          { type: "comparison", field: "active", operator: "eq", value: true },
+          { type: "comparison", field: "category", operator: "eq", value: "rare" },
+          { type: "comparison", field: "score", operator: "gte", value: 3 },
+          { type: "isNull", field: "score" },
+          { type: "isMissing", field: "score" },
+          { type: "in", field: "category", values: ["common", "rare", "rare"] },
+          { type: "in", field: "$id", values: ["001", "002", "002"] },
+        ];
+        await db.transaction(async (tx) => {
+          for (let i = 0; i < 50; i++) {
+            const left = predicates[random() % predicates.length]!;
+            const right = predicates[random() % predicates.length]!;
+            const where: QueryPredicate =
+              i % 4 === 0
+                ? { type: "not", predicate: left }
+                : i % 3 === 0
+                  ? { type: "or", predicates: [left, right] }
+                  : { type: "and", predicates: [left, right] };
+            const query: LogicalQuery = {
+              collection: "items",
+              where,
+              projection: ["category", "score"],
+              orderBy: [{ field: "score", direction: i % 2 ? "ASC" : "DESC" }],
+              limit: 7,
+            };
+            const context = tx.createQueryContext();
+            try {
+              const reference = await collect(new ReferenceQueryExecutor().execute(context, query));
+              const baseline = new PlanCompiler().compile(
+                new RuleBasedPlanner().plan(query, context.catalog),
+                context.catalog,
+              );
+              expect(await collect(tx.query(query, baseline)), JSON.stringify(query)).toEqual(
+                reference,
+              );
+              expect(await collect(tx.query(query))).toEqual(reference);
+            } finally {
+              context.close();
+            }
           }
-        }
-        for (const query of [
-          grouped,
-          {
-            ...grouped,
-            relational: {
-              select: [{ type: "field" as const, field: "score", alias: "score" }],
-              distinct: true,
+          for (const query of [
+            grouped,
+            {
+              ...grouped,
+              relational: {
+                select: [{ type: "field" as const, field: "score", alias: "score" }],
+                distinct: true,
+              },
+              orderBy: [{ field: "score", direction: "ASC" as const }],
             },
-            orderBy: [{ field: "score", direction: "ASC" as const }],
-          },
-        ]) {
-          const context = tx.createQueryContext();
-          try {
-            expect(await tx.aggregateAll(query)).toEqual(
-              await collect(new ReferenceQueryExecutor().aggregate(context, query)),
-            );
-          } finally {
-            context.close();
+          ]) {
+            const context = tx.createQueryContext();
+            try {
+              expect(await tx.aggregateAll(query)).toEqual(
+                await collect(new ReferenceQueryExecutor().aggregate(context, query)),
+              );
+            } finally {
+              context.close();
+            }
           }
-        }
-      });
-    } finally {
-      await db.close();
-    }
-  });
+        });
+      } finally {
+        await db.close();
+      }
+    },
+  );
 });

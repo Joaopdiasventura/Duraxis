@@ -9,6 +9,15 @@ import { PlanCompiler } from "./plan-compiler.js";
 import type { PlanningContext, QueryPlanner } from "./query-planner.js";
 import { covering, rowCoverage } from "./relational-planning.js";
 import { RuleBasedPlanner } from "./rule-based-planner.js";
+import { entityCoverage, entityRequiredFields } from "./entity-coverage.js";
+import { assertIndexedAccess, IndexRequiredError } from "./access-policy.js";
+import { drivingPredicate } from "../model/join-schema.js";
+import { rootFieldName } from "./relational-planning.js";
+import {
+  estimateMaterialization,
+  type MaterializationEstimate,
+} from "./materialization-estimate.js";
+import { estimateJoinWork } from "./join-cost.js";
 
 export interface CandidateDiagnostic {
   readonly id: string;
@@ -19,6 +28,7 @@ export interface CandidateDiagnostic {
 }
 
 export interface OptimizerDiagnostics {
+  readonly materializationEstimate?: MaterializationEstimate;
   readonly requestedStrategy: OptimizerStrategy;
   readonly effectiveStrategy: "rule-based" | "cost-based";
   readonly objective: OptimizationObjective;
@@ -64,7 +74,16 @@ export class CostBasedPlanner implements QueryPlanner {
   public plan(query: LogicalQuery, context: PlanningContext): PhysicalPlan {
     context.signal?.throwIfAborted();
 
-    const baseline = this.baseline.plan(query, context.catalog, context.limits);
+    const base = this.baseline.plan(query, context.catalog, context.limits);
+
+    const baseline =
+      context.options.strategy === "cost-based" &&
+      !context.protectedSelection &&
+      !context.hasSchemaChanges &&
+      !query.lock
+        ? entityCoverage(base, query, context.catalog, context.recordFormat === 2)
+        : base;
+
     const options = context.options;
 
     if (options.strategy === "rule-based") return baseline;
@@ -124,7 +143,7 @@ export class CostBasedPlanner implements QueryPlanner {
             ? "Existing index coverage proves all execution fields and relevant rows are available"
             : materialization === "none"
               ? "Query requires no record materialization"
-              : "Stable V1 records require complete payload verification; physical field reads are unavailable",
+              : "Complete record read; execution evaluates selective retrieval when supported",
       });
 
       return Object.freeze({ ...plan, optimizer });
@@ -132,16 +151,11 @@ export class CostBasedPlanner implements QueryPlanner {
 
     const fallback = (reason: string) => diagnostic(baseline, [], "baseline", reason);
 
-    if (context.protectedSelection || query.lock || query.accessPolicy === "require-index")
+    if (context.protectedSelection || query.lock)
       return fallback("protected or indexed selection retains the Rule-Based planner");
 
-    if (context.hasPendingWrites || context.hasSchemaChanges)
+    if (context.hasSchemaChanges)
       return fallback("transaction overlay retains the Rule-Based planner");
-
-    if (query.joins?.length || query.cursor)
-      return fallback(
-        "joins and cursor continuation retain the Rule-Based planner during qualification",
-      );
 
     if (["empty", "primary-lookup", "unique-index-lookup"].includes(baseline.access.type))
       return fallback("direct lookup or proven-empty fast path");
@@ -177,14 +191,26 @@ export class CostBasedPlanner implements QueryPlanner {
 
       const accesses: AccessCandidate[] = [
         ...this.enumerator.enumerate(
-          query.relational ? { ...query, orderBy: undefined } : query,
+          {
+            ...query,
+            where: query.joins?.length
+              ? drivingPredicate(query.where, query.alias ?? query.collection)
+              : query.where,
+            orderBy: query.relational
+              ? undefined
+              : query.orderBy
+                  ?.map((o) => ({ ...o, field: rootFieldName(query, o.field) }))
+                  .filter((o) => !o.field.includes(".")),
+          },
           schema,
         ),
       ];
 
-      if (query.relational)
+      const entityFields = entityRequiredFields(query, context.catalog);
+
+      if (query.relational || entityFields)
         for (const index of schema.indexes)
-          if (covering(query, schema, index.name))
+          if (covering(query, schema, index.name, entityFields))
             accesses.push({
               access: {
                 type: "secondary-index-scan",
@@ -201,14 +227,50 @@ export class CostBasedPlanner implements QueryPlanner {
 
       if (accesses.length + 1 > options.maxCandidates) return fallback("candidate budget exceeded");
 
-      const baselineCost = estimatePlanCost(
-        baseline,
-        query,
-        statistics,
-        schema,
-        options.storageProfile,
-        options.objective,
-      );
+      const costOf = (plan: PhysicalPlan): PlanCost => {
+        const materializationOptions =
+          options.strategy === "shadow" && plan === baseline
+            ? {
+                ...options,
+                materialization: { ...options.materialization, strategy: "full-document" as const },
+              }
+            : options;
+
+        const materialization = estimateMaterialization(
+          plan,
+          query,
+          context.catalog,
+          statistics,
+          materializationOptions,
+          context.recordFormat === 2,
+          context.authenticatedRanges ?? false,
+        );
+
+        const root = estimatePlanCost(
+          plan,
+          query,
+          statistics,
+          schema,
+          options.storageProfile,
+          options.objective,
+          materialization,
+        );
+
+        return plan.joins?.length
+          ? estimatePlanCost(
+              plan,
+              query,
+              statistics,
+              schema,
+              options.storageProfile,
+              options.objective,
+              materialization,
+              estimateJoinWork(plan, root.estimatedRows, context, materialization.requirements),
+            )
+          : root;
+      };
+
+      const baselineCost = costOf(baseline);
 
       if (!validCost(baselineCost)) return fallback("non-finite baseline cost estimate");
 
@@ -251,8 +313,28 @@ export class CostBasedPlanner implements QueryPlanner {
 
           continue;
         }
+        if (query.accessPolicy === "require-index") {
+          try {
+            assertIndexedAccess(access.access);
+          } catch (error) {
+            if (!(error instanceof IndexRequiredError)) throw error;
 
-        const plan = this.baseline.planCandidate(query, context.catalog, access, context.limits);
+            candidates.push({
+              ...info,
+              rejected: "access policy prohibits unrestricted traversal",
+            });
+
+            continue;
+          }
+        }
+
+        const plan = entityCoverage(
+          this.baseline.planCandidate(query, context.catalog, access, context.limits),
+          query,
+          context.catalog,
+          context.recordFormat === 2,
+        );
+
         const fingerprint = JSON.stringify(plan.access);
 
         if (seen.has(fingerprint)) continue;
@@ -267,20 +349,17 @@ export class CostBasedPlanner implements QueryPlanner {
 
         this.compiler.compile(plan, context.catalog);
 
-        const cost = estimatePlanCost(
-          plan,
-          query,
-          statistics,
-          schema,
-          options.storageProfile,
-          options.objective,
-        );
+        const cost = costOf(plan);
 
         if (!validCost(cost)) return fallback("non-finite candidate cost estimate");
 
         candidates.push({ ...info, cost });
 
-        if (cost.totalCost < selectedCost.totalCost) {
+        if (
+          cost.totalCost < selectedCost.totalCost &&
+          cost.totalCost <
+            baselineCost.totalCost * (1 - options.minimumImprovement * (2 - cost.confidence))
+        ) {
           selected = plan;
           selectedCost = cost;
           selectedId = id;
@@ -289,7 +368,7 @@ export class CostBasedPlanner implements QueryPlanner {
 
       if (options.strategy === "shadow")
         return diagnostic(baseline, candidates, "baseline", undefined, selectedId);
-      
+
       return diagnostic(selected, candidates, selectedId);
     } finally {
       scope.close();

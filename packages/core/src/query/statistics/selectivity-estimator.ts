@@ -45,7 +45,7 @@ export function estimateSelectivity(
     const entry = field.valueCounts.find((v) => canonical(v.value) === canonical(value));
 
     return entry
-      ? entry.count / Math.max(1, statistics.recordCount)
+      ? entry.count / Math.max(1, statistics.distributionRecordCount ?? statistics.recordCount)
       : field.distinctValuesExact
         ? 0
         : Math.min(1, 1 / Math.max(1, field.distinctValues));

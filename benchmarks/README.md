@@ -1,24 +1,35 @@
 # Benchmarks
 
-## Experimental optimizer rollout
+## Storage-aware optimizer
 
 After building, run `pnpm bench optimizer`. Set `BENCH_OPTIMIZER=rule-based|cost-based|shadow`,
-`BENCH_DRIVER=memory|disk|s3-fixture`, `BENCH_SIZE`, `BENCH_REPEATS` and
-`BENCH_DOCUMENT_BYTES`. Compare strategies sequentially under identical settings. The suite
-uses deterministic data, query-local caches and one warmup per workload. It measures primary
-lookup, selective/unselective indexes, a skewed conjunction and covering grouping, including
-explicit statistics-analysis time/reads/bytes. The benchmark raises query working memory to
-256 MiB and derives document/read bounds from the configured payload size.
+`BENCH_DRIVER=memory|disk|s3-fixture`, `BENCH_SIZE`, `BENCH_REPEATS`, `BENCH_WARMUP`,
+`BENCH_WORKLOAD` and `BENCH_DOCUMENT_BYTES`. Compare strategies sequentially with identical
+settings. Automatic refresh and persistence are disabled for this controlled access-plan suite;
+explicit analysis overhead is reported separately. End-to-end EXPLAIN includes snapshot
+acquisition; optimizer planning excludes it. Historical rollout results and their regressions
+remain in `results/optimizer-rollout.json` and the dated engineering report.
 
-End-to-end explain timings include snapshot acquisition. CBO `optimizerPlanningMs` isolates
-the synchronous planner. `driverPayloadBytes` measures actual adapter payload reads, not the
-entire Disk physical envelope. S3 fixture output separately counts GET commands and physical
-response-body bytes, including its envelope. Fixtures have no real network latency or AWS
-qualification. There is no live AWS mode, physical field-read comparison, or provider price
-assumption in this suite. Keep those absent measurements distinct from zero.
+`node --expose-gc benchmarks/adaptive-materialization.mjs` compares complete reads, adaptive
+reads and a selective control across 1 KiB, 10 KiB, 100 KiB, 1 MiB and 2 MiB records;
+0.1%, 1%, 5%, 10%, 25%, 50%, 90% and 100% selected payload ratios; contiguous and fragmented
+field placement; cold directories and warm caches. `BENCH_DRIVER` chooses Memory, Disk or
+`s3-fixture`. `BENCH_SIZES`, `BENCH_REPEATS`, `BENCH_WARMUP`, `BENCH_INITIAL_WARMUP` and `BENCH_OUTPUT`
+configure the run. Artifacts identify the Core bundle and benchmark source by SHA-256.
+The selective control explicitly zeros request coefficients to measure the range alternative;
+it is a diagnostic comparison, not the production profile. Cold reads include the directory
+request; repeated reads use the same bounded directory cache. OS caches remain uncontrolled.
 
-See the [rollout qualification report](../docs/engineering-reports/optimizer-rollout-2026-12-08.md)
-for executed settings, raw evidence, regressions and remaining acceptance gates.
+The matrix records samples, p50/p95/p99, throughput, CPU, before/after process memory, accounted
+working-memory peak, actual native physical bytes/requests, directory reuse, coalesced gaps
+and write bytes. The fixture separately records actual GET commands and response bytes.
+`BENCH_LATENCY_MS` and `BENCH_BYTES_PER_MS` add explicit synthetic transport delays. They are
+simulations, never AWS measurements. `BENCH_PROFILE_JSON` supplies explicit relative coefficients
+for calibration; `BENCH_REQUEST_PRICE_USD` and `BENCH_TRANSFER_PRICE_PER_GB_USD` select an
+illustrative monetary objective without assuming provider prices. Relative profiles and supplied pricing must match the
+deployment before drawing economic conclusions. No live provider access or assumed prices
+are used. See the [qualification report](../docs/engineering-reports/adaptive-materialization-2026-12-08.md)
+for executed settings, tradeoffs and acceptance scope.
 
 Build first with `pnpm build`. Implementations remain in this directory, shared stress workloads in `scripts/stress`, and historical machine-readable measurements in `results`. Dated interpretation and baseline details are in [write-path review](../docs/engineering-reports/write-path-review-2026-12-01.md) and [security review](../docs/engineering-reports/security-review-2026-12-01.md). Historical measurements are preserved as recorded; missing metadata cannot be reconstructed reliably.
 
@@ -77,3 +88,20 @@ AWS network latency or real AWS service operations. OS caches are not forcibly f
 
 See [measured aggregation results](results/aggregates-2026-12-03.md) for the executed sizes,
 measurements, resource limits and reproducibility details.
+
+## Lifecycle, compatibility and recovery qualification
+
+`node --expose-gc benchmarks/optimizer-workloads.mjs` measures aggregate/JOIN/cursor pipelines,
+four concurrent projections, bounded analysis, relevant mutations and JSON/segmented write bytes.
+Choose `BENCH_DRIVER=memory|disk|s3-fixture`, `BENCH_REPEATS` and `BENCH_OUTPUT`. The SDK fixture
+is local. Analyses and per-record writes are measured separately from controlled query samples.
+
+`node scripts/check-segmented-compatibility.mjs` builds reference commit Core in a temporary
+directory, checks V1 compatibility and proves old-runtime V2 rejection without writes. Set
+`BENCH_COMPAT_PERF=1` for three alternating rounds of 100 KB primary lookups (800 warmups and
+400 samples/case); `BENCH_COMPAT_OUTPUT` changes the performance artifact destination.
+`BENCH_PROFILE_DIR` enables separate 100 us inspector CPU captures of measured loops. Profiling
+overhead is excluded from the ordinary timing artifact. `node scripts/check-segmented-disk-recovery.mjs`
+qualifies closed Disk backup/restore, journal replay, interrupted/resumed conversion, integrity,
+checkpoint, GC and V2 reopen in disposable directories. Neither command mutates an application
+database, publishes packages or uses cloud credentials.

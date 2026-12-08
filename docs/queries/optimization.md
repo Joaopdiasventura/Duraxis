@@ -6,83 +6,163 @@
 
 # Query optimization
 
-## Experimental cost-based configuration
+## Configuration
 
-Opt in through the existing database options. The same options pass through
-`defineDuraxisConfig({ driver, database: { optimizer: ... } })`, ORM creation, NestJS connections
-and CLI configuration resolution; there is no separate ORM or transaction optimizer setting.
+Enable the Cost-Based Optimizer through the existing database options. The same options pass
+through shared configuration, ORM, NestJS connections and CLI configuration resolution. Queries
+and transactions share one optimizer service. Rule-Based planning remains the default.
 
 ```typescript
 const database = new DuraxisDatabase({
   storage,
-  optimizer: {
-    strategy: "cost-based", // "rule-based" (default), "cost-based", or "shadow"
-    objective: "balanced",
-    storageProfile: "s3", // relative coefficients; not measured service latency or AWS prices
-    maxCandidates: 32,
-    maxPlanningWork: 16384,
-    maxPlanningBytes: 1024 * 1024,
-    maxStatisticsBytes: 1024 * 1024,
-  },
+  recordFormat: "segmented", // explicit V2 namespace admission; see compatibility below
+  optimizer: { strategy: "cost-based" },
 });
+```
 
-await database.analyze("items", {
-  maxRecords: 10000,
-  maxBytes: 16 * 1024 * 1024,
-  maxDistinctValues: 64,
+`select()` defines the logical result. Duraxis automatically chooses the most advantageous
+physical retrieval strategy according to storage characteristics, required fields, available
+indexes and estimated execution cost. Without a projection, complete entities and existing
+relationship hydration remain available. Saving a projected entity preserves unselected values
+through the existing ORM merge semantics.
+
+Official Memory, Disk and S3 drivers advertise their cost profile. `storageProfile: "auto"` is
+the default; explicit `memory`, `disk`, `s3` or custom coefficients override it. An older custom
+driver continues with complete reads and conservative Disk coefficients unless configured.
+Relative cost units are not predicted milliseconds. Objectives are `balanced`, `latency`,
+`throughput`, `memory` and `monetary-cost`. Monetary scoring requires explicit request price,
+transfer price and positive `monetaryUnitUsd`; no provider prices are assumed.
+
+## Adaptive materialization
+
+Eligible explicit entity projections and relational queries can use values directly from an
+index. Qualified relational relationship projections can also use covering target indexes.
+Entity relationship bindings retain complete targets to preserve graph hydration and raw row contracts. Coverage proves every filtering, ordering,
+JOIN, grouping and result field is available and every relevant row is represented. Sparse
+indexes and ambiguous legacy string encodings retain validation and document fallbacks.
+
+For segmented records, execution compares complete reads with authenticated directory and
+field ranges. It considers dependent request count, physical envelope bytes, field sizes,
+verification/decoding work, memory, complete-object and directory cache state, and configured
+prices. Large fields that are not needed can be left in storage. Extra requests can make one
+complete small record cheaper. Adjacent ranges coalesce only when the gap costs less than
+another request. Values already supplied by a secondary index need not be retrieved twice.
+
+`optimizer.materialization` optionally accepts `strategy: "adaptive"` (default) or
+`"full-document"`, `maxRanges` (default 8, maximum 64), and `directoryCacheBytes` (default 1 MiB).
+The directory cache is bounded, immutable-reference/version-bound and resource accounted.
+Partial buffers never enter a complete-record cache. Strict projection is unavailable and its
+configuration is rejected explicitly. Projection is a logical contract, not a promise that every
+query will transfer fewer bytes.
+
+`minimumImprovement` defaults to 0.1. Alternative access plans must improve the baseline by a
+confidence-adjusted threshold. Complete/selective comparisons also require meaningful savings.
+Primary, unique and proven-empty paths avoid enumeration; projected direct lookups still adapt
+materialization. Planning stays synchronous and performs no storage I/O. A bounded plan cache
+has not been introduced: direct-path work is bypassed and retaining plans has no demonstrated
+benefit for the measured workloads.
+
+## Statistics lifecycle
+
+Cost-based and shadow configurations automatically queue bounded sampling when statistics are
+missing, old, uncertain or sufficiently changed. Work starts outside planning when the database
+is idle, one refresh globally and one analysis per collection. Default budgets are 64 random
+samples, 8 MiB physical reads, 128 data-read attempts, 250 ms and 8 MiB working memory.
+Attempts are rate limited to once per collection per minute; age refresh defaults to five minutes
+and relevant mutation fraction to 0.2. All limits are configurable in `optimizer.statistics`.
+Busy applications can schedule explicit analysis during maintenance windows; queries continue
+with deterministic Rule-Based fallback until useful estimates are available.
+
+```typescript
+const statistics = await database.analyze("items", {
+  mode: "sample",
+  maxRecords: 128,
+  maxBytes: 8 * 1024 * 1024,
+  maxStorageRequests: 256,
+  maxDurationMs: 500,
+  maxWorkingBytes: 8 * 1024 * 1024,
   signal,
 });
+```
 
+Sampling selects random B+Tree branches and entries with inverse-probability weights, rather
+than taking an ordered prefix. Sampling is with replacement. `sampleSize` counts observed
+draws, `recordCountExact` is false, and confidence reflects effective weighted sample size.
+A read/time budget can retain completed samples and reports `samplingStopped`. Corruption and
+caller cancellation fail. Default `mode: "full"` retains bounded complete-scan semantics:
+overflow fails without installing incomplete statistics. Full scans report exact captured counts.
+
+Successful relevant commits reduce confidence and widen record-count bounds; updates count as
+possible inserts conservatively because maintenance adds no record reads. Unrelated collection
+writes retain compatible statistics. Schema signatures include index definitions. Unobserved
+remote generations reduce confidence and stop counts being described as exact. Rolled-back,
+failed and uncommitted writes never update committed summaries. Estimates never eliminate rows
+or prove coverage. `setQueryStatistics()` admits bounded, validated external estimates.
+
+Versioned summaries persist by default for cost-based/shadow configurations in a separate
+namespace advisory cache. Persistence is amortized after analysis, with no extra remote write
+per record mutation. Persisted summaries omit scalar frequencies and hash schema signatures.
+Missing, damaged or incompatible caches degrade safely; ordinary record integrity failures
+remain fatal. Reopen reuses compatible summaries and automatic refresh can replace them.
+Set `statistics: { autoAnalyze: false, persist: false }` for externally managed statistics.
+Administrative in-memory analysis results can contain scalar frequencies; avoid logging them.
+`getOptimizerMaintenanceStatus()` exposes pending work and the last maintenance failure.
+
+## Eligibility and diagnostics
+
+Cost-based access ranking supports cursor continuation, existing batched index joins, entity
+projections, pending document writes/deletes and mandatory `require-index` constraints. Join
+costs include driving rows, target cardinality, fan-out, bounded lookup-cache reuse, target
+materialization and intermediate memory. Join order and algorithms remain unchanged.
+Protected mutation selection, locking and transaction-local schema changes retain deterministic
+Rule-Based access. Missing/incompatible or low-confidence statistics and planning budget limits
+also fall back. No execution error restarts an iterator or silently changes plans.
+
+```typescript
 const explanation = await database.explain(query);
 console.log(explanation.optimizer, explanation.planningDurationMs);
 ```
 
-`analyze()` explicitly scans one captured snapshot, with bounded records, input bytes, distinct
-values and query memory. It can read one additional record to detect a record-budget overflow;
-byte limits are checked after each bounded driver response. Overflow or cancellation fails and
-does not install partial statistics. It does not run during normal planning. Returned administrative
-statistics can contain scalar values; avoid logging them when they are sensitive. Optimizer
-diagnostics contain costs and index names, without copying those values.
+EXPLAIN reports requested/effective access optimizer, selected and rejected candidates, estimates,
+confidence, savings and fallback reasons. `materializationEstimate` includes per-alias field
+requirements and complete/selective alternatives when statistics permit. `adaptive` means the
+immutable record sizes and current cache state decide during execution. These are cold-directory
+estimates, not measurements; mixed-format snapshots can choose differently for each record.
 
-Statistics include exact bounded collection counts/serialized sizes, field sizes and null/missing
-fractions, capped value frequencies, and index entry/prefix cardinalities. Long scalar values are
-excluded from frequency tracking. They remain size observations. There are no histograms,
-persisted statistics, background scans or automatic refreshes. A different schema signature or
-manifest transaction generation causes fallback, even if only another collection changed.
-Statistics disappear when the database closes. `setQueryStatistics()` can explicitly install
-compatible externally collected estimates; malformed values are rejected on admission.
+Execution `onMetrics` reports complete/projected reads, index-only execution, combined
+materialization, directory reads/hits, range requests, actual physical bytes, physical data-read attempts, coalesced gap bytes,
+fields decoded, planning duration and the last materialization reason. Database metrics report
+statistics refresh count, failures and elapsed maintenance time. Physical bytes on official
+drivers include their envelopes; custom drivers without physical counters report payload bytes.
+Snapshot/control acquisition is outside per-query-context counters. `storageReads` counts logical
+read calls; `physicalStorageRequests` uses native attempt metadata, including successful S3 retries.
+Without that optional metadata it reports logical calls. S3 advertises `maxReadAttempts` so bounded
+analysis reserves enough request/byte budget before starting a potentially retried read. Successful
+read byte counters include earlier partial retry bodies. Compare equivalent scopes.
+Never infer physical savings from the size of returned JavaScript objects.
 
-Profiles `memory`, `disk` and `s3`, or a custom `StorageCostProfile`, translate requests, byte
-transfer and CPU work into relative units. They account for page traversal/cache reuse estimates,
-document lookups, bounded request concurrency, grouping, DISTINCT and sorting. These are
-uncalibrated estimates, not latency predictions. Correlated conjunctions use the smallest marginal
-selectivity instead of multiplying independent probabilities. Unknown ranges remain uncertain.
-Estimated zero cardinality never becomes a correctness proof or an empty access operator.
+## Compatibility and operations
 
-Objectives are `balanced`, `latency`, `throughput`, `memory` and `monetary-cost`. Monetary scoring
-requires explicitly configured `requestPriceUsd`, `transferPricePerGbUsd` and a positive
-`monetaryUnitUsd`. Prices are deployment inputs, not default provider prices. No measured cloud
-savings are claimed. Runtime admission and integrity checks apply regardless of estimated cost.
+Default JSON namespaces stay V1. Explicit `recordFormat: "segmented"` admits manifest V2 on a
+successful write and writes new top-level segmented documents. Existing immutable JSON records
+remain readable in mixed snapshots. Admission is permanent even if a later writer omits the
+option. Older V1-only Core runtimes reject manifest V2 before publication. Storage envelopes,
+B+Tree pages and commit records retain their own V1 identities. This is a Core major-version
+format addition; deploy compatible runtimes and administrative tooling before admission.
 
-`shadow` evaluates alternatives and reports `shadowCandidate` while executing the Rule-Based
-plan. Explain includes candidate estimates, selected materialization, savings relative to the
-baseline estimate, confidence and fallback reasons. Planning duration is separate from the
-deterministic physical plan. See [planner architecture](../architecture/query-planner.md) for
-current eligibility restrictions.
+`convertRecords(collection, { after, maxRecords, maxBytes, signal })` atomically rewrites one
+bounded batch without changing values, defaults or generated timestamps. Persist the returned
+`continuation` only after success and resume until it is null. Concurrent changes use ordinary
+transaction validation; a failed batch publishes nothing. New writes already use V2. Conversion
+can be interrupted between batches; no automatic destructive migration occurs.
 
-## Logical and physical projection
+Checkpoint, integrity verification and supported GC follow immutable references as before.
+Closed Disk backups include the V2 objects and separate statistics cache. S3 offline
+reconstruction can omit the advisory cache and refresh it later. Rollback to an older Core
+requires logical export/reconstruction into a fresh V1 namespace with JSON writes, or restoring
+a verified pre-admission backup. Do not edit the manifest version or reuse an old runtime in
+place. Follow the existing storage ownership, recovery and backup procedures.
 
-`.select()` and Core `projection` define returned properties. This rollout can use existing
-index-only relational access or complete V1 document reads. Entity projections still fetch and
-verify complete records; the optimizer never reports their smaller returned objects as physical
-field-read savings. Projection does not change hydration or partial-entity save semantics.
-
-Physical field retrieval, segmented records, range coalescing, directory caches and strict
-physical projection are not supported in this rollout. Supplying a `materialization` policy fails
-explicitly, including through JavaScript configuration; no strict policy silently reads full payloads. A future
-adaptive materializer must compare complete and selective requests: extra remote directory/range
-requests can cost more than transferring one complete small or cached document.
-
-## Existing execution optimizations
-
-Start with restrictive predicates and an index whose equality prefix matches them. Add required grouping/projection fields when a covering key is appropriate; the planner does not blindly prefer coverage over restriction. Sparse indexes must prove relevant row coverage. Input order enables streaming grouping/deduplication. A single eligible MIN/MAX terminates at the first qualifying non-null boundary; mixed aggregates share a full traversal. Late materialization evaluates covered predicates before fetching surviving documents. EXPLAIN describes eligibility and strategy; actual metrics report entries, nodes, document reads, logical storage bytes, groups and accounted memory. Ambiguous legacy UTF-8 keys and transaction-local schema changes can require document validation. See [storage efficiency](../performance/storage-efficiency.md).
+See [physical formats](../architecture/physical-formats.md),
+[planner architecture](../architecture/query-planner.md) and
+[storage efficiency](../performance/storage-efficiency.md).

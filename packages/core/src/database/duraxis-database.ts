@@ -31,9 +31,10 @@ import {
   materialize,
   estimateBytes,
   type ResourceLimits,
+  type ResourceReservation,
   type ResourceScope,
 } from "../resources/resource-manager.js";
-import type { StorageDriver } from "@duraxis/storage";
+import { StorageError, type StorageDriver } from "@duraxis/storage";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { QueryPredicate } from "../query/model/query.js";
 
@@ -51,6 +52,7 @@ import {
   Transaction,
   TransactionState,
   TRANSACTION_COMMIT_STORAGE,
+  SCHEMA_TRANSFORMATION,
 } from "../transactions/transaction.js";
 import { StorageKeyManager } from "../security/storage-key-manager.js";
 import { RecoveryManager } from "../recovery/recovery-manager.js";
@@ -100,6 +102,8 @@ import {
 import { MutationOptions } from "../mutations/mutation.types.js";
 
 export interface DuraxisDatabaseOptions {
+  /** Explicitly admits segmented records; existing JSON records remain readable. */
+  readonly recordFormat?: "json" | "segmented";
   readonly optimizer?: OptimizerOptions;
   readonly transactions?: LockOptions & { concurrency?: TransactionConcurrency };
   readonly storage: StorageDriver;
@@ -119,6 +123,9 @@ export interface CollectionRow {
 }
 
 export interface DuraxisMetrics {
+  readonly statisticsRefreshes: number;
+  readonly statisticsRefreshFailures: number;
+  readonly statisticsMaintenanceMs: number;
   readonly mutations: Readonly<MutationMetrics>;
   readonly concurrency: Readonly<ConcurrencyMetrics>;
   readonly transactionsStarted: number;
@@ -181,6 +188,17 @@ function immutableCollection(definition: CollectionDefinition): CollectionDefini
 }
 
 export class DuraxisDatabase {
+  private statisticsLoaded = false;
+  private statisticsLoading?: Promise<void>;
+  private readonly analysisTasks = new Map<string, Promise<CollectionStatistics>>();
+  private readonly statisticsQueue = new Set<string>();
+  private readonly statisticsAttempts = new Map<string, number>();
+  private readonly maintenanceCancellation = new AbortController();
+  private maintenanceTask?: Promise<void>;
+  private pendingStatisticsPersistence = false;
+  private statisticsPersistenceRetryAt = 0;
+  private readonly maintenanceReservation;
+  private statisticsFailure?: string;
   private readonly concurrencyMetrics = createConcurrencyMetrics();
   private readonly lazyCancellations = new Set<AbortController>();
   public readonly resourceLimits: Readonly<ResourceLimits>;
@@ -193,6 +211,9 @@ export class DuraxisDatabase {
   private readonly queryPlanning: QueryPlanningService;
   private readonly planCompiler = new PlanCompiler();
   private readonly metrics = {
+    statisticsRefreshes: 0,
+    statisticsRefreshFailures: 0,
+    statisticsMaintenanceMs: 0,
     mutations: createMutationMetrics(),
     transactionsStarted: 0,
     transactionsCommitted: 0,
@@ -221,6 +242,8 @@ export class DuraxisDatabase {
   private closed = false;
 
   public constructor(private readonly options: DuraxisDatabaseOptions) {
+    if (options.recordFormat !== undefined && !["json", "segmented"].includes(options.recordFormat))
+      throw new TypeError("Invalid record format");
     if ("cursorSigningKey" in options)
       throw new TypeError("Unsupported beta cursor configuration; use cursorEncryption");
 
@@ -236,7 +259,14 @@ export class DuraxisDatabase {
 
     this.resourceLimits = resourceLimits(options.resources);
     this.resources = databaseScope(this.resourceLimits);
-    this.queryPlanning = new QueryPlanningService(options.optimizer, this.resources);
+    this.queryPlanning = new QueryPlanningService(
+      options.optimizer,
+      this.resources,
+      options.storage.capabilities?.costProfile,
+    );
+    this.maintenanceReservation = this.resources.reserve({
+      workingBytes: this.queryPlanning.options.statistics.autoAnalyze ? 65536 : 0,
+    });
 
     this.accessScope = options.accessScope ? Object.freeze({ ...options.accessScope }) : undefined;
 
@@ -351,6 +381,8 @@ export class DuraxisDatabase {
     let renewing: Promise<void> | undefined;
 
     try {
+      await this.ensureStatisticsLoaded(snapshot);
+
       tx = new Transaction(
         owner.storage,
         snapshot,
@@ -366,6 +398,7 @@ export class DuraxisDatabase {
         },
         {
           queryPlanning: this.queryPlanning,
+          requestStatistics: (collection) => this.requestStatistics(collection),
           observeConcurrency: concurrency.record,
           observeMutation: (metric, amount) => {
             this.metrics.mutations[metric] += amount;
@@ -463,7 +496,22 @@ export class DuraxisDatabase {
         tx.resources,
       );
       try {
-        await new CommitCoordinator(commitStorage, this.keys, this.storage, nodes).commit(tx);
+        const committed = await new CommitCoordinator(
+          commitStorage,
+          this.keys,
+          this.storage,
+          nodes,
+          this.options.recordFormat,
+        ).commit(tx);
+
+        if (committed)
+          this.queryPlanning.observeCommit(
+            committed.baseGeneration,
+            committed.generation,
+            committed.writes,
+            committed.catalog,
+            committed.changedCollections,
+          );
       } finally {
         nodes.dispose();
         this.metrics.commitDurationMs += performance.now() - started;
@@ -1500,6 +1548,10 @@ export class DuraxisDatabase {
 
       let unbindSignal = () => {};
 
+      const options: QueryExecutorOptions | undefined = database.isOperator(sourceOrOptions)
+        ? explicitOptions
+        : sourceOrOptions;
+
       try {
         const explicit = database.isOperator(sourceOrOptions) ? sourceOrOptions : undefined;
         const options: QueryExecutorOptions | undefined = explicit
@@ -1511,15 +1563,17 @@ export class DuraxisDatabase {
         const source =
           explicit ??
           database.planCompiler.compile(
-            database.queryPlanning.plan(query, context),
+            database.queryPlanning.plan(query, context, { diagnostics: false }),
             context.catalog,
           );
         yield* new QueryExecutor(database.queryOptions(options)).execute(context, query, source);
+        database.requestStatistics(query.collection);
       } finally {
         unbindSignal();
         database.metrics.queryDurationMs += performance.now() - started;
         context.close();
         database.finishSnapshot(snapshot);
+        options?.onMetrics?.(Object.freeze({ ...context.metrics }));
       }
     })();
 
@@ -1555,11 +1609,13 @@ export class DuraxisDatabase {
         unbindSignal = database.bindSignal(context, options?.signal);
 
         const source = database.planCompiler.compile(
-          database.queryPlanning.plan(query, context),
+          database.queryPlanning.plan(query, context, { diagnostics: false }),
           context.catalog,
         );
 
         yield* new QueryExecutor(database.queryOptions(options)).aggregate(context, query, source);
+
+        database.requestStatistics(query.collection);
       } finally {
         unbindSignal();
 
@@ -1625,9 +1681,20 @@ export class DuraxisDatabase {
 
       const source =
         explicit ??
-        this.planCompiler.compile(this.queryPlanning.plan(query, context), context.catalog);
+        this.planCompiler.compile(
+          this.queryPlanning.plan(query, context, { diagnostics: false }),
+          context.catalog,
+        );
 
-      return await new QueryExecutor(this.queryOptions(options)).page(context, query, source);
+      const result = await new QueryExecutor(this.queryOptions(options)).page(
+        context,
+        query,
+        source,
+      );
+
+      this.requestStatistics(query.collection);
+
+      return result;
     } finally {
       unbindSignal();
       this.metrics.queryDurationMs += performance.now() - started;
@@ -1692,7 +1759,105 @@ export class DuraxisDatabase {
     this.queryPlanning.setStatistics(statistics);
   }
 
-  public async analyze(
+  public async convertRecords(
+    collection: string,
+    options: {
+      readonly after?: PrimaryKeyValue;
+      readonly maxRecords?: number;
+      readonly maxBytes?: number;
+      readonly signal?: AbortSignal;
+    } = {},
+  ): Promise<{
+    readonly converted: number;
+    readonly bytes: number;
+    readonly continuation: PrimaryKeyValue | null;
+  }> {
+    if (this.options.recordFormat !== "segmented")
+      throw new Error("Record conversion requires explicit segmented format admission");
+
+    const maxRecords = options.maxRecords ?? 100;
+
+    const maxBytes =
+      options.maxBytes ??
+      Math.min(8 * 1024 * 1024, this.resourceLimits.maxTransactionWorkingBytes / 4);
+
+    if (
+      !Number.isSafeInteger(maxRecords) ||
+      maxRecords < 1 ||
+      maxRecords > 10000 ||
+      !Number.isSafeInteger(maxBytes) ||
+      maxBytes < 1
+    )
+      throw new RangeError("Invalid record conversion budget");
+
+    options.signal?.throwIfAborted();
+
+    return this.transaction(async (tx) => {
+      const rows: QueryRow[] = [];
+      const budget = this.createMaterializationBudget<QueryRow>();
+
+      let bytes = 0,
+        bounded = false;
+
+      try {
+        for await (const row of tx.query(
+          {
+            collection,
+            where:
+              options.after === undefined
+                ? undefined
+                : { type: "comparison", field: "$id", operator: "gt", value: options.after },
+            orderBy: [{ field: "$id", direction: "ASC" }],
+          },
+          { signal: options.signal },
+        )) {
+          const size = Buffer.byteLength(JSON.stringify(row.document));
+
+          if (rows.length >= maxRecords || bytes + size > maxBytes) {
+            if (!rows.length) throw new ResourceExhaustedError("conversionBytes", maxBytes);
+            bounded = true;
+            break;
+          }
+
+          budget.add(row);
+          rows.push(row);
+
+          bytes += size;
+        }
+
+        for (const row of rows) {
+          options.signal?.throwIfAborted();
+          await tx[SCHEMA_TRANSFORMATION](collection, row.id, row.document);
+        }
+
+        return { converted: rows.length, bytes, continuation: bounded ? rows.at(-1)!.id : null };
+      } finally {
+        budget.close();
+      }
+    });
+  }
+
+  public analyze(collection: string, options: AnalyzeOptions = {}): Promise<CollectionStatistics> {
+    const admission = this.resources.reserve({ queuedOperations: 1 });
+    const previous = this.analysisTasks.get(collection);
+
+    const run = () => this.analyzeSnapshot(collection, options);
+
+    const task = previous ? previous.then(run, run) : run();
+
+    this.analysisTasks.set(collection, task);
+
+    const cleanup = () => {
+      admission.release();
+      if (this.analysisTasks.get(collection) === task) this.analysisTasks.delete(collection);
+    };
+
+    task.then(cleanup, cleanup);
+
+    return task;
+  }
+
+  private async analyzeSnapshot(
     collection: string,
     options: AnalyzeOptions = {},
   ): Promise<CollectionStatistics> {
@@ -1708,12 +1873,248 @@ export class DuraxisDatabase {
 
       this.queryPlanning.setStatistics(statistics);
 
+      context.close();
+
+      options.signal?.throwIfAborted();
+
+      if (options.persist ?? this.queryPlanning.options.statistics.persist) {
+        this.pendingStatisticsPersistence = true;
+        if (!this.active.size && !this.pendingSnapshotAcquisitions) await this.persistStatistics();
+      }
+
       return statistics;
     } finally {
       unbind();
       context.close();
       this.finishSnapshot(snapshot);
     }
+  }
+
+  public getOptimizerMaintenanceStatus() {
+    return Object.freeze({
+      queuedCollections: this.statisticsQueue.size,
+      analyzingCollections: this.analysisTasks.size,
+      persistencePending: this.pendingStatisticsPersistence,
+      lastFailure: this.statisticsFailure ?? null,
+    });
+  }
+
+  private async ensureStatisticsLoaded(snapshot: Snapshot): Promise<void> {
+    if (
+      this.statisticsLoaded ||
+      this.queryPlanning.options.strategy === "rule-based" ||
+      !this.queryPlanning.options.statistics.persist
+    )
+      return;
+
+    if (this.statisticsLoading) return this.statisticsLoading;
+
+    const owner = this.owners.get(snapshot)!;
+
+    this.statisticsLoading = (async () => {
+      try {
+        const value = await owner.storage.get(this.keys.statisticsKey, {
+          maxBytes: Math.min(
+            this.queryPlanning.options.maxStatisticsBytes,
+            this.resourceLimits.maxStorageReadBytes,
+          ),
+        });
+
+        if (
+          value &&
+          this.queryPlanning.restore(
+            value.data,
+            snapshot.manifest.catalog,
+            snapshot.manifest.transactionId,
+          ) === 0
+        )
+          this.statisticsFailure = "PersistedStatistics:empty or incompatible cache";
+      } catch (error) {
+        if (!(
+          error instanceof ResourceExhaustedError ||
+          (error instanceof StorageError && ["CORRUPTION", "RESOURCE_LIMIT"].includes(error.code))
+        ))
+          throw error;
+
+        this.statisticsFailure = `PersistedStatistics:${error instanceof StorageError ? error.code : "RESOURCE_LIMIT"}`;
+        this.metrics.statisticsRefreshFailures++;
+      }
+
+      this.statisticsLoaded = true;
+    })();
+
+    try {
+      await this.statisticsLoading;
+    } finally {
+      this.statisticsLoading = undefined;
+    }
+  }
+
+  private async persistStatistics(): Promise<void> {
+    if (
+      !this.pendingStatisticsPersistence ||
+      Date.now() < this.statisticsPersistenceRetryAt ||
+      this.closed ||
+      this.active.size ||
+      this.pendingSnapshotAcquisitions
+    )
+      return;
+
+    const snapshot = await this.acquireSnapshot();
+
+    this.pendingStatisticsPersistence = false;
+
+    const owner = this.owners.get(snapshot)!;
+
+    let encoding: ResourceReservation | undefined;
+
+    try {
+      encoding = owner.scope.reserve({
+        workingBytes: this.queryPlanning.options.maxStatisticsBytes * 4,
+      });
+
+      const bytes = this.queryPlanning.serialize();
+
+      if (bytes.byteLength > this.queryPlanning.options.maxStatisticsBytes)
+        throw new ResourceExhaustedError(
+          "statisticsBytes",
+          this.queryPlanning.options.maxStatisticsBytes,
+        );
+
+      const previous = await owner.storage.get(this.keys.statisticsKey, {
+        maxBytes: Math.min(
+          this.queryPlanning.options.maxStatisticsBytes,
+          this.resourceLimits.maxStorageReadBytes,
+        ),
+      });
+
+      const result = await owner.storage.put(this.keys.statisticsKey, bytes, {
+        condition: previous
+          ? { type: "if-version", version: previous.version }
+          : { type: "if-absent" },
+      });
+
+      if (!result.success) {
+        this.pendingStatisticsPersistence = true;
+
+        this.statisticsPersistenceRetryAt =
+          Date.now() + this.queryPlanning.options.statistics.minRefreshIntervalMs;
+      } else this.statisticsPersistenceRetryAt = 0;
+    } catch (error) {
+      this.pendingStatisticsPersistence = true;
+
+      this.statisticsPersistenceRetryAt =
+        Date.now() + this.queryPlanning.options.statistics.minRefreshIntervalMs;
+
+      throw error;
+    } finally {
+      encoding?.release();
+      owner.finish();
+    }
+  }
+
+  private requestStatistics(collection: string): void {
+    if (
+      this.closed ||
+      this.queryPlanning.options.strategy === "rule-based" ||
+      !this.queryPlanning.options.statistics.autoAnalyze ||
+      !this.queryPlanning.needsRefresh(collection)
+    )
+      return;
+
+    const attempted = this.statisticsAttempts.get(collection);
+
+    if (
+      attempted !== undefined &&
+      Date.now() - attempted < this.queryPlanning.options.statistics.minRefreshIntervalMs
+    )
+      return;
+
+    if (this.statisticsQueue.size < 64) this.statisticsQueue.add(collection);
+
+    this.pumpStatistics();
+  }
+
+  private pumpStatistics(): void {
+    if (
+      this.closed ||
+      this.maintenanceTask ||
+      this.active.size ||
+      this.operations.size ||
+      this.pendingSnapshotAcquisitions ||
+      (!this.statisticsQueue.size && !this.pendingStatisticsPersistence)
+    )
+      return;
+
+    const collection = this.statisticsQueue.values().next().value;
+
+    if (collection !== undefined) this.statisticsQueue.delete(collection);
+
+    this.maintenanceTask = (async (): Promise<void> => {
+      try {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+
+        if (this.closed) return;
+
+        if (this.active.size || this.operations.size || this.pendingSnapshotAcquisitions) {
+          if (collection !== undefined) this.statisticsQueue.add(collection);
+          return;
+        }
+
+        const started = performance.now();
+
+        try {
+          if (collection !== undefined) {
+            const snapshot = await this.acquireSnapshot();
+
+            const exists = snapshot.manifest.catalog.has(collection);
+
+            this.finishSnapshot(snapshot);
+
+            if (!exists) return;
+
+            if (this.statisticsAttempts.size >= 128)
+              this.statisticsAttempts.delete(this.statisticsAttempts.keys().next().value!);
+
+            this.statisticsAttempts.set(collection, Date.now());
+
+            const options = this.queryPlanning.options.statistics;
+
+            await this.analyze(collection, {
+              mode: "sample",
+              maxRecords: options.sampleRecords,
+              maxBytes: options.maxBytes,
+              maxStorageRequests: options.maxRequests,
+              maxDurationMs: options.maxDurationMs,
+              maxWorkingBytes: options.maxWorkingBytes,
+              signal: this.maintenanceCancellation.signal,
+            });
+
+            this.metrics.statisticsRefreshes++;
+          } else await this.persistStatistics();
+        } catch (error) {
+          this.metrics.statisticsRefreshFailures++;
+
+          this.statisticsFailure =
+            error instanceof Error ? error.name : "Unknown statistics maintenance failure";
+
+          const interrupted =
+            error instanceof ResourceExhaustedError ||
+            error instanceof OperationCancelledError ||
+            this.maintenanceCancellation.signal.aborted ||
+            (error instanceof StorageError && error.code === "RESOURCE_LIMIT");
+
+          if (!interrupted)
+            this.cleanupFailures.push(new Error("Statistics maintenance failed", { cause: error }));
+        } finally {
+          this.metrics.statisticsMaintenanceMs += performance.now() - started;
+        }
+      } finally {
+        this.maintenanceTask = undefined;
+
+        if (this.statisticsQueue.size) this.pumpStatistics();
+      }
+    })();
   }
 
   public executePlan(
@@ -1759,8 +2160,19 @@ export class DuraxisDatabase {
       const unbindSignal = database.bindSignal(context, options?.signal);
 
       try {
-        const source = database.planCompiler.compile(plan, context.catalog);
+        const source = database.planCompiler.compile(
+          {
+            ...plan,
+            residualPredicate: query.where,
+            accessPolicy:
+              query.accessPolicy === "require-index" ? "require-index" : plan.accessPolicy,
+          },
+          context.catalog,
+        );
+
         const expected = database.planner.plan(query, context.catalog, context.limits);
+
+        if (!query.relational) database.queryPlanning.prepareMaterialization(query, context);
 
         if (query.relational) {
           const { optimizer: suppliedDiagnostics, ...supplied } = plan;
@@ -2306,6 +2718,7 @@ export class DuraxisDatabase {
         this.operations.delete(owner);
 
         if (!this.operations.size) for (const resolve of [...this.drainWaiters]) resolve();
+        this.pumpStatistics();
       },
       this.resourceLimits.maxStorageReadBytes,
     );
@@ -2344,6 +2757,8 @@ export class DuraxisDatabase {
       shared.snapshots.add(snapshot);
       this.owners.set(snapshot, owner);
 
+      await this.ensureStatisticsLoaded(snapshot);
+
       return snapshot;
     } catch (error) {
       owner.finish();
@@ -2369,6 +2784,11 @@ export class DuraxisDatabase {
     if (this.closePromise) return this.closePromise;
 
     this.closed = true;
+    this.maintenanceCancellation.abort(
+      new OperationCancelledError("Statistics maintenance is shutting down"),
+    );
+
+    this.statisticsQueue.clear();
 
     for (const cancellation of this.lazyCancellations)
       cancellation.abort(new Error("Database is shutting down"));
@@ -2405,7 +2825,11 @@ export class DuraxisDatabase {
           if (!this.operations.size) complete();
         });
 
+      await this.maintenanceTask;
+      await Promise.allSettled([...this.analysisTasks.values()]);
+
       this.queryPlanning.close();
+      this.maintenanceReservation.release();
 
       if (options.closeStorage) await this.storage.close?.();
 

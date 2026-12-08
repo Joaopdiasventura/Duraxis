@@ -13,3 +13,10 @@ The published documentation baseline is commit `9b44e18bc54a190914ff7667cc400ca7
 All existing 0.x packages were beta releases. The coordinated 1.0.0 release establishes the first stable public APIs and persistence baseline at V1. Beta databases/configurations/APIs have no backward compatibility guarantee. Stable storage requires fresh directories or S3 namespaces; unsupported beta representations are rejected without conversion. Public APIs follow semantic versioning from 1.0.0. The stability contract governs maturity; application guides focus on supported contracts. Node.js 24.15.0+ is required. NestJS supports aligned peer majors 10, 11 and 12; recorded aggregate consumer smoke tests cover 10.4.22, 11.2.9 and 12.6.3, with the full Nest regression suite recorded on 12.6.3.
 
 The [content manifest](../../website-context/content-manifest.json) records each baseline package version, engine and peer constraints. No single framework version is inferred. The [stable persistence contract](../architecture/physical-formats.md) gives each format family its V1 identity. Future incompatible formats require explicit increments and deliberate documented migration procedures. The catalog retains versions at its documented baseline; it is not a live registry index. The baseline is a published stable release. Do not downgrade a database merely because an earlier package can be installed.
+
+Core's segmented-record delivery adds manifest V2 under explicit `recordFormat: "segmented"`
+admission and carries a major-version Changeset. New Core reads existing stable V1 JSON records
+and mixed-format V2 snapshots. Older V1-only Core rejects V2 and must not share an admitted
+namespace. Default JSON writes preserve V1 until admission. Storage envelope formats remain V1.
+Read the [conversion and rollback contract](../queries/optimization.md#compatibility-and-operations)
+before admission; no destructive automatic migration or in-place version downgrade is supported.

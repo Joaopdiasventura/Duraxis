@@ -19,6 +19,15 @@ export interface IndexStatistics {
 }
 
 export interface CollectionStatistics {
+  readonly samplingStopped?: string;
+  readonly analyzedGeneration?: string;
+  readonly distributionRecordCount?: number;
+  readonly recordCountLowerBound?: number;
+  readonly recordCountUpperBound?: number;
+  readonly analyzedAt?: number;
+  readonly recordCountExact?: boolean;
+  readonly mutationCount?: number;
+  readonly revision?: number;
   readonly collection: string;
   readonly schemaSignature: string;
   readonly generation: string;
@@ -32,6 +41,12 @@ export interface CollectionStatistics {
 }
 
 export interface AnalyzeOptions {
+  readonly persist?: boolean;
+  readonly mode?: "full" | "sample";
+  readonly maxDurationMs?: number;
+  readonly maxStorageRequests?: number;
+  readonly maxWorkingBytes?: number;
+  readonly seed?: number;
   readonly maxRecords?: number;
   readonly maxBytes?: number;
   readonly maxDistinctValues?: number;

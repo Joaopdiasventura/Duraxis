@@ -10,6 +10,11 @@ Duraxis brings a transactional database engine, type-safe ORM, native query exec
 
 Duraxis 1.0.0 is stable and generally available. All nine public packages follow Semantic Versioning, with stable V1 persistence formats. The [stability contract](docs/reference/stability.md) defines supported public scope. Memory, Disk and Amazon S3 are stable backends; S3 supports one owning runtime per namespace with concurrent requests and transactions. Shared-engine S3 requires explicit experimental opt-in, and destructive S3 GC is unsupported.
 
+Storage-aware cost-based optimization supports automatic statistics maintenance and adaptive
+complete, projected, index-only and combined retrieval. Explicit segmented-record admission
+enables authenticated physical projection; default JSON storage stays V1. See
+[configuration and format compatibility](docs/queries/optimization.md).
+
 ## Why Duraxis
 
 - **Keep business changes coherent.** Consistent snapshots, dependency validation and conditional publication connect documents, indexes and schema changes.

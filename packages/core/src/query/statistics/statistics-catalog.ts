@@ -1,5 +1,6 @@
 import {
   estimateBytes,
+  ResourceExhaustedError,
   ResourceScope,
   type ResourceReservation,
 } from "../../resources/resource-manager.js";
@@ -41,9 +42,22 @@ export class StatisticsCatalog {
       ![value.recordCount, value.sampleSize].every((n) => Number.isSafeInteger(n) && n >= 0) ||
       ![value.totalRecordBytes, value.averageRecordBytes, value.confidence].every(finite) ||
       value.confidence > 1 ||
-      value.sampleSize > value.recordCount ||
+      [
+        value.analyzedAt,
+        value.mutationCount,
+        value.revision,
+        value.distributionRecordCount,
+        value.recordCountLowerBound,
+        value.recordCountUpperBound,
+      ].some((n) => n !== undefined && (!Number.isSafeInteger(n) || n < 0)) ||
+      (value.recordCountExact !== undefined && typeof value.recordCountExact !== "boolean") ||
+      (value.recordCountExact !== false && value.sampleSize > value.recordCount) ||
       !Array.isArray(value.fields) ||
       !Array.isArray(value.indexes) ||
+      value.fields.length > 256 ||
+      value.indexes.length > 128 ||
+      new Set(value.fields.map((f) => f.field)).size !== value.fields.length ||
+      new Set(value.indexes.map((i) => i.index)).size !== value.indexes.length ||
       value.fields.some(
         (f) =>
           typeof f.field !== "string" ||
@@ -89,7 +103,10 @@ export class StatisticsCatalog {
       })),
     };
 
-    bytes = Math.max(bytes, estimateBytes(captured, this.maximumBytes, 16));
+    bytes = Math.max(bytes, estimateBytes(captured, this.maximumBytes, 16)) + 512;
+
+    if (bytes > this.maximumBytes)
+      throw new ResourceExhaustedError("statisticsBytes", this.maximumBytes);
 
     const previous = this.entries.get(value.collection);
     const evicted: string[] = [];
@@ -116,6 +133,10 @@ export class StatisticsCatalog {
 
   public get(collection: string): CollectionStatistics | undefined {
     return this.entries.get(collection)?.value;
+  }
+
+  public values(): readonly CollectionStatistics[] {
+    return [...this.entries.values()].map((e) => e.value);
   }
 
   public clear(): void {
