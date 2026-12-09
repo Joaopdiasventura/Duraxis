@@ -3649,3 +3649,15 @@ function validateQuery(
   limits?: { readonly maxPredicateDepth: number; readonly maxPredicateNodes: number },
 ): CollectionDefinition;
 ```
+
+## verifyOfflineRecovery
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/recovery/offline-recovery.ts).
+
+```ts
+function verifyOfflineRecovery(
+  storage: StorageDriver,
+  options?: Omit<DuraxisDatabaseOptions, "storage">,
+  signal?: AbortSignal,
+): Promise<void>;
+```

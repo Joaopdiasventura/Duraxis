@@ -19,15 +19,18 @@ export async function runCLI(args: readonly string[], io: CLIIO = {}): Promise<n
   const error = io.error ?? console.error;
   let json = args.includes("--json");
   let migrationCommand = false;
+  let ownershipCommand = false;
   const controller = new AbortController();
   const interrupt = () => controller.abort(new Error("Operation cancelled"));
   process.once("SIGINT", interrupt);
+  process.once("SIGTERM", interrupt);
   const context = {
     ...io,
     signal: io.signal ? AbortSignal.any([io.signal, controller.signal]) : controller.signal,
   };
   try {
     const parsed = parseCommand(args);
+    ownershipCommand = parsed.definition.name.startsWith("ownership:");
     json = parsed.values.json ?? false;
     if (parsed.values.help || parsed.definition.handler === "help") {
       const target =
@@ -102,7 +105,13 @@ export async function runCLI(args: readonly string[], io: CLIIO = {}): Promise<n
                 ? "CLEANUP_FAILED"
                 : context.signal.aborted
                   ? "CANCELLED"
-                  : "COMMAND_FAILED",
+                  : ownershipCommand &&
+                      cause &&
+                      typeof cause === "object" &&
+                      "code" in cause &&
+                      typeof cause.code === "string"
+                    ? cause.code
+                    : "COMMAND_FAILED",
               message,
             },
           })
@@ -111,5 +120,6 @@ export async function runCLI(args: readonly string[], io: CLIIO = {}): Promise<n
     return 1;
   } finally {
     process.removeListener("SIGINT", interrupt);
+    process.removeListener("SIGTERM", interrupt);
   }
 }

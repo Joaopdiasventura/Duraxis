@@ -449,3 +449,11 @@ class UnsupportedTransactionTimeoutError extends DuraxisNestError {
   constructor();
 }
 ```
+
+## withDuraxisBootstrap
+
+Engine/extension or supporting type. [Declaration](../../packages/nestjs/src/duraxis.bootstrap.ts).
+
+```ts
+function withDuraxisBootstrap<T>(callback: () => Promise<T>): Promise<T>;
+```

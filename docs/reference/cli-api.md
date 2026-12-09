@@ -48,6 +48,8 @@ Engine/extension or supporting type. [Declaration](../../packages/cli/src/config
 ```ts
 export interface DuraxisConnectionConfig {
   readonly settings?: unknown;
+  readonly databaseOptions?: Omit<DuraxisDatabaseOptions, "storage">;
+  readonly createStorage?: () => Promise<DuraxisDatabaseOptions["storage"]>;
   readonly moduleFormat?: "esm" | "cjs";
   readonly entities?:
     readonly EntityClass[] | (() => readonly EntityClass[] | Promise<readonly EntityClass[]>);
