@@ -4,6 +4,7 @@ import type { ProcessRunner } from "./dependencies/package-manager.js";
 import type { Prompt } from "./terminal/prompts.js";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { ownershipFailure } from "./commands/ownership-error.js";
 export interface CLIIO {
   readonly cwd?: string;
   readonly out?: (message: string) => void;
@@ -87,6 +88,11 @@ export async function runCLI(args: readonly string[], io: CLIIO = {}): Promise<n
       ? 1
       : 0;
   } catch (cause) {
+    if (ownershipCommand) {
+      const failure = ownershipFailure(cause, context.signal.aborted);
+      error(json ? JSON.stringify({ error: failure }) : failure.message);
+      return 1;
+    }
     const cleanupFailed = cause instanceof Error && cause.name === "DuraxisMigrationCleanupError";
     const message = cleanupFailed
       ? "Migration database cleanup failed; inspect storage health and migration status before retrying"

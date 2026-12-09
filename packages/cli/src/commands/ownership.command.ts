@@ -4,6 +4,7 @@ import { verifyOfflineRecovery, type DuraxisDatabaseOptions } from "@duraxis/cor
 import type { ParsedCommand } from "../registry/argument-parser.js";
 import type { CLIIO } from "../cli.js";
 import { loadConfig } from "../config.js";
+import { ownershipFailure } from "./ownership-error.js";
 
 type Storage = DuraxisDatabaseOptions["storage"];
 interface Administrator {
@@ -26,14 +27,19 @@ export async function administerOwnership(parsed: ParsedCommand, io: CLIIO): Pro
   const { values, definition } = parsed;
   const recovery = definition.name === "ownership:recover";
   if (recovery && values["dry-run"] && (values["yes"] || values["confirm-offline"]))
-    throw new Error("Dry-run does not accept mutation confirmation flags");
+    throw Object.assign(new Error("Dry-run does not accept mutation confirmation flags"), {
+      code: "INVALID_DRY_RUN",
+    });
   if (
     recovery &&
     !values["dry-run"] &&
     (!values["expected-version"] || !values["confirm-offline"] || !values.yes)
   )
-    throw new Error(
-      "Recovery requires --expected-version, --confirm-offline and --yes. Confirm the previous runtime is stopped, isolated, prevented from restarting and has no outstanding writes.",
+    throw Object.assign(
+      new Error(
+        "Recovery requires --expected-version, --confirm-offline and --yes. Confirm the previous runtime is stopped, isolated, prevented from restarting and has no outstanding writes.",
+      ),
+      { code: "MISSING_CONFIRMATION" },
     );
   io.signal?.throwIfAborted();
   let storage: Storage | undefined;
@@ -102,33 +108,8 @@ export async function administerOwnership(parsed: ParsedCommand, io: CLIIO): Pro
     return { state: "released", namespace: observed.namespace, recovered: true };
   } catch (cause) {
     failure = cause;
-    // Configuration and provider errors may contain credentials. Keep diagnostics bounded.
-    const candidate =
-      cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
-    const code =
-      typeof candidate === "string" &&
-      [
-        "OWNERSHIP_CONFLICT",
-        "CORRUPTION",
-        "OUTCOME_UNKNOWN",
-        "ACCESS_DENIED",
-        "RESOURCE_LIMIT",
-        "UNAVAILABLE",
-        "TIMEOUT",
-        "CLOSED",
-        "UNSUPPORTED_DRIVER",
-      ].includes(candidate)
-        ? candidate
-        : "COMMAND_FAILED";
-    throw Object.assign(
-      new Error(
-        code === "UNSUPPORTED_DRIVER"
-          ? "Ownership administration requires a directly configured S3 driver factory. Memory, Disk, custom and unresolved factories are unsupported; inspect ownership again and review configuration."
-          : `Offline ownership administration failed (${code}); inspect ownership again. Do not retry an ambiguous mutation without establishing quiescence and verifying integrity. Use namespace reconstruction if verification fails.`,
-        { cause },
-      ),
-      { code },
-    );
+    const diagnostic = ownershipFailure(cause, io.signal?.aborted === true);
+    throw Object.assign(new Error(diagnostic.message, { cause }), { code: diagnostic.code });
   } finally {
     const results = await Promise.allSettled([admin?.close(), storage?.close?.()]);
     const cleanup = results.flatMap((result) =>
@@ -136,13 +117,14 @@ export async function administerOwnership(parsed: ParsedCommand, io: CLIIO): Pro
     );
     if (cleanup.length) {
       const cause = failure === undefined ? cleanup : [failure, ...cleanup];
-      throw Object.assign(
-        new Error(
-          "Ownership administration cleanup failed; inspect storage health before retrying",
-          { cause: new AggregateError(cause, "Administration and cleanup failed") },
-        ),
+      const aggregate = Object.assign(
+        new AggregateError(cause, "Administration and cleanup failed"),
         { code: "CLEANUP_FAILED" },
       );
+      const diagnostic = ownershipFailure(aggregate, io.signal?.aborted === true);
+      throw Object.assign(new Error(diagnostic.message, { cause: aggregate }), {
+        code: diagnostic.code,
+      });
     }
   }
 }

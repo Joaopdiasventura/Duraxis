@@ -68,6 +68,13 @@ again with a new administrator and repeat backup/integrity/outcome verification 
 whether a new explicit action is safe. A `released` status is evidence about that record only;
 it does not establish storage quiescence or resolve an uncertain business transaction.
 
+CLI failure precedence is `CLEANUP_FAILED`, `OUTCOME_UNKNOWN`, `CANCELLED`, recognized storage
+errors, then `COMMAND_FAILED`, identically for JSON and human output. Cleanup failure diagnostics
+explicitly retain any unknown mutation outcome. Cancellation stops read-only validation and new
+publication admission; an admitted conditional publication finishes within its existing request
+deadline. A confirmed successful publication remains successful even if cancellation arrives later.
+Administrative close drains admitted work, including rejected operations, and is idempotent.
+
 Always await `database.close({ closeStorage: true })`, `orm.close()` with owned storage, or the
 Nest application's close lifecycle. S3 drains admitted operations before conditional release and
 retains ownership after an ambiguous mutation even if later operations succeed. Use Nest's

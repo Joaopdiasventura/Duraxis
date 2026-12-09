@@ -1019,13 +1019,10 @@ export class S3OwnershipRecovery {
 
     this.#pending.add(pending);
 
-    void (async () => {
-      try {
-        await pending;
-      } finally {
-        this.#pending.delete(pending);
-      }
-    })();
+    const cleanup = () => {
+      this.#pending.delete(pending);
+    };
+    void pending.then(cleanup, cleanup);
 
     return pending;
   }
