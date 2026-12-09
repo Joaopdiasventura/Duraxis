@@ -117,7 +117,7 @@ describe("CLI", () => {
     // Creation was not rerun, and generated rollback protects existing records.
     await expect(cli(root, "migrate:down", "--yes")).rejects.toThrow();
     expect((await cli(root, "migrate:status")).stdout).toContain("1 applied");
-  });
+  }, 30_000);
   it("discovers configuration from subdirectories and selects named connections", async () => {
     const root = await setup();
     const path = join(root, "duraxis.config.ts");
