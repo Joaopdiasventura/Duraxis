@@ -85,11 +85,11 @@ const resources = {
   maxQueryWorkingBytes: 128 * 1024 * 1024,
   maxTransactionWorkingBytes: 256 * 1024 * 1024,
 };
-function database(mode, namespace, admission = false) {
+function database(mode, namespace, writeSegmented = false) {
   return new DuraxisDatabase({
     storage,
     namespace,
-    recordFormat: admission ? "segmented" : undefined,
+    recordFormat: writeSegmented ? "segmented" : undefined,
     resources,
     optimizer: {
       strategy: "cost-based",
@@ -171,6 +171,9 @@ try {
               requests = [],
               projected = [],
               full = [],
+              fallbacks = [],
+              physicalRequests = [],
+              rangeRequests = [],
               directoryHits = [],
               gaps = [];
             let cold;
@@ -202,6 +205,9 @@ try {
               projected.push(metrics.projectedDocumentReads);
               full.push(metrics.fullDocumentReads);
               directoryHits.push(metrics.directoryCacheHits);
+              fallbacks.push(metrics.materializationFallbacks ?? 0);
+              physicalRequests.push(metrics.physicalStorageRequests ?? metrics.storageReads);
+              rangeRequests.push(metrics.rangeRequests ?? 0);
               gaps.push(metrics.coalescedBytes);
             }
             const cpuDelta = process.cpuUsage(cpu),
@@ -218,6 +224,9 @@ try {
               requestsPerQuery: requests.reduce((a, b) => a + b) / repeats,
               projectedReads: projected.reduce((a, b) => a + b),
               fullReads: full.reduce((a, b) => a + b),
+              materializationFallbacks: fallbacks.reduce((a, b) => a + b),
+              physicalRequestsPerQuery: physicalRequests.reduce((a, b) => a + b) / repeats,
+              rangeRequestsPerQuery: rangeRequests.reduce((a, b) => a + b) / repeats,
               directoryHits: directoryHits.reduce((a, b) => a + b),
               gapBytes: gaps.reduce((a, b) => a + b),
               cpuMicros: cpuDelta.user + cpuDelta.system,
@@ -229,6 +238,8 @@ try {
                 physicalBytes: cold.metrics.physicalBytesRead,
                 requests: cold.metrics.storageReads,
                 reason: cold.metrics.lastMaterializationReason,
+                directoryReads: cold.metrics.directoryReads,
+                materializationFallbacks: cold.metrics.materializationFallbacks,
               },
               ...(driver === "s3-fixture"
                 ? {

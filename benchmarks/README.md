@@ -10,6 +10,30 @@ explicit analysis overhead is reported separately. End-to-end EXPLAIN includes s
 acquisition; optimizer planning excludes it. Historical rollout results and their regressions
 remain in `results/optimizer-rollout.json` and the dated engineering report.
 
+`node --expose-gc benchmarks/stabilization.mjs` compiles the four optimizer delivery baselines
+in disposable directories and reuses these suites sequentially against the built working tree.
+It writes `results/stabilization-qualification.json`, including actual bundle hashes, latency
+samples, CPU, process memory samples, resource peaks, physical I/O and materialization counters.
+Defaults are 80 optimizer records, 20 samples, 10 warmups and adaptive sizes 1 KiB, 100 KiB and
+1 MiB. `BENCH_REPEATS`, `BENCH_WARMUP`, `BENCH_SIZES`, `BENCH_COMMITS`, `BENCH_SUITES` and
+`BENCH_OUTPUT` select reproducible subsets. Historical Core bundles share current storage
+drivers. Pre-adaptive commits run supported JSON configurations; segmented execution at
+`a59d69c` used manifest V2 and is historical evidence only. The V1 comparison uses `32befd8`.
+Pipeline runs include segmented and mixed snapshots, writer changes and refresh after mutations;
+`BENCH_MIXED=1` also selects mixed snapshots when invoking `optimizer-workloads.mjs` directly.
+Short-run tail percentiles are descriptive, and SDK fixture results are local measurements.
+
+The recorded [stabilization qualification](results/stabilization-qualification.json) contains
+75 runs and 2,122 measured cases; the [summary](results/stabilization-summary.json) retains all
+comparisons. Across 864 matched adaptive cases, requests and bytes were unchanged; median
+p50 ratios by driver/profile were 0.97–1.03 versus `32befd8`. Individual short-run cases reached
+1.80x and remain in the data. A 25.9% JSON/Rule-Based S3 fixture slowdown did not reproduce in
+[three alternating follow-up rounds](results/stabilization-followups.json) of 100 samples:
+median round p50 was 2.110 ms before and 1.892 ms after, with five requests and 110,620 bytes
+in both implementations. Early optimizer baselines shared the host with validation; avoid
+interpreting their apparent speedups as isolated code effects. No universal CBO speedup or
+live AWS result is claimed.
+
 `node --expose-gc benchmarks/adaptive-materialization.mjs` compares complete reads, adaptive
 reads and a selective control across 1 KiB, 10 KiB, 100 KiB, 1 MiB and 2 MiB records;
 0.1%, 1%, 5%, 10%, 25%, 50%, 90% and 100% selected payload ratios; contiguous and fragmented

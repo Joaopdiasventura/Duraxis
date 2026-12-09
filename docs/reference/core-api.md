@@ -414,6 +414,7 @@ export interface CollectionStatistics {
   readonly samplingStopped?: string;
   readonly analyzedGeneration?: string;
   readonly distributionRecordCount?: number;
+  /** Deterministic only for an exact base count with compatible, known mutation history. */
   readonly recordCountLowerBound?: number;
   readonly recordCountUpperBound?: number;
   readonly analyzedAt?: number;
@@ -427,6 +428,7 @@ export interface CollectionStatistics {
   readonly totalRecordBytes: number;
   readonly averageRecordBytes: number;
   readonly sampleSize: number;
+  /** Advisory confidence; effective captured values include mutation, age and history penalties. */
   readonly confidence: number;
   readonly fields: readonly FieldStatistics[];
   readonly indexes: readonly IndexStatistics[];
@@ -2119,10 +2121,10 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface PlanningContext {
+  /** @deprecated Manifest format does not describe document encoding. Ignored by planners. */
+  readonly recordFormat?: 1;
   readonly authenticatedRanges?: boolean;
   readonly collectionStatistics?: ReadonlyMap<string, CollectionStatistics>;
-  /** Retained for caller compatibility; record encoding is identified per immutable reference. */
-  readonly recordFormat?: 1 | 2;
   readonly catalog: ReadonlyMap<string, CollectionDefinition>;
   readonly generation: string;
   readonly schemaSignature: string;
@@ -2205,7 +2207,10 @@ class PrimaryIndex {
     metrics?: ScanMetrics,
   ): Promise<string | null>;
   prepare(root: string | null, changes: ReadonlyMap<string, string | null>): Promise<string | null>;
-  readObject(ref: string, options?: { readonly maxBytes?: number }): Promise<Uint8Array>;
+  readObject(
+    ref: string,
+    options?: { readonly maxBytes?: number; readonly document?: boolean },
+  ): Promise<Uint8Array>;
   referencesMany(
     manifest: Manifest,
     logicalKeys: readonly string[],

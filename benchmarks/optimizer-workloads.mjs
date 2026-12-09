@@ -8,6 +8,7 @@ import { MemoryStorageDriver } from "../packages/storage-memory/dist/index.js";
 
 const driver = process.env.BENCH_DRIVER ?? "memory";
 const repeats = Number(process.env.BENCH_REPEATS ?? 40);
+const mixed = process.env.BENCH_MIXED === "1";
 let storage, directory, restore;
 if (driver === "memory") storage = new MemoryStorageDriver();
 else if (driver === "disk") {
@@ -74,14 +75,15 @@ try {
     });
     await db.close();
   }
-  db = new DuraxisDatabase({
+  const workloadOptions = {
     storage,
     namespace: "workloads",
     recordFormat: "segmented",
     resources,
     optimizer,
     cursorEncryption: { activeKeyId: "bench", keys: { bench: new Uint8Array(32).fill(3) } },
-  });
+  };
+  db = new DuraxisDatabase(workloadOptions);
   await db.defineCollection(scalarSchema);
   await db.defineCollection({
     name: "children",
@@ -115,6 +117,22 @@ try {
           });
       }
     });
+  if (mixed) {
+    await db.close();
+    const jsonWriter = new DuraxisDatabase({
+      storage,
+      namespace: "workloads",
+      recordFormat: "json",
+      resources,
+    });
+    try {
+      for (let id = 0; id < 64; id += 2)
+        await jsonWriter.transaction((tx) => tx.updateDocument("items", id, { group: id % 4 }));
+    } finally {
+      await jsonWriter.close();
+    }
+    db = new DuraxisDatabase(workloadOptions);
+  }
   const analysisBefore = storage.getMetrics(),
     analysisStarted = performance.now();
   const statistics = await db.analyze("items", {
@@ -191,7 +209,15 @@ try {
     ],
     [
       "four-concurrent-projections",
-      (options) => Promise.all(Array.from({ length: 4 }, () => db.queryAll(primary, options))),
+      (options) =>
+        Promise.all(
+          Array.from({ length: 4 }, (_, i) =>
+            db.queryAll(
+              mixed ? { ...primary, where: { ...primary.where, value: 4 + (i % 2) } } : primary,
+              options,
+            ),
+          ),
+        ),
     ],
   ];
   const percentile = (a, p) => [...a].sort((x, y) => x - y)[Math.ceil(a.length * p) - 1];
@@ -240,11 +266,29 @@ try {
     confidenceAfter: (await db.explain(selected)).optimizer.statisticsConfidence,
     statistics: (await db.explain(selected)).optimizer.statistics,
   };
+  const refreshStarted = performance.now();
+  const refreshBefore = storage.getMetrics();
+  await db.analyze("items", {
+    mode: "sample",
+    maxRecords: 64,
+    maxBytes: 8 * 1024 * 1024,
+    persist: true,
+  });
+  const refreshAfter = storage.getMetrics();
+  const refresh = {
+    elapsedMs: performance.now() - refreshStarted,
+    requests: refreshAfter.reads - refreshBefore.reads,
+    writes: refreshAfter.writes - refreshBefore.writes,
+    confidence: (await db.explain(selected)).optimizer.statisticsConfidence,
+    maintenance: db.getOptimizerMaintenanceStatus(),
+  };
   const output = {
     runtime: process.version,
     driver,
     provider:
       driver === "s3-fixture" ? "Local SDK fixture with no synthetic latency; not AWS" : driver,
+    recordEncodings: mixed ? "mixed-json-segmented" : "segmented",
+    refresh,
     formatWrites,
     analysis,
     results,

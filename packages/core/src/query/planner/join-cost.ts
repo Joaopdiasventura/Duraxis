@@ -1,16 +1,10 @@
 import { indexFields } from "../../catalog/collection-schema.js";
 import type { PhysicalPlan } from "./physical-plan.js";
 import type { PlanningContext } from "./query-planner.js";
-import type { FieldRequirements } from "./field-requirements.js";
 import { materializationCost } from "./materialization-cost.js";
 import type { JoinCostEstimate } from "./cost-model.js";
 
-export function estimateJoinWork(
-  plan: PhysicalPlan,
-  inputRows: number,
-  context: PlanningContext,
-  requirements: readonly FieldRequirements[],
-) {
+export function estimateJoinWork(plan: PhysicalPlan, inputRows: number, context: PlanningContext) {
   let rows = inputRows,
     requests = 0,
     bytes = 0,
@@ -49,48 +43,12 @@ export function estimateJoinWork(
 
     const targetRows = calls * fanout;
 
-    const fields = requirements.find((r) => r.alias === join.alias);
-
     const fullBytes = stats?.averageRecordBytes || 1024;
-
-    const projectedBytes =
-      fields?.fields.reduce(
-        (n, f) => n + (stats?.fields.find((s) => s.field === f)?.averageBytes ?? 128),
-        0,
-      ) ?? fullBytes;
-
-    const directory = 64 + (stats?.fields.length ?? 4) * 160;
-
-    const rangeRequests =
-      1 + Math.min(fields?.fields.length ?? 1, context.options.materialization.maxRanges);
-
-    const whole = materializationCost(
-      "full-document",
-      1,
-      fullBytes + directory,
-      profile,
-      context.options.objective,
-    );
-
-    const selective = materializationCost(
-      "projected-record",
-      rangeRequests,
-      projectedBytes + directory,
-      profile,
-      context.options.objective,
-    );
-
-    const partial =
-      context.authenticatedRanges &&
-      !fields?.requiresFullDocument &&
-      context.options.materialization.strategy !== "full-document" &&
-      selective.totalCost < whole.totalCost * (1 - context.options.minimumImprovement);
 
     const documentBytes = join.indexOnly
       ? 0
-      : partial
-        ? selective.physicalBytesRead
-        : whole.physicalBytesRead;
+      : materializationCost("full-document", 1, fullBytes, profile, context.options.objective)
+          .physicalBytesRead;
 
     const pages =
       calls * height +
@@ -101,12 +59,12 @@ export function estimateJoinWork(
       inputRows: rows,
       fanout,
       targetLookups: calls,
-      storageRequests: pages + (join.indexOnly ? 0 : targetRows * (partial ? rangeRequests : 1)),
+      storageRequests: pages + (join.indexOnly ? 0 : targetRows),
       physicalBytesRead: pages * profile.pageBytes + targetRows * documentBytes,
       confidence: stats?.confidence ?? 0.2,
     });
 
-    requests += pages + (join.indexOnly ? 0 : targetRows * (partial ? rangeRequests : 1));
+    requests += pages + (join.indexOnly ? 0 : targetRows);
 
     bytes += pages * profile.pageBytes + targetRows * documentBytes;
 

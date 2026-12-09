@@ -144,9 +144,11 @@ it("combines index values with authenticated field reads without fetching indexe
     expect(metrics?.combinedMaterializations).toBe(6);
     expect(metrics?.fieldsDecoded).toBe(6);
     expect(metrics?.physicalBytesRead).toBeLessThan(50000);
-    expect((await db.explain(query)).optimizer?.materializationEstimate?.alternatives).toHaveLength(
-      2,
-    );
+    const estimate = (await db.explain(query)).optimizer?.materializationEstimate;
+    expect(estimate?.strategy).toBe("adaptive");
+    expect(estimate?.alternatives.map((alternative) => alternative.strategy)).toEqual([
+      "full-document",
+    ]);
   } finally {
     await db.close();
   }

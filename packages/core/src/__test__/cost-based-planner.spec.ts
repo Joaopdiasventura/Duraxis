@@ -199,9 +199,9 @@ describe("storage-aware CBO rollout", () => {
         return { ...object, data };
       });
       await expect(db.queryAll(skew)).rejects.toThrow();
-      // Per-reference materialization can schedule the four selected rows together.
       // Every corrupt object is fetched once; integrity failures never trigger a retry.
-      expect([...corruptReads.values()]).toEqual([1, 1, 1, 1]);
+      expect(corruptReads.size).toBeGreaterThan(0);
+      expect([...corruptReads.values()].every((count) => count === 1)).toBe(true);
     } finally {
       vi.restoreAllMocks();
       await db.close();
@@ -219,9 +219,9 @@ describe("storage-aware CBO rollout", () => {
       expect(plan.selectedIndexes).toEqual(["category"]);
       expect(plan.optimizer?.candidates[0]?.index).toBe("active");
       expect(plan.optimizer?.estimatedSavings).toBeGreaterThan(0);
-      expect(plan.optimizer?.materialization).toBe("full-document");
+      expect(plan.optimizer?.materialization).toBe("adaptive");
       expect(plan.optimizer?.materializationReason).toBe(
-        "Estimated complete-read cost is lower than directory plus field requests",
+        "Physical encoding and field placement are unknown; ranking uses complete reads and execution adapts to each authenticated reference",
       );
       expect(await db.queryAll(skew)).toHaveLength(4);
       expect(

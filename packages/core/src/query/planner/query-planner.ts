@@ -11,7 +11,6 @@ import type { PhysicalPlan } from "./physical-plan.js";
 export interface PlanningContext {
   readonly authenticatedRanges?: boolean;
   readonly collectionStatistics?: ReadonlyMap<string, CollectionStatistics>;
-  readonly recordFormat?: 1;
   readonly catalog: ReadonlyMap<string, CollectionDefinition>;
   readonly generation: string;
   readonly schemaSignature: string;

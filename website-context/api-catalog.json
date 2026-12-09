@@ -14,7 +14,7 @@
     "packages/core/src/query/planner/access-path-enumerator.ts": "1e81b83e25712264632fb596e7092bd7761202ce4459cf9f30ccd462c87aa010",
     "packages/core/src/query/model/query.ts": "67e84ef7e8324920fe86e1d608b7e1a3b14f4ff505c7ae61cb74165cab529305",
     "packages/core/src/query/model/relational.ts": "1c4b113b40be4723562be02775400bc606543728a1eaca99fcf7b99b4fab53f1",
-    "packages/core/src/query/statistics/statistics.types.ts": "04d32b5c277772be051ad1e71dbf08937f2108a7bd6c4d37a6294382d8246830",
+    "packages/core/src/query/statistics/statistics.types.ts": "f51ddfac9f44a4404671011aa53e16dd025ae4e66ffc0bfe267109944d6128f9",
     "packages/core/src/mutations/mutation.types.ts": "7114e08d91b4fab1db8c38f860a90598dcef7a2af4cb567a850fe9c374b07ddc",
     "packages/core/src/query/executor/operators/batched-index-join.ts": "95a4422f458beed06e5303aa15b5609c6b93c7fd232bf21e9e6fad2640c5e55d",
     "packages/core/src/indexes/bptree/bptree-node.ts": "591988bb30569d29476e93032d16eeaabf56aebb94cdbb1cea75046e6d2a2089",
@@ -22,10 +22,10 @@
     "packages/core/src/indexes/bptree/bptree-node-cache.ts": "84c48dbc01ce035c8b0ecf33ea981a5a95865d7aa576d082075ee6b017625fb3",
     "packages/core/src/indexes/bptree/bptree-node-store.ts": "2471ec62c6f45718229d85e76b3286b146d804c72c592fe6726f1b3ac76cb611",
     "packages/core/src/indexes/bptree/bptree-validator.ts": "1fe54cad2b933fbdc59c3e8b5dce325f04ee9b3d68b41efa3ee70bb6d419e004",
-    "packages/core/src/query/planner/cost-based-planner.ts": "35984680f26bc70ba04d1457dbf0ff0e2c1fbf8a4a90e6debbb49f2d64681b61",
+    "packages/core/src/query/planner/cost-based-planner.ts": "39cfcd7f0e223317c92bb071bc0b7bdc962f65f920e627df87c69b903325f232",
     "packages/core/src/generation/generated-value.ts": "2748ac8c939837bf24a086ca4f0b79a1f445ac5b351410fd50257cc55b49a103",
     "packages/core/src/catalog/collection-schema.ts": "052327bc3a4137789c9a968c50e8f886e2826daac35cfe6fe24ddb189544cb33",
-    "packages/core/src/database/duraxis-database.ts": "295dd63c0ad21d375cdc5dafa6fcb85bd99d3bf31327b162e43d30d5ffcdfdba",
+    "packages/core/src/database/duraxis-database.ts": "e5d2008e385d08ab583126856ba49fff661f1d889033a30dc1a8632d385ceca0",
     "packages/core/src/query/executor/operators/operators.ts": "1e1f8704a62869af303b5168d7f3f0c715971cf4649ca92ecec83376380a1f8a",
     "packages/core/src/errors/commit-outcome-unknown.error.ts": "197338055b4362bc758ccac9b18c92944c17dbbfec0354fd0a012d1e65504d85",
     "packages/core/src/recovery/recovery-manager.ts": "9e5674c3658c1ad5a2bca7fdb07b66f8920941cefb1eb33abe9c983922c4f46c",
@@ -43,7 +43,7 @@
     "packages/core/src/mutations/mutation-explain.ts": "52535b58f2d948cfece4e7d785153c6c6f479d04a18b55c3ac4c3ed79f58cf77",
     "packages/core/src/query/planner/explain.ts": "3dd9f50180b7c9af1cc5c2fc7cec2691e92f9cc10128c52e89c4ce53a534b5c6",
     "packages/core/src/query/planner/predicate-analyzer.ts": "95303b92b1bea042097b26a7e11490abfd0bdd8f76110dbd6f5ec0728a53b41d",
-    "packages/core/src/relations/foreign-key-manager.ts": "6ab200072febe692da8c3b77203187d6256980e9ed074e65788f992d3ebd038e",
+    "packages/core/src/relations/foreign-key-manager.ts": "e1d4e88c8883381c1a1f1f771af4a782906e04215823cbc49482a85b05965b85",
     "packages/core/src/errors/foreign-key.error.ts": "71902f51087f976b30d822f8ff9d0e0f898022469f696a69f1b6a4bf7d2699ec",
     "packages/core/src/gc/garbage-collector.ts": "3c2becda622ecf3a974e1de17cec87ac35872d6109c0d3c45271096055475d09",
     "packages/core/src/query/planner/access-policy.ts": "82193e9cb7f9cedb27bd3302a322a1b8cabb5a3bed8402614b7ff06e914ad13f",
@@ -53,13 +53,13 @@
     "packages/core/src/mutations/mutation-metrics.ts": "eadfb8a1b57d3c94b0c39dbdf8d2bdaa2ef70ede3aa90e46a2ad0fc13b2ff703",
     "packages/core/src/query/planner/optimizer-options.ts": "69dd6b6dbe9b11c0f4c27ff9ffe84c865a44700157338651022cce868bbc51ee",
     "packages/core/src/query/planner/plan-compiler.ts": "f6846fae9cccf4ff022123dc3405794a4a4788a175c0899ff8d54f29986f2696",
-    "packages/core/src/query/planner/query-planner.ts": "074f863ee276e3537660df0880adb20af26a58e9e35a6df2a4d01abc491bb703",
-    "packages/core/src/indexes/primary/primary-index.ts": "dba50666d1f804e1558d82e149a62486362ccd5bf116e767815c380cbe91c767",
-    "packages/core/src/query/context/query-context.ts": "71e5be1be20011bfec30b5aa636eadd23c9b81ccf3565217d5c902075bbccdcc",
+    "packages/core/src/query/planner/query-planner.ts": "7655f55bc66b3c969e1b3a8e74962746c4104674d219b2a18ed98bfcfd69142a",
+    "packages/core/src/indexes/primary/primary-index.ts": "9892326cbcaf040b638d3c928cf72b760c0aad6db6255f2b240e6034d577b050",
+    "packages/core/src/query/context/query-context.ts": "be25273fca97b5db7ce043b2f9eb67ddc232fef74e81a1ffdfcda133becb55b0",
     "packages/core/src/query/executor/query-executor.ts": "00c0d376ee872b3404434dd4852db3ddb431c9d4957ec2527544544717099a25",
     "packages/core/src/query/testing/reference-query-executor.ts": "3de5795e1843bae36835563454441f4ec3bcff3cce8d300567cb0ef6b8f138ee",
     "packages/core/src/query/planner/rule-based-planner.ts": "44e0d9e813cb134d58646f5d5176fd3460f7e6fe9011bc3a8fe056363381080a",
-    "packages/core/src/indexes/secondary/secondary-index-manager.ts": "79dc58bb6876e8ed6a4d5c0adbd92455e264daa647f44fb6a6b6e26b429ee0c1",
+    "packages/core/src/indexes/secondary/secondary-index-manager.ts": "3a9ea6e8eba88332510b13780801b7d882c1633d1a053bbe1cfb300aa1cf58c5",
     "packages/core/src/query/statistics/statistics-catalog.ts": "fa0be0502bd6ea7075acea3f4ef493978c8f3f2ab18525199fb7fafe3c4a1b40",
     "packages/core/src/errors/transaction-conflict.error.ts": "577fb40c837fa68463a30a444ac2c9738a6f42ad7953000293d62b6273ead259",
     "packages/core/src/errors/transaction-state.error.ts": "2c7e208a618b6c43613f4f4132d6d4c98dcac75a2f9175a8ce4a886a1690397f",
@@ -361,7 +361,7 @@
       "role": "Engine/extension or supporting type",
       "sources": ["packages/core/src/query/statistics/statistics.types.ts"],
       "signatures": [
-        "export interface CollectionStatistics {\n    readonly samplingStopped?: string;\n    readonly analyzedGeneration?: string;\n    readonly distributionRecordCount?: number;\n    readonly recordCountLowerBound?: number;\n    readonly recordCountUpperBound?: number;\n    readonly analyzedAt?: number;\n    readonly recordCountExact?: boolean;\n    readonly mutationCount?: number;\n    readonly revision?: number;\n    readonly collection: string;\n    readonly schemaSignature: string;\n    readonly generation: string;\n    readonly recordCount: number;\n    readonly totalRecordBytes: number;\n    readonly averageRecordBytes: number;\n    readonly sampleSize: number;\n    readonly confidence: number;\n    readonly fields: readonly FieldStatistics[];\n    readonly indexes: readonly IndexStatistics[];\n}"
+        "export interface CollectionStatistics {\n    readonly samplingStopped?: string;\n    readonly analyzedGeneration?: string;\n    readonly distributionRecordCount?: number;\n    /** Deterministic only for an exact base count with compatible, known mutation history. */\n    readonly recordCountLowerBound?: number;\n    readonly recordCountUpperBound?: number;\n    readonly analyzedAt?: number;\n    readonly recordCountExact?: boolean;\n    readonly mutationCount?: number;\n    readonly revision?: number;\n    readonly collection: string;\n    readonly schemaSignature: string;\n    readonly generation: string;\n    readonly recordCount: number;\n    readonly totalRecordBytes: number;\n    readonly averageRecordBytes: number;\n    readonly sampleSize: number;\n    /** Advisory confidence; effective captured values include mutation, age and history penalties. */\n    readonly confidence: number;\n    readonly fields: readonly FieldStatistics[];\n    readonly indexes: readonly IndexStatistics[];\n}"
       ]
     },
     {
@@ -1359,7 +1359,7 @@
       "role": "Engine/extension or supporting type",
       "sources": ["packages/core/src/query/planner/query-planner.ts"],
       "signatures": [
-        "export interface PlanningContext {\n    readonly authenticatedRanges?: boolean;\n    readonly collectionStatistics?: ReadonlyMap<string, CollectionStatistics>;\n    /** Retained for caller compatibility; record encoding is identified per immutable reference. */\n    readonly recordFormat?: 1 | 2;\n    readonly catalog: ReadonlyMap<string, CollectionDefinition>;\n    readonly generation: string;\n    readonly schemaSignature: string;\n    readonly statistics?: CollectionStatistics;\n    readonly options: ResolvedOptimizerOptions;\n    readonly limits: Readonly<ResourceLimits>;\n    readonly resources: ResourceScope;\n    readonly hasPendingWrites: boolean;\n    readonly hasSchemaChanges: boolean;\n    readonly protectedSelection: boolean;\n    readonly signal?: AbortSignal;\n}"
+        "export interface PlanningContext {\n    /** @deprecated Manifest format does not describe document encoding. Ignored by planners. */\n    readonly recordFormat?: 1;\n    readonly authenticatedRanges?: boolean;\n    readonly collectionStatistics?: ReadonlyMap<string, CollectionStatistics>;\n    readonly catalog: ReadonlyMap<string, CollectionDefinition>;\n    readonly generation: string;\n    readonly schemaSignature: string;\n    readonly statistics?: CollectionStatistics;\n    readonly options: ResolvedOptimizerOptions;\n    readonly limits: Readonly<ResourceLimits>;\n    readonly resources: ResourceScope;\n    readonly hasPendingWrites: boolean;\n    readonly hasSchemaChanges: boolean;\n    readonly protectedSelection: boolean;\n    readonly signal?: AbortSignal;\n}"
       ]
     },
     {
@@ -1416,7 +1416,7 @@
       "role": "Engine/extension or supporting type",
       "sources": ["packages/core/src/indexes/primary/primary-index.ts"],
       "signatures": [
-        "class PrimaryIndex {\n  tree: BPlusTree;\n  constructor(storage: StorageDriver, keys: StorageKeyManager, nodes?: BPlusTreeNodeIO);\n  getReference(manifest: Manifest, logicalKey: string, metrics?: ScanMetrics): Promise<string | null>;\n  prepare(root: string | null, changes: ReadonlyMap<string, string | null>): Promise<string | null>;\n  readObject(ref: string, options?: { readonly maxBytes?: number; }): Promise<Uint8Array>;\n  referencesMany(manifest: Manifest, logicalKeys: readonly string[], options?: { signal?: AbortSignal; metrics?: ScanMetrics; }): AsyncIterable<{ key: string; ref: string; }>;\n  read(manifest: Manifest, logicalKey: string, metrics?: ScanMetrics): Promise<Uint8Array | null>;\n  scanReferences(root: string | null, options?: ScanOptions): AsyncIterable<{ key: string; ref: string; }>;\n}"
+        "class PrimaryIndex {\n  tree: BPlusTree;\n  constructor(storage: StorageDriver, keys: StorageKeyManager, nodes?: BPlusTreeNodeIO);\n  getReference(manifest: Manifest, logicalKey: string, metrics?: ScanMetrics): Promise<string | null>;\n  prepare(root: string | null, changes: ReadonlyMap<string, string | null>): Promise<string | null>;\n  readObject(ref: string, options?: { readonly maxBytes?: number; readonly document?: boolean; }): Promise<Uint8Array>;\n  referencesMany(manifest: Manifest, logicalKeys: readonly string[], options?: { signal?: AbortSignal; metrics?: ScanMetrics; }): AsyncIterable<{ key: string; ref: string; }>;\n  read(manifest: Manifest, logicalKey: string, metrics?: ScanMetrics): Promise<Uint8Array | null>;\n  scanReferences(root: string | null, options?: ScanOptions): AsyncIterable<{ key: string; ref: string; }>;\n}"
       ]
     },
     {

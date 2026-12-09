@@ -54,12 +54,15 @@ export class QueryPlanningService {
 
     this.lifecycle.set(statistics.collection, {
       generation: statistics.generation,
-      mutations: 0,
+      mutations: statistics.mutationCount ?? 0,
       puts: 0,
       deletes: 0,
       analyzedAt: statistics.analyzedAt ?? Date.now(),
       revision: statistics.revision ?? 0,
-      unknown: false,
+      unknown:
+        (statistics.mutationCount ?? 0) > 0 ||
+        (statistics.analyzedGeneration !== undefined &&
+          statistics.analyzedGeneration !== statistics.generation),
     });
 
     for (const name of this.lifecycle.keys())
@@ -72,17 +75,42 @@ export class QueryPlanningService {
     generation: string,
   ): number {
     const decoded = decodeStatistics(bytes, catalog);
+    let restored = 0;
 
     for (const statistics of decoded) {
       if (this.statistics.get(statistics.collection)) continue;
 
       try {
-        this.setStatistics(statistics);
+        const saved = statistics.lifecycle;
+
+        const legacyPristine =
+          !saved &&
+          statistics.mutationCount === 0 &&
+          statistics.revision === 0 &&
+          (statistics.analyzedAt ?? 0) > 0 &&
+          statistics.analyzedGeneration === statistics.generation;
+
+        this.setStatistics({
+          ...statistics,
+          generation: statistics.analyzedGeneration ?? statistics.generation,
+          confidence: saved ? saved.baseConfidence : legacyPristine ? statistics.confidence : 0,
+          recordCountExact: saved
+            ? saved.baseExact
+            : legacyPristine && statistics.recordCountExact === true,
+        });
 
         const state = this.lifecycle.get(statistics.collection)!;
-
-        state.unknown = statistics.generation !== generation;
+        state.mutations = saved?.mutations ?? statistics.mutationCount ?? 0;
+        state.puts = saved?.puts ?? 0;
+        state.deletes = saved?.deletes ?? 0;
+        state.revision = statistics.revision ?? 0;
+        state.analyzedAt = statistics.analyzedAt ?? 0;
+        state.unknown =
+          (!saved && !legacyPristine) ||
+          saved?.unknown === true ||
+          statistics.generation !== generation;
         state.generation = generation;
+        restored++;
       } catch (error) {
         if (!(
           error instanceof ResourceExhaustedError ||
@@ -93,7 +121,7 @@ export class QueryPlanningService {
       }
     }
 
-    return decoded.length;
+    return restored;
   }
 
   public serialize(): Uint8Array {
@@ -107,10 +135,20 @@ export class QueryPlanningService {
               analyzedGeneration: s.generation,
               generation: state.generation,
               mutationCount: state.mutations,
-              recordCountExact: s.recordCountExact !== false && !state.mutations && !state.unknown,
-              confidence:
-                (s.confidence / (1 + (2 * state.mutations) / Math.max(1, s.recordCount))) *
-                (state.unknown ? 0.5 : 1),
+              revision: state.revision,
+              analyzedAt: state.analyzedAt,
+              recordCountExact: s.recordCountExact === true && !state.mutations && !state.unknown,
+              recordCountLowerBound: undefined,
+              recordCountUpperBound: undefined,
+              confidence: this.effectiveConfidence(s, state, state.unknown),
+              lifecycle: {
+                baseConfidence: s.confidence,
+                baseExact: s.recordCountExact === true,
+                mutations: state.mutations,
+                puts: state.puts,
+                deletes: state.deletes,
+                unknown: state.unknown,
+              },
             }
           : s;
       }),
@@ -167,7 +205,24 @@ export class QueryPlanningService {
       state.unknown ||
       state.mutations / Math.max(1, statistics.recordCount) >=
         this.options.statistics.mutationFraction ||
-      statistics.confidence < 0.4
+      this.effectiveConfidence(statistics, state, state.unknown) < 0.4
+    );
+  }
+
+  private effectiveConfidence(
+    statistics: CollectionStatistics,
+    state: { mutations: number; analyzedAt: number },
+    unknown: boolean,
+  ): number {
+    const age = Math.max(
+      0,
+      Math.floor((Date.now() - state.analyzedAt) / this.options.statistics.maxAgeMs),
+    );
+
+    return (
+      (statistics.confidence / (1 + (2 * state.mutations) / Math.max(1, statistics.recordCount))) *
+      Math.pow(0.8, age) *
+      (unknown ? 0.5 : 1)
     );
   }
 
@@ -184,34 +239,31 @@ export class QueryPlanningService {
       statistics.schemaSignature !==
         collectionSchemaSignature(context.catalog.get(query.collection))
     )
-      return statistics;
-
-    if (statistics.generation && !/^[a-f0-9]{8}-[a-f0-9-]{27}$/.test(statistics.generation))
-      return statistics;
+      return statistics
+        ? {
+            ...statistics,
+            recordCountExact: false,
+            recordCountLowerBound: undefined,
+            recordCountUpperBound: undefined,
+          }
+        : undefined;
 
     const lower = Math.max(0, statistics.recordCount - state.deletes),
       upper = statistics.recordCount + state.puts;
 
-    const age = Math.max(
-      0,
-      Math.floor((Date.now() - state.analyzedAt) / this.options.statistics.maxAgeMs),
-    );
-
     const unknown = state.unknown || state.generation !== context.snapshot.manifest.transactionId;
-
-    const confidence =
-      (statistics.confidence / (1 + (2 * state.mutations) / Math.max(1, statistics.recordCount))) *
-      Math.pow(0.8, age) *
-      (unknown ? 0.5 : 1);
+    const confidence = this.effectiveConfidence(statistics, state, unknown);
+    const bounded = statistics.recordCountExact === true && !unknown;
 
     return Object.freeze({
       ...statistics,
-      generation: context.snapshot.manifest.transactionId,
+      generation: state.generation,
       analyzedGeneration: statistics.generation,
       distributionRecordCount: statistics.recordCount,
       recordCount: state.mutations ? Math.round((lower + upper) / 2) : statistics.recordCount,
-      ...(!unknown ? { recordCountLowerBound: lower, recordCountUpperBound: upper } : {}),
-      recordCountExact: statistics.recordCountExact !== false && !state.mutations && !unknown,
+      recordCountLowerBound: bounded ? lower : undefined,
+      recordCountUpperBound: bounded ? upper : undefined,
+      recordCountExact: statistics.recordCountExact === true && !state.mutations && !unknown,
       mutationCount: state.mutations,
       revision: state.revision,
       confidence,
@@ -293,7 +345,7 @@ export class QueryPlanningService {
         )
           return baselinePlan;
 
-        const covered = entityCoverage(baselinePlan, query, context.catalog, true);
+        const covered = entityCoverage(baselinePlan, query, context.catalog);
 
         if ((query.projection || query.relational) && !covered.access.indexOnly)
           this.prepare(query, context, this.statistics.get(query.collection));
@@ -349,7 +401,7 @@ export class QueryPlanningService {
       const covered =
         overlay.protectedSelection || overlay.hasSchemaChanges || query.lock
           ? plan
-          : entityCoverage(plan, query, context.catalog, true);
+          : entityCoverage(plan, query, context.catalog);
 
       const estimate = estimateMaterialization(
         covered,
@@ -357,7 +409,6 @@ export class QueryPlanningService {
         context.catalog,
         materializationStatistics,
         this.options,
-        true,
         context.supportsAuthenticatedRanges,
       );
 

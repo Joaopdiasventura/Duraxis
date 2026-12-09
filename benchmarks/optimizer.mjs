@@ -167,6 +167,8 @@ try {
       optimizerPlanning = [],
       execution = [],
       executionPlanning = [];
+    const physical = [];
+    const heapBefore = process.memoryUsage().heapUsed;
     const before = storage.getMetrics();
     const beforeTransportGets = transportGets,
       beforeTransportBytes = transportBytes;
@@ -180,7 +182,20 @@ try {
       started = performance.now();
       await run();
       execution.push(performance.now() - started);
-      executionPlanning.push(observed.planningDurationMs);
+      if (observed) executionPlanning.push(observed.planningDurationMs);
+      physical.push(
+        Object.fromEntries(
+          [
+            "physicalBytesRead",
+            "physicalStorageRequests",
+            "fullDocumentReads",
+            "projectedDocumentReads",
+            "materializationFallbacks",
+            "directoryCacheHits",
+            "rangeRequests",
+          ].map((key) => [key, observed?.[key] ?? null]),
+        ),
+      );
     }
     const usedCpu = process.cpuUsage(cpu);
     const after = storage.getMetrics();
@@ -217,6 +232,11 @@ try {
         p99: percentile(executionPlanning, 0.99),
       },
       cpuMicros: usedCpu.user + usedCpu.system,
+      throughputPerSecond: (repeats * 1000) / execution.reduce((a, b) => a + b),
+      heapDelta: process.memoryUsage().heapUsed - heapBefore,
+      accountedPeakWorkingBytes: db.getMetrics().resources?.highWater?.workingBytes ?? null,
+      samplesMs: execution,
+      physicalSamples: physical,
       driverReads: after.reads - before.reads,
       driverPayloadBytes: after.bytesRead - before.bytesRead,
       ...(fixture

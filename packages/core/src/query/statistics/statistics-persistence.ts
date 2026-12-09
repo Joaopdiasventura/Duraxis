@@ -9,7 +9,19 @@ const record = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
 const numeric = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 
-export function encodeStatistics(statistics: readonly CollectionStatistics[]): Uint8Array {
+// Advisory lifecycle only; this does not change any database persistence contract.
+export interface PersistedStatistics extends CollectionStatistics {
+  readonly lifecycle?: {
+    readonly baseConfidence: number;
+    readonly baseExact: boolean;
+    readonly mutations: number;
+    readonly puts: number;
+    readonly deletes: number;
+    readonly unknown: boolean;
+  };
+}
+
+export function encodeStatistics(statistics: readonly PersistedStatistics[]): Uint8Array {
   const payload = {
     identity: "duraxis.query-statistics",
     format: 1,
@@ -29,7 +41,7 @@ export function encodeStatistics(statistics: readonly CollectionStatistics[]): U
 export function decodeStatistics(
   bytes: Uint8Array,
   catalog: ReadonlyMap<string, CollectionDefinition>,
-): readonly CollectionStatistics[] {
+): readonly PersistedStatistics[] {
   let parsed: unknown;
 
   try {
@@ -58,7 +70,7 @@ export function decodeStatistics(
   )
     return [];
 
-  const result: CollectionStatistics[] = [];
+  const result: PersistedStatistics[] = [];
 
   for (const item of parsed.entries) {
     if (
@@ -140,7 +152,48 @@ export function decodeStatistics(
 
     if (invalid) continue;
 
+    const saved = item.lifecycle;
+
+    if (
+      saved !== undefined &&
+      (!record(saved) ||
+        !numeric(saved.baseConfidence) ||
+        saved.baseConfidence > 1 ||
+        typeof saved.baseExact !== "boolean" ||
+        typeof saved.unknown !== "boolean" ||
+        ![saved.mutations, saved.puts, saved.deletes].every(
+          (v) => numeric(v) && Number.isSafeInteger(v),
+        ) ||
+        (saved.puts as number) + (saved.deletes as number) > (saved.mutations as number) ||
+        (!saved.unknown && (saved.puts as number) + (saved.deletes as number) !== saved.mutations))
+    )
+      continue;
+
+    if (
+      [item.mutationCount, item.revision, item.analyzedAt].some(
+        (v) => v !== undefined && (!numeric(v) || !Number.isSafeInteger(v)),
+      )
+    )
+      continue;
+
+    if (item.analyzedGeneration !== undefined && typeof item.analyzedGeneration !== "string")
+      continue;
+
     result.push({
+      lifecycle:
+        saved === undefined
+          ? undefined
+          : {
+              baseConfidence: (saved as Record<string, unknown>).baseConfidence as number,
+              baseExact: (saved as Record<string, unknown>).baseExact as boolean,
+              mutations: (saved as Record<string, unknown>).mutations as number,
+              puts: (saved as Record<string, unknown>).puts as number,
+              deletes: (saved as Record<string, unknown>).deletes as number,
+              unknown: (saved as Record<string, unknown>).unknown as boolean,
+            },
+      analyzedGeneration: item.analyzedGeneration as string | undefined,
+      mutationCount: item.mutationCount as number | undefined,
+      revision: item.revision as number | undefined,
       collection: item.collection,
       schemaSignature: signature,
       generation: item.generation,

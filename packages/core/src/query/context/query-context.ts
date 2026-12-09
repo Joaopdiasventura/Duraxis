@@ -765,6 +765,7 @@ export class QueryContext {
 
     const full = () =>
       this.primary.readObject(ref, {
+        document: true,
         maxBytes: reference
           ? Math.min(reference.recordBytes, this.limits.maxStorageReadBytes)
           : this.limits.maxDocumentBytes,
@@ -814,6 +815,7 @@ export class QueryContext {
     const result = decodeDocument(await full(), this.limits.maxDocumentBytes);
 
     this.metrics.fieldsDecoded += Object.keys(result).length;
+    this.metrics.lastMaterializationReason = "complete read selected by execution plan";
 
     return result;
   }

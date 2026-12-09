@@ -19,7 +19,6 @@ export function entityCoverage(
   plan: PhysicalPlan,
   query: LogicalQuery,
   catalog: ReadonlyMap<string, CollectionDefinition>,
-  segmented = false,
 ): PhysicalPlan {
   const required = entityRequiredFields(query, catalog);
 
@@ -34,7 +33,7 @@ export function entityCoverage(
   const schema = catalog.get(query.collection)!;
 
   if (!covering(query, schema, "index" in plan.access ? plan.access.index : undefined, required))
-    return segmented && "index" in plan.access && rowCoverage(query, schema, plan.access.index)
+    return "index" in plan.access && rowCoverage(query, schema, plan.access.index)
       ? Object.freeze({ ...plan, lateMaterialization: true })
       : plan;
 

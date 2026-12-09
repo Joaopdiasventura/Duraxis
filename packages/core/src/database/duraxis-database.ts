@@ -1773,7 +1773,7 @@ export class DuraxisDatabase {
     readonly continuation: PrimaryKeyValue | null;
   }> {
     if (this.options.recordFormat !== "segmented")
-      throw new Error("Record conversion requires explicit segmented format admission");
+      throw new Error("Record conversion requires the segmented writer encoding");
 
     const maxRecords = options.maxRecords ?? 100;
 

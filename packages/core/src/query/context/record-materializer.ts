@@ -55,9 +55,10 @@ export class RecordMaterializer {
     full: () => Promise<Uint8Array>,
     sizes?: readonly { readonly field: string; readonly averageBytes: number }[],
   ): Promise<DocumentRecord> {
-    const complete = async (reason: string) => {
+    const complete = async (reason: string, fallback = false) => {
       context.metrics.fullDocumentReads++;
-      context.metrics.materializationFallbacks++;
+
+      if (fallback) context.metrics.materializationFallbacks++;
 
       const document = decodeDocument(await full(), context.limits.maxDocumentBytes);
 
@@ -78,7 +79,7 @@ export class RecordMaterializer {
     )
       return complete(
         !reference
-          ? "legacy record"
+          ? "JSON record requires complete verification"
           : !fields
             ? "complete entity or schema validation required"
             : "complete-read policy or driver capability",
@@ -240,7 +241,8 @@ export class RecordMaterializer {
         return complete(
           ranges.length > maximum
             ? "range budget exceeded"
-            : "complete read has lower total estimated cost",
+            : "complete read has lower total estimated cost after directory discovery",
+          true,
         );
 
       const result: DocumentRecord = {};

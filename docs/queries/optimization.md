@@ -41,12 +41,20 @@ Entity relationship bindings retain complete targets to preserve graph hydration
 JOIN, grouping and result field is available and every relevant row is represented. Sparse
 indexes and ambiguous legacy string encodings retain validation and document fallbacks.
 
+Late materialization uses eligible index values before retrieving remaining document fields for
+both JSON and segmented records. Writer configuration does not prove the encoding of existing
+records. Planning conservatively ranks unknown encodings with complete-read costs, including
+JOIN targets; complete covering indexes retain index-only execution.
+
 For segmented records, execution compares complete reads with authenticated directory and
 field ranges. It considers dependent request count, physical envelope bytes, field sizes,
 verification/decoding work, memory, complete-object and directory cache state, and configured
 prices. Large fields that are not needed can be left in storage. Extra requests can make one
 complete small record cheaper. Adjacent ranges coalesce only when the gap costs less than
-another request. Values already supplied by a secondary index need not be retrieved twice.
+another request. `maxRanges` is a feasibility limit after physical discovery; planning does not
+assume that fragmented fields coalesce to meet it. A fetched directory is a sunk cost when
+comparing the remaining selective and complete alternatives. Values already supplied by a
+secondary index need not be retrieved twice.
 
 `optimizer.materialization` optionally accepts `strategy: "adaptive"` (default) or
 `"full-document"`, `maxRanges` (default 8, maximum 64), and `directoryCacheBytes` (default 1 MiB).
@@ -92,7 +100,10 @@ A read/time budget can retain completed samples and reports `samplingStopped`. C
 caller cancellation fail. Default `mode: "full"` retains bounded complete-scan semantics:
 overflow fails without installing incomplete statistics. Full scans report exact captured counts.
 
-Successful relevant commits reduce confidence and widen record-count bounds; updates count as
+Successful relevant commits reduce confidence and widen bounds only from an exact base count
+with compatible schema, snapshot and known mutation history. Sampled point estimates never
+provide deterministic bounds. Unknown history and incompatible snapshots clear bounds. Updates
+count as
 possible inserts conservatively because maintenance adds no record reads. Unrelated collection
 writes retain compatible statistics. Schema signatures include index definitions. Unobserved
 remote generations reduce confidence and stop counts being described as exact. Rolled-back,
@@ -103,7 +114,11 @@ Versioned summaries persist by default for cost-based/shadow configurations in a
 namespace advisory cache. Persistence is amortized after analysis, with no extra remote write
 per record mutation. Persisted summaries omit scalar frequencies and hash schema signatures.
 Missing, damaged or incompatible caches degrade safely; ordinary record integrity failures
-remain fatal. Reopen reuses compatible summaries and automatic refresh can replace them.
+remain fatal. Reopen restores the analyzed and observed generations, base confidence and
+exactness, timestamp, revision and accumulated mutation counters. Effective confidence applies
+mutation, age and unknown-history penalties once; refresh decisions use that effective state.
+Older caches without sufficient lifecycle evidence remain advisory and become refresh-eligible.
+Automatic refresh can replace them.
 Set `statistics: { autoAnalyze: false, persist: false }` for externally managed statistics.
 Administrative in-memory analysis results can contain scalar frequencies; avoid logging them.
 `getOptimizerMaintenanceStatus()` exposes pending work and the last maintenance failure.
@@ -125,14 +140,19 @@ console.log(explanation.optimizer, explanation.planningDurationMs);
 
 EXPLAIN reports requested/effective access optimizer, selected and rejected candidates, estimates,
 confidence, savings and fallback reasons. `materializationEstimate` includes per-alias field
-requirements and complete/selective alternatives when statistics permit. `adaptive` means the
-immutable record sizes and current cache state decide during execution. These are cold-directory
+requirements and the conservative complete-read alternative when encoding is unknown. `adaptive`
+means the immutable record sizes and current cache state decide during execution. These are cold-directory
 estimates, not measurements; mixed-format snapshots can choose differently for each record.
 
 Execution `onMetrics` reports complete/projected reads, index-only execution, combined
 materialization, directory reads/hits, range requests, actual physical bytes, physical data-read attempts, coalesced gap bytes,
-fields decoded, planning duration and the last materialization reason. Database metrics report
-statistics refresh count, failures and elapsed maintenance time. Physical bytes on official
+fields decoded, planning duration and the last materialization reason. Complete-read counters
+count logical materialization attempts; projected reads count completed selective materializations.
+`materializationFallbacks` counts only selective discovery abandoned for a complete read, including
+range infeasibility or an economic decision after directory discovery. Normal JSON, full-entity,
+policy, driver-capability and complete-cache reads are not fallbacks. Directory I/O incurred
+before a fallback remains in physical counters. Integrity errors never retry another strategy.
+Database metrics report statistics refresh count, failures and elapsed maintenance time. Physical bytes on official
 drivers include their envelopes; custom drivers without physical counters report payload bytes.
 Snapshot/control acquisition is outside per-query-context counters. `storageReads` counts logical
 read calls; `physicalStorageRequests` uses native attempt metadata, including successful S3 retries.

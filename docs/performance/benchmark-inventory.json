@@ -1033,6 +1033,134 @@
       "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
     },
     {
+      "path": "benchmarks/results/stabilization-followups.json",
+      "sha256": "58b38acb344ab7ff4a931bff28e9cbc31a323013eb8b64651bf63ce458aa0496",
+      "metadata": {
+        "runtime": null,
+        "commit": null,
+        "platform": null,
+        "configuration": null,
+        "sourceMetadata": null
+      },
+      "rootKeys": [
+        "baseline",
+        "baselineBundleSha256",
+        "finalBundleSha256",
+        "benchmarkSha256",
+        "repeats",
+        "warmup",
+        "rounds",
+        "selection",
+        "selected",
+        "runs"
+      ],
+      "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
+    },
+    {
+      "path": "benchmarks/results/stabilization-qualification.json",
+      "sha256": "416d63d4ab28e0ce7d51b76650b1c8c36540305dfc444044736d503aec8bf484",
+      "metadata": {
+        "runtime": "v26.13.1",
+        "commit": null,
+        "platform": null,
+        "configuration": null,
+        "sourceMetadata": null
+      },
+      "rootKeys": [
+        "runtime",
+        "head",
+        "initialWorkingTreeDiffSha256",
+        "settings",
+        "limitations",
+        "bundles",
+        "runs"
+      ],
+      "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
+    },
+    {
+      "path": "benchmarks/results/stabilization-segmented-compatibility.json",
+      "sha256": "a65298349b343c3793f01a83fd796a15286694f516011f27efaafef63735cee7",
+      "metadata": {
+        "runtime": null,
+        "commit": null,
+        "platform": null,
+        "configuration": null,
+        "sourceMetadata": null
+      },
+      "rootKeys": [
+        "baseline",
+        "oldRuntimeReadsAndWritesJSON",
+        "oldRuntimeOpensMixedNamespace",
+        "oldRuntimeReadsUnaffectedJSON",
+        "oldRuntimeMutatesBeforeUnsupportedReference",
+        "writesBeforeUnsupportedReference",
+        "oldRuntimeRejectsSegmentedReference",
+        "newRuntimeReopensMixedV1"
+      ],
+      "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
+    },
+    {
+      "path": "benchmarks/results/stabilization-segmented-disk-recovery.json",
+      "sha256": "60b3c9fb41148a8a45b45624796f3f0023f49c3bd810922a4bfc376eaf4ca57a",
+      "metadata": {
+        "runtime": null,
+        "commit": null,
+        "platform": null,
+        "configuration": null,
+        "sourceMetadata": null
+      },
+      "rootKeys": [
+        "closedDiskBackupRestored",
+        "compactedJournalReplayed",
+        "mixedSnapshotVerified",
+        "conversionResumed",
+        "statisticsReused",
+        "defaultWriterReopenedV1",
+        "projectedPhysicalBytes",
+        "projectedRangeRequests",
+        "integrity",
+        "gc"
+      ],
+      "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
+    },
+    {
+      "path": "benchmarks/results/stabilization-summary.json",
+      "sha256": "43d1785b73d1ff1d5061b9a4d7bc85fd8f7dc083c1040083c06a04ad2207e050",
+      "metadata": {
+        "runtime": "v26.13.1",
+        "commit": "32befd822704c234f2bd9237926cb53f2cc25efa",
+        "platform": null,
+        "configuration": {
+          "repeats": "20",
+          "warmup": "10",
+          "size": 80,
+          "adaptiveSizes": [1024, 102400, 1048576],
+          "initialWarmup": 30
+        },
+        "sourceMetadata": null
+      },
+      "rootKeys": [
+        "baseline",
+        "finalBundleSha256",
+        "runCount",
+        "measuredCases",
+        "tests",
+        "comparisons",
+        "validation",
+        "limitations",
+        "corrections",
+        "regressionCoverage",
+        "adaptiveComparisons",
+        "performanceInvestigation",
+        "compatibility",
+        "runtime",
+        "commit",
+        "workingTreeDirty",
+        "configuration"
+      ],
+      "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
+    },
+    {
       "path": "benchmarks/results/write-path-review.json",
       "sha256": "0c8205abca2f74c430fd4f84808c99996e9c9e600b146bc4d7d37fd73944780a",
       "metadata": {

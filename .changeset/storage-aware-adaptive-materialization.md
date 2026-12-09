@@ -15,7 +15,10 @@ and mandatory indexed-access policies without introducing new join algorithms.
 
 Add collection-aware statistics drift, weighted bounded sampling, controlled idle refresh,
 versioned non-sensitive advisory persistence, execution counters and EXPLAIN cost alternatives.
-Existing ORM, NestJS and shared configuration entry points inherit these database options.
+Keep sampled cardinality advisory, restore known statistics drift without duplicate confidence
+penalties, rank unknown encodings conservatively, and distinguish normal complete reads from
+selective materialization fallbacks. Existing ORM, NestJS and shared configuration entry points
+inherit these database options.
 Complete entity relationship bindings and partial-entity save semantics remain intact.
 
 Segmented records are an optional document encoding within Duraxis V1; JSON and Rule-Based
