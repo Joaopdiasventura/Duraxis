@@ -22,6 +22,7 @@ import { estimateMaterialization } from "./materialization-estimate.js";
 
 export class QueryPlanningService {
   public readonly options;
+  public analysisRevision = 0;
   private readonly statistics: StatisticsCatalog;
   private readonly planner = new CostBasedPlanner();
   private readonly baseline = new RuleBasedPlanner();
@@ -146,9 +147,9 @@ export class QueryPlanningService {
     baseGeneration: string,
     generation: string,
     writes: ReadonlyMap<string, PendingWrite>,
-    catalog: ReadonlyMap<string, CollectionDefinition>,
-    changedCollections: Iterable<string> = catalog.keys(),
+    changedCollections: Iterable<string> = [],
   ): void {
+    this.analysisRevision++;
     for (const state of this.lifecycle.values()) {
       if (state.generation !== baseGeneration) state.unknown = true;
 
@@ -173,11 +174,8 @@ export class QueryPlanningService {
 
       if (!state) continue;
 
-      if (!catalog.has(name)) this.lifecycle.delete(name);
-      else if (
-        this.statistics.get(name)?.schemaSignature !== collectionSchemaSignature(catalog.get(name))
-      )
-        state.unknown = true;
+      this.statistics.delete(name);
+      this.lifecycle.delete(name);
     }
   }
 
@@ -226,14 +224,9 @@ export class QueryPlanningService {
       statistics.schemaSignature !==
         collectionSchemaSignature(context.catalog.get(query.collection))
     )
-      return statistics
-        ? {
-            ...statistics,
-            recordCountExact: false,
-            recordCountLowerBound: undefined,
-            recordCountUpperBound: undefined,
-          }
-        : undefined;
+      return undefined;
+
+    if (state.unknown) return undefined;
 
     const lower = Math.max(0, statistics.recordCount - state.deletes),
       upper = statistics.recordCount + state.puts;
@@ -270,8 +263,11 @@ export class QueryPlanningService {
     collections?: ReadonlyMap<string, CollectionStatistics>,
   ): CollectionStatistics | undefined {
     const compatible =
-      statistics?.schemaSignature ===
-      collectionSchemaSignature(context.catalog.get(query.collection))
+      statistics?.collection === query.collection &&
+      statistics.generation === context.snapshot.manifest.transactionId &&
+      statistics.confidence >= 0.25 &&
+      statistics.schemaSignature ===
+        collectionSchemaSignature(context.catalog.get(query.collection))
         ? statistics
         : undefined;
 
@@ -280,9 +276,20 @@ export class QueryPlanningService {
     if (!collections)
       for (const join of query.joins ?? []) {
         if (join.collection === query.collection || available.has(join.collection)) continue;
+
         const target = this.capturedStatistics({ collection: join.collection }, context);
+
         if (target) available.set(join.collection, target);
       }
+
+    for (const [name, candidate] of available)
+      if (
+        candidate.collection !== name ||
+        candidate.schemaSignature !== collectionSchemaSignature(context.catalog.get(name)) ||
+        candidate.generation !== context.snapshot.manifest.transactionId ||
+        candidate.confidence < 0.25
+      )
+        available.delete(name);
 
     context.prepareMaterialization(query, this.materializer, compatible, available);
 
@@ -335,12 +342,20 @@ export class QueryPlanningService {
         const covered = entityCoverage(baselinePlan, query, context.catalog);
 
         if ((query.projection || query.relational) && !covered.access.indexOnly)
-          this.prepare(query, context, this.statistics.get(query.collection));
+          this.prepare(query, context, this.capturedStatistics(query, context));
 
         return covered;
       }
 
-      const statistics = this.capturedStatistics(query, context);
+      const raw = this.statistics.get(query.collection);
+
+      const statistics =
+        this.capturedStatistics(query, context) ??
+        (raw &&
+        raw.schemaSignature !== collectionSchemaSignature(context.catalog.get(query.collection))
+          ? raw
+          : undefined);
+
       const collectionStatistics = new Map<string, CollectionStatistics>();
 
       if (statistics) collectionStatistics.set(query.collection, statistics);

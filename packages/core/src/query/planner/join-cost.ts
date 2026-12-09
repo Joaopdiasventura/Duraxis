@@ -1,4 +1,4 @@
-import { indexFields } from "../../catalog/collection-schema.js";
+import { collectionSchemaSignature, indexFields } from "../../catalog/collection-schema.js";
 import type { PhysicalPlan } from "./physical-plan.js";
 import type { PlanningContext } from "./query-planner.js";
 import { materializationCost } from "./materialization-cost.js";
@@ -16,11 +16,24 @@ export function estimateJoinWork(plan: PhysicalPlan, inputRows: number, context:
   const details: JoinCostEstimate[] = [];
 
   for (const join of plan.joins ?? []) {
-    const stats = context.collectionStatistics?.get(join.collection);
     const schema = context.catalog.get(join.collection)!;
+    const candidate = context.collectionStatistics?.get(join.collection);
+
+    const stats =
+      candidate?.collection === join.collection &&
+      candidate.schemaSignature === collectionSchemaSignature(schema) &&
+      candidate.generation === context.generation &&
+      candidate.confidence >= 0.25
+        ? candidate
+        : undefined;
 
     const index = schema.indexes.find((i) => i.name === join.index);
-    const summary = stats?.indexes.find((i) => i.index === join.index);
+
+    const summary =
+      index &&
+      stats?.indexes.find(
+        (i) => i.index === join.index && i.distinctPrefixes.length === indexFields(index).length,
+      );
 
     const population = stats?.recordCount ?? 1000;
     const ndv = Math.max(

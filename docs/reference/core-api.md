@@ -3239,6 +3239,7 @@ class StatisticsCatalog {
   set(statistics: CollectionStatistics): void;
   get(collection: string): CollectionStatistics | undefined;
   values(): readonly CollectionStatistics[];
+  delete(collection: string): boolean;
   clear(): void;
 }
 ```

@@ -112,11 +112,15 @@ export async function collectStatistics(
         if (context.metrics.physicalStorageRequests > maxRequests)
           throw new ResourceExhaustedError("statisticsRequests", maxRequests);
 
-        draws++;
+        if (context.metrics.physicalBytesRead > maxBytes)
+          throw new ResourceExhaustedError("statisticsReadBytes", maxBytes);
 
         const row = sample.row;
 
-        if (!row) continue;
+        if (!row) {
+          draws++;
+          continue;
+        }
 
         const weight = sample.weight;
         const rowMemory = scope.reserve({
@@ -125,16 +129,28 @@ export async function collectStatistics(
         });
 
         try {
-          mass += weight;
-          squaredMass += weight * weight;
-
-          if (++count > maxRecords)
+          if (count + 1 > maxRecords)
             throw new ResourceExhaustedError("statisticsRecords", maxRecords);
 
-          total += Buffer.byteLength(JSON.stringify(row.document)) * weight;
+          const contribution = Buffer.byteLength(JSON.stringify(row.document)) * weight;
 
-          if (context.metrics.physicalBytesRead > maxBytes || (!sampled && total > maxBytes))
+          if (
+            context.metrics.physicalBytesRead > maxBytes ||
+            (!sampled && total + contribution > maxBytes)
+          )
             throw new ResourceExhaustedError("statisticsReadBytes", maxBytes);
+
+          options.signal?.throwIfAborted();
+          context.assertActive();
+
+          if (performance.now() > deadline)
+            throw new ResourceExhaustedError("statisticsDurationMs", duration);
+
+          draws++;
+          count++;
+          mass += weight;
+          squaredMass += weight * weight;
+          total += contribution;
 
           for (const field of state) {
             const definition = fieldDefinition(schema, field.field);

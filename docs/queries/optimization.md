@@ -105,7 +105,10 @@ with compatible schema, snapshot and known mutation history. Sampled point estim
 provide deterministic bounds. Unknown history and incompatible snapshots clear bounds. Updates
 count as
 possible inserts conservatively because maintenance adds no record reads. Unrelated collection
-writes retain compatible statistics. Schema signatures include index definitions. Unobserved
+writes retain compatible statistics. Schema changes remove the affected summaries and their
+resource reservations; analysis interrupted by a commit cannot reinstall an older summary.
+JOIN targets and materialization hints use only schema- and snapshot-compatible statistics
+with sufficient effective confidence; unknown mutation history uses heuristic estimates. Schema signatures include index definitions. Unobserved
 remote generations reduce confidence and stop counts being described as exact. Rolled-back,
 failed and uncommitted writes never update committed summaries. Estimates never eliminate rows
 or prove coverage. `setQueryStatistics()` admits bounded, validated external estimates.

@@ -1161,6 +1161,52 @@
       "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
     },
     {
+      "path": "benchmarks/results/statistics-correctness-before.json",
+      "sha256": "747df24cebb179253fb29ff8c2a8d14243a40f0748414919b73d9b23cf6fdab1",
+      "metadata": {
+        "runtime": "v26.13.1",
+        "commit": null,
+        "platform": null,
+        "configuration": null,
+        "sourceMetadata": null
+      },
+      "rootKeys": [
+        "runtime",
+        "driver",
+        "provider",
+        "recordEncodings",
+        "refresh",
+        "formatWrites",
+        "analysis",
+        "results",
+        "mutations"
+      ],
+      "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
+    },
+    {
+      "path": "benchmarks/results/statistics-correctness-targeted.json",
+      "sha256": "946a13041e930005d10b1a06e853dc16eabed5559e7edb8e06b6e8b526ef400f",
+      "metadata": {
+        "runtime": "v26.13.1",
+        "commit": null,
+        "platform": null,
+        "configuration": null,
+        "sourceMetadata": null
+      },
+      "rootKeys": [
+        "runtime",
+        "driver",
+        "provider",
+        "recordEncodings",
+        "refresh",
+        "formatWrites",
+        "analysis",
+        "results",
+        "mutations"
+      ],
+      "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
+    },
+    {
       "path": "benchmarks/results/write-path-review.json",
       "sha256": "0c8205abca2f74c430fd4f84808c99996e9c9e600b146bc4d7d37fd73944780a",
       "metadata": {

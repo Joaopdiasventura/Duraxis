@@ -92,7 +92,8 @@ export class CostBasedPlanner implements QueryPlanner {
 
     const status = !statistics
       ? "missing"
-      : statistics.schemaSignature !== context.schemaSignature
+      : statistics.collection !== query.collection ||
+          statistics.schemaSignature !== context.schemaSignature
         ? "incompatible"
         : statistics.generation !== context.generation
           ? "stale"

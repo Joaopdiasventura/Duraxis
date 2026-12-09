@@ -509,7 +509,6 @@ export class DuraxisDatabase {
             committed.baseGeneration,
             committed.generation,
             committed.writes,
-            committed.catalog,
             committed.changedCollections,
           );
       } finally {
@@ -1863,6 +1862,7 @@ export class DuraxisDatabase {
   ): Promise<CollectionStatistics> {
     options.signal?.throwIfAborted();
 
+    const analysisRevision = this.queryPlanning.analysisRevision;
     const snapshot = await this.acquireSnapshot();
     const context = this.queryContext(snapshot);
 
@@ -1871,9 +1871,29 @@ export class DuraxisDatabase {
     try {
       const statistics = await collectStatistics(context, collection, options);
 
-      this.queryPlanning.setStatistics(statistics);
+      if (analysisRevision !== this.queryPlanning.analysisRevision) return statistics;
 
       context.close();
+
+      this.finishSnapshot(snapshot);
+
+      options.signal?.throwIfAborted();
+
+      const current = await this.acquireSnapshot();
+
+      try {
+        options.signal?.throwIfAborted();
+
+        if (
+          analysisRevision !== this.queryPlanning.analysisRevision ||
+          current.manifest.transactionId !== statistics.generation
+        )
+          return statistics;
+
+        this.queryPlanning.setStatistics(statistics);
+      } finally {
+        this.finishSnapshot(current);
+      }
 
       options.signal?.throwIfAborted();
 

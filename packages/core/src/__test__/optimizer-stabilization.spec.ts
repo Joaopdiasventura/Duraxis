@@ -36,25 +36,16 @@ const base: CollectionStatistics = {
   indexes: [],
 };
 
-// Capture exactly what the public planner passes to the executor, without storage reads.
+// Inspect lifecycle statistics independently of execution-hint eligibility.
 function capture(
   service: QueryPlanningService,
   generation = "base",
   definition: Parameters<typeof collectionSchemaSignature>[0] = schema,
 ) {
-  let result: CollectionStatistics | undefined;
-  service.prepareMaterialization({ collection: "items", projection: ["name"] }, {
+  return service["capturedStatistics"]({ collection: "items" }, {
     catalog: new Map([["items", definition]]),
     snapshot: { manifest: { transactionId: generation } },
-    prepareMaterialization: (
-      _query: unknown,
-      _materializer: unknown,
-      stats?: CollectionStatistics,
-    ) => {
-      result = stats;
-    },
   } as unknown as Parameters<QueryPlanningService["prepareMaterialization"]>[1]);
-  return result;
 }
 
 it.each([true, false])(
@@ -86,7 +77,6 @@ it.each([true, false])(
               type === "delete" ? { type } : { type, data: new Uint8Array() },
             ],
           ]),
-          catalog,
         );
       mutate(service, "base", "one", "put");
       mutate(service, "one", "two", "put");
@@ -126,12 +116,12 @@ it("clears stale sampled bounds, preserves unrelated commits and marks unknown g
       recordCountUpperBound: 10,
     });
     expect(capture(service)!.recordCountLowerBound).toBeUndefined();
-    service.observeCommit("base", "unrelated", new Map(), catalog, []);
+    service.observeCommit("base", "unrelated", new Map(), []);
     expect(capture(service, "unrelated")!.confidence).toBe(base.confidence);
     service.setStatistics(base);
-    service.observeCommit("external", "local", new Map(), catalog);
-    expect(capture(service, "local")!.recordCountLowerBound).toBeUndefined();
-    expect(capture(service, "local")!.recordCountExact).toBe(false);
+    service.observeCommit("external", "local", new Map());
+    expect(capture(service, "local")).toBeUndefined();
+    expect(capture(service, "local")).toBeUndefined();
     expect(service.needsRefresh("items")).toBe(true);
     expect(
       capture(service, "local", { ...schema, indexes: [] })?.recordCountUpperBound,
@@ -431,16 +421,18 @@ it("retains unknown gaps through serialization and applies age penalties once af
   const reopened = new QueryPlanningService(options, scope);
   try {
     service.setStatistics({ ...base, analyzedAt: Date.now() - 15000 });
-    service.observeCommit("unobserved", "current", new Map(), catalog);
+    service.observeCommit("unobserved", "current", new Map());
     const before = capture(service, "current")!;
     reopened.restore(service.serialize(), catalog, "current");
     const after = capture(reopened, "current")!;
-    expect(after.confidence).toBe(before.confidence);
-    expect(after.recordCountExact).toBe(false);
-    expect(after.recordCountLowerBound).toBeUndefined();
+    expect(before).toBeUndefined();
+    expect(after).toBeUndefined();
+    expect(JSON.parse(Buffer.from(reopened.serialize()).toString()).entries[0].confidence).toBe(
+      JSON.parse(Buffer.from(service.serialize()).toString()).entries[0].confidence,
+    );
     expect(reopened.needsRefresh("items")).toBe(true);
     service.setStatistics({ ...base, mutationCount: 2 });
-    expect(capture(service)!.recordCountLowerBound).toBeUndefined();
+    expect(capture(service)).toBeUndefined();
   } finally {
     service.close();
     reopened.close();
@@ -481,6 +473,289 @@ it("rejects incomplete advisory statistics and regenerates current statistics", 
   } finally {
     service.close();
     scope.close();
+    await db.close();
+  }
+});
+
+it("removes statistics and their reservations, including nonexistent entries", async () => {
+  const { StatisticsCatalog } = await import("../query/statistics/statistics-catalog.js");
+  const scope = new ResourceScope({ workingBytes: 1000000 });
+  const entries = new StatisticsCatalog(scope);
+  entries.set(base);
+  expect(scope.metrics().current.workingBytes).toBeGreaterThan(0);
+  expect(entries.delete("missing")).toBe(false);
+  expect(entries.delete("items")).toBe(true);
+  expect(entries.values()).toEqual([]);
+  expect(scope.metrics().current.workingBytes ?? 0).toBe(0);
+  expect(entries.delete("items")).toBe(false);
+  entries.set(base);
+  entries.clear();
+  scope.close();
+});
+
+it("persists only surviving collections after removal and never reuses recreated statistics", async () => {
+  const storage = new MemoryStorageDriver();
+  const options = {
+    storage,
+    optimizer: { strategy: "cost-based" as const, statistics: { autoAnalyze: false } },
+  };
+  let db = new DuraxisDatabase(options);
+  try {
+    await db.defineCollection(schema);
+    await db.defineCollection({ ...schema, name: "other" });
+    await db.analyze("items");
+    await db.analyze("other");
+    await db.transaction(async (tx) => {
+      tx.dropCollection("items");
+    });
+    await db.analyze("other");
+    const bytes = (await storage.get(new StorageKeyManager().statisticsKey))!.data;
+    expect(
+      JSON.parse(Buffer.from(bytes).toString()).entries.map(
+        (x: CollectionStatistics) => x.collection,
+      ),
+    ).toEqual(["other"]);
+    await db.close();
+    db = new DuraxisDatabase(options);
+    expect((await db.explain({ collection: "other" })).optimizer?.statistics).toBe("available");
+    await db.defineCollection(schema);
+    expect((await db.explain({ collection: "items" })).optimizer?.statistics).toBe("missing");
+    await db.verifyIntegrity();
+  } finally {
+    await db.close();
+  }
+});
+
+it.each(["bytes", "requests", "duration"])(
+  "discards a %s-interrupted sample before changing weighted distributions",
+  async (budget) => {
+    const { collectStatistics } = await import("../query/statistics/statistics-collector.js");
+    const resources = new ResourceScope({ workingBytes: 1000000 });
+    const metrics = { physicalBytesRead: 0, physicalStorageRequests: 0 };
+    let expired = false;
+    const { ResourceExhaustedError } = await import("../resources/resource-manager.js");
+    const context = {
+      catalog,
+      resources,
+      metrics,
+      snapshot: { manifest: { transactionId: "base" } },
+      limits: { maxQueryWorkingBytes: 1000000, maxDocumentDepth: 32, maxQueryDurationMs: 10000 },
+      setAnalysisBudget() {},
+      assertActive() {
+        if (expired) throw new ResourceExhaustedError("statisticsDurationMs", 1000);
+      },
+      cancel() {},
+      async *sampleCollection() {
+        yield { row: { id: 1, document: { name: "kept" } }, weight: 10 };
+        if (budget === "bytes") metrics.physicalBytesRead = 2000;
+        if (budget === "requests") metrics.physicalStorageRequests = 2;
+        if (budget === "duration") expired = true;
+        yield { row: { id: 2, document: { name: "discarded" } }, weight: 1000 };
+      },
+    } as unknown as Parameters<typeof collectStatistics>[0];
+    try {
+      const result = await collectStatistics(context, "items", {
+        mode: "sample",
+        maxBytes: 1000,
+        maxStorageRequests: 1,
+      });
+      expect(result.sampleSize).toBe(1);
+      expect(result.recordCount).toBe(10);
+      expect(result.fields.find((x) => x.field === "name")!.valueCounts).toEqual([
+        { value: "kept", count: 10 },
+      ]);
+      expect(metrics.physicalBytesRead).toBe(budget === "bytes" ? 2000 : 0);
+    } finally {
+      resources.close();
+    }
+  },
+);
+
+it("uses heuristics for incompatible self/multiple JOIN statistics and accepts tracked drift", async () => {
+  const { estimateJoinWork } = await import("../query/planner/join-cost.js");
+  const { resolveOptimizerOptions } = await import("../query/planner/optimizer-options.js");
+  const joins = ["one", "two"].map((alias) => ({
+    collection: "items",
+    alias,
+    index: "name",
+    keys: [{ source: "$id", target: "name" }],
+    type: "left",
+    batchSize: 16,
+    cacheEntries: 32,
+  }));
+  const plan = { joins } as unknown as Parameters<typeof estimateJoinWork>[0];
+  const cost = (stats?: CollectionStatistics) =>
+    estimateJoinWork(plan, 10, {
+      catalog,
+      generation: "current",
+      options: resolveOptimizerOptions({ strategy: "cost-based" }),
+      collectionStatistics: new Map(stats ? [["items", stats]] : []),
+    } as unknown as Parameters<typeof estimateJoinWork>[2]);
+  const valid = { ...base, generation: "current", analyzedGeneration: "base", recordCount: 10000 };
+  const heuristic = cost();
+  expect(cost(valid).bytes).not.toBe(heuristic.bytes);
+  for (const invalid of [
+    { ...valid, collection: "other" },
+    { ...valid, schemaSignature: "changed indexes" },
+    { ...valid, generation: "old snapshot" },
+    { ...valid, confidence: 0.1 },
+  ])
+    expect(cost(invalid)).toEqual(heuristic);
+});
+
+it.each([false, true])(
+  "does not reinstall analysis after removal by an external runtime: %s",
+  async (external) => {
+    const storage = new MemoryStorageDriver();
+    const db = new DuraxisDatabase({
+      storage,
+      optimizer: { strategy: "cost-based", statistics: { autoAnalyze: false } },
+    });
+    const other = external ? new DuraxisDatabase({ storage }) : db;
+    let release!: () => void;
+    let entered!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const get = storage.get.bind(storage);
+    try {
+      await db.defineCollection(schema);
+      await db.transaction((tx) => tx.insertDocument("items", { id: 1, name: "sample" }));
+      let pause = true;
+      storage.get = async (key, options) => {
+        if (pause && key.includes("/objects/")) {
+          pause = false;
+          entered();
+          await gate;
+        }
+        return get(key, options);
+      };
+      const analysis = db.analyze("items");
+      await started;
+      await other.transaction(async (tx) => {
+        tx.dropCollection("items");
+      });
+      release();
+      await analysis;
+      await db.defineCollection(schema);
+      expect((await db.explain({ collection: "items" })).optimizer?.statistics).toBe("missing");
+    } finally {
+      release();
+      storage.get = get;
+      if (external) await other.close();
+      await db.close();
+    }
+  },
+);
+
+it("keeps lifecycle keys synchronized through statistics eviction", () => {
+  const resources = new ResourceScope({ workingBytes: 1000000 });
+  const service = new QueryPlanningService(
+    { strategy: "cost-based", maxStatisticsBytes: 5000 },
+    resources,
+  );
+  try {
+    for (let i = 0; i < 30; i++) service.setStatistics({ ...base, collection: `c${i}` });
+    const serialized = JSON.parse(Buffer.from(service.serialize()).toString());
+    expect(serialized.entries.length).toBeLessThan(30);
+    expect(serialized.entries.every((entry: { lifecycle?: unknown }) => entry.lifecycle)).toBe(
+      true,
+    );
+  } finally {
+    service.close();
+    expect(resources.metrics().current.workingBytes ?? 0).toBe(0);
+    resources.close();
+  }
+});
+
+it.each(["cancel", "memory", "integrity", "no-samples", "empty-draw"])(
+  "preserves sampled analysis contracts for %s",
+  async (fault) => {
+    const { collectStatistics } = await import("../query/statistics/statistics-collector.js");
+    const { ResourceExhaustedError } = await import("../resources/resource-manager.js");
+    const resources = new ResourceScope({ workingBytes: 1000000 });
+    const controller = new AbortController();
+    const context = {
+      catalog,
+      resources,
+      metrics: { physicalBytesRead: 0, physicalStorageRequests: 0 },
+      snapshot: { manifest: { transactionId: "base" } },
+      limits: { maxQueryWorkingBytes: 1000000, maxDocumentDepth: 32, maxQueryDurationMs: 10000 },
+      setAnalysisBudget() {},
+      assertActive() {},
+      cancel() {},
+      async *sampleCollection() {
+        if (fault === "no-samples") throw new ResourceExhaustedError("statisticsRequests", 1);
+        if (fault === "empty-draw") yield { row: null, weight: 1 };
+        yield {
+          row: { id: 1, document: { name: "valid" } },
+          weight: fault === "empty-draw" ? 20 : 10,
+        };
+        if (fault === "empty-draw") return;
+        if (fault === "integrity") throw new Error("integrity failure");
+        if (fault === "cancel") controller.abort(new Error("cancelled"));
+        yield { row: { id: 2, document: { name: "x".repeat(1000000) } }, weight: 1000 };
+      },
+    } as unknown as Parameters<typeof collectStatistics>[0];
+    try {
+      const result = collectStatistics(context, "items", {
+        mode: "sample",
+        signal: controller.signal,
+      });
+      if (fault === "empty-draw") {
+        const statistics = await result;
+        expect(statistics.recordCount).toBe(10);
+        expect(statistics.sampleSize).toBe(1);
+      } else await expect(result).rejects.toThrow();
+      expect(resources.metrics().current.workingBytes ?? 0).toBe(0);
+    } finally {
+      resources.close();
+    }
+  },
+);
+
+it("preserves JOIN results when target estimates are rejected", async () => {
+  const db = new DuraxisDatabase({
+    storage: new MemoryStorageDriver(),
+    optimizer: { strategy: "cost-based", statistics: { autoAnalyze: false, persist: false } },
+  });
+  try {
+    await db.defineCollection(schema);
+    await db.defineCollection({ ...schema, name: "targets" });
+    await db.transaction(async (tx) => {
+      await tx.insertDocument("items", { id: 1, name: "match", body: "root" });
+      await tx.insertDocument("targets", { id: 2, name: "match", body: "target" });
+    });
+    await db.analyze("items");
+    const stats = await db.analyze("targets");
+    const query = {
+      collection: "items",
+      alias: "p",
+      joins: [
+        {
+          type: "left" as const,
+          collection: "targets",
+          alias: "t",
+          source: "p",
+          keys: [{ source: "name", target: "name" }],
+        },
+      ],
+      projection: ["name", "t.body"],
+    };
+    const expected = await db.queryAll(query);
+    expect(expected).toHaveLength(1);
+    for (const invalid of [
+      { ...stats, schemaSignature: "removed index" },
+      { ...stats, generation: "old" },
+      { ...stats, confidence: 0.01 },
+    ]) {
+      db.setQueryStatistics(invalid);
+      expect(await db.queryAll(query)).toEqual(expected);
+    }
+  } finally {
     await db.close();
   }
 });

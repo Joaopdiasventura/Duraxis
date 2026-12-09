@@ -22,10 +22,10 @@
     "packages/core/src/indexes/bptree/bptree-node-cache.ts": "84c48dbc01ce035c8b0ecf33ea981a5a95865d7aa576d082075ee6b017625fb3",
     "packages/core/src/indexes/bptree/bptree-node-store.ts": "2471ec62c6f45718229d85e76b3286b146d804c72c592fe6726f1b3ac76cb611",
     "packages/core/src/indexes/bptree/bptree-validator.ts": "1fe54cad2b933fbdc59c3e8b5dce325f04ee9b3d68b41efa3ee70bb6d419e004",
-    "packages/core/src/query/planner/cost-based-planner.ts": "39cfcd7f0e223317c92bb071bc0b7bdc962f65f920e627df87c69b903325f232",
+    "packages/core/src/query/planner/cost-based-planner.ts": "af4fc72d2a31033cdeb2fafdf8cf65541e999c82d728273618f0b825b1ce8fbc",
     "packages/core/src/generation/generated-value.ts": "2748ac8c939837bf24a086ca4f0b79a1f445ac5b351410fd50257cc55b49a103",
     "packages/core/src/catalog/collection-schema.ts": "052327bc3a4137789c9a968c50e8f886e2826daac35cfe6fe24ddb189544cb33",
-    "packages/core/src/database/duraxis-database.ts": "e5d2008e385d08ab583126856ba49fff661f1d889033a30dc1a8632d385ceca0",
+    "packages/core/src/database/duraxis-database.ts": "d1d3c333379a9aa8b5327fde1b16a3c8f0811c03406f5fbe68535abb85cef26e",
     "packages/core/src/query/executor/operators/operators.ts": "1e1f8704a62869af303b5168d7f3f0c715971cf4649ca92ecec83376380a1f8a",
     "packages/core/src/errors/commit-outcome-unknown.error.ts": "197338055b4362bc758ccac9b18c92944c17dbbfec0354fd0a012d1e65504d85",
     "packages/core/src/recovery/recovery-manager.ts": "9e5674c3658c1ad5a2bca7fdb07b66f8920941cefb1eb33abe9c983922c4f46c",
@@ -60,7 +60,7 @@
     "packages/core/src/query/testing/reference-query-executor.ts": "3de5795e1843bae36835563454441f4ec3bcff3cce8d300567cb0ef6b8f138ee",
     "packages/core/src/query/planner/rule-based-planner.ts": "44e0d9e813cb134d58646f5d5176fd3460f7e6fe9011bc3a8fe056363381080a",
     "packages/core/src/indexes/secondary/secondary-index-manager.ts": "3a9ea6e8eba88332510b13780801b7d882c1633d1a053bbe1cfb300aa1cf58c5",
-    "packages/core/src/query/statistics/statistics-catalog.ts": "fa0be0502bd6ea7075acea3f4ef493978c8f3f2ab18525199fb7fafe3c4a1b40",
+    "packages/core/src/query/statistics/statistics-catalog.ts": "fb879a57fc5a7cb3a85eb0e5d6cd4858f6e8c096f69ae664614dc409a01c0a3c",
     "packages/core/src/errors/transaction-conflict.error.ts": "577fb40c837fa68463a30a444ac2c9738a6f42ad7953000293d62b6273ead259",
     "packages/core/src/errors/transaction-state.error.ts": "2c7e208a618b6c43613f4f4132d6d4c98dcac75a2f9175a8ce4a886a1690397f",
     "packages/core/src/resources/traversal-budget.ts": "41cb469ec445430c48a838ecfbba945c3246ae6dd2a42a8b6e9fedda06d0b670",
@@ -1940,7 +1940,7 @@
       "role": "Engine/extension or supporting type",
       "sources": ["packages/core/src/query/statistics/statistics-catalog.ts"],
       "signatures": [
-        "class StatisticsCatalog {\n  constructor(resources: ResourceScope, maximumBytes?: number);\n  set(statistics: CollectionStatistics): void;\n  get(collection: string): CollectionStatistics | undefined;\n  values(): readonly CollectionStatistics[];\n  clear(): void;\n}"
+        "class StatisticsCatalog {\n  constructor(resources: ResourceScope, maximumBytes?: number);\n  set(statistics: CollectionStatistics): void;\n  get(collection: string): CollectionStatistics | undefined;\n  values(): readonly CollectionStatistics[];\n  delete(collection: string): boolean;\n  clear(): void;\n}"
       ]
     },
     {

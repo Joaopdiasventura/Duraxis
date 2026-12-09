@@ -139,6 +139,19 @@ export class StatisticsCatalog {
     return [...this.entries.values()].map((e) => e.value);
   }
 
+  public delete(collection: string): boolean {
+    const entry = this.entries.get(collection);
+
+    if (!entry) return false;
+
+    this.reservation.resize({ workingBytes: this.bytes - entry.bytes });
+    this.entries.delete(collection);
+
+    this.bytes -= entry.bytes;
+
+    return true;
+  }
+
   public clear(): void {
     this.entries.clear();
     this.bytes = 0;
