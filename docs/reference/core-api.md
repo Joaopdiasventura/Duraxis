@@ -414,7 +414,6 @@ export interface CollectionStatistics {
   readonly samplingStopped?: string;
   readonly analyzedGeneration?: string;
   readonly distributionRecordCount?: number;
-  /** Deterministic only for an exact base count with compatible, known mutation history. */
   readonly recordCountLowerBound?: number;
   readonly recordCountUpperBound?: number;
   readonly analyzedAt?: number;
@@ -428,7 +427,6 @@ export interface CollectionStatistics {
   readonly totalRecordBytes: number;
   readonly averageRecordBytes: number;
   readonly sampleSize: number;
-  /** Advisory confidence; effective captured values include mutation, age and history penalties. */
   readonly confidence: number;
   readonly fields: readonly FieldStatistics[];
   readonly indexes: readonly IndexStatistics[];
@@ -2121,8 +2119,6 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface PlanningContext {
-  /** @deprecated Manifest format does not describe document encoding. Ignored by planners. */
-  readonly recordFormat?: 1;
   readonly authenticatedRanges?: boolean;
   readonly collectionStatistics?: ReadonlyMap<string, CollectionStatistics>;
   readonly catalog: ReadonlyMap<string, CollectionDefinition>;

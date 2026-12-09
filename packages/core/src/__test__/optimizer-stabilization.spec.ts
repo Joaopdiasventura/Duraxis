@@ -142,37 +142,6 @@ it("clears stale sampled bounds, preserves unrelated commits and marks unknown g
   }
 });
 
-it("restores legacy advisory artifacts conservatively without inventing lifecycle evidence", () => {
-  const scope = new ResourceScope({ workingBytes: 1000000 });
-  const service = new QueryPlanningService({ strategy: "cost-based" }, scope);
-  try {
-    const bytes = encodeStatistics([
-      { ...base, mutationCount: 3, revision: 4, analyzedGeneration: "original" },
-    ]);
-    expect(decodeStatistics(bytes, catalog)).toHaveLength(1);
-    expect(service.restore(bytes, catalog, "base")).toBe(1);
-    const stats = capture(service)!;
-    expect(stats.mutationCount).toBe(3);
-    expect(stats.revision).toBe(4);
-    expect(stats.recordCountExact).toBe(false);
-    expect(stats.recordCountLowerBound).toBeUndefined();
-    expect(service.needsRefresh("items")).toBe(true);
-    const again = new QueryPlanningService({ strategy: "cost-based" }, scope);
-    try {
-      expect(again.restore(service.serialize(), catalog, "base")).toBe(1);
-      expect(capture(again)!.mutationCount).toBe(3);
-      expect(capture(again)!.recordCountLowerBound).toBeUndefined();
-    } finally {
-      again.close();
-    }
-    bytes[bytes.length - 5] ^= 1;
-    expect(decodeStatistics(bytes, catalog)).toEqual([]);
-  } finally {
-    service.close();
-    scope.close();
-  }
-});
-
 it.each(["json", "segmented"] as const)(
   "restores %s analysis through database close/reopen and accumulates subsequent drift",
   async (recordFormat) => {
@@ -479,30 +448,39 @@ it("retains unknown gaps through serialization and applies age penalties once af
   }
 });
 
-it.each([true, false])(
-  "restores reliable pristine legacy exactness %s without losing base confidence",
-  (exact) => {
-    const scope = new ResourceScope({ workingBytes: 1000000 });
-    const service = new QueryPlanningService({ strategy: "cost-based" }, scope);
-    try {
-      const bytes = encodeStatistics([
-        {
-          ...base,
-          recordCountExact: exact,
-          mutationCount: 0,
-          revision: 0,
-          analyzedGeneration: "base",
-        },
-      ]);
-      expect(service.restore(bytes, catalog, "base")).toBe(1);
-      const restored = capture(service)!;
-      expect(restored.confidence).toBe(base.confidence);
-      expect(restored.recordCountExact).toBe(exact);
-      expect(restored.recordCountLowerBound).toBe(exact ? 10 : undefined);
-      expect(service.needsRefresh("items")).toBe(false);
-    } finally {
-      service.close();
-      scope.close();
+it("rejects incomplete advisory statistics and regenerates current statistics", async () => {
+  const scope = new ResourceScope({ workingBytes: 1000000 });
+  const service = new QueryPlanningService({ strategy: "cost-based" }, scope);
+  const db = new DuraxisDatabase({
+    storage: new MemoryStorageDriver(),
+    optimizer: { strategy: "cost-based", statistics: { autoAnalyze: false } },
+  });
+  try {
+    service.setStatistics(base);
+    const current = JSON.parse(Buffer.from(service.serialize()).toString());
+    const { sha256 } = await import("../integrity/integrity.js");
+    for (const field of [
+      "lifecycle",
+      "analyzedGeneration",
+      "mutationCount",
+      "revision",
+      "analyzedAt",
+      "recordCountExact",
+    ]) {
+      const payload = structuredClone(current);
+      delete payload.entries[0][field];
+      delete payload.checksum;
+      const bytes = Buffer.from(
+        JSON.stringify({ ...payload, checksum: sha256(Buffer.from(JSON.stringify(payload))) }),
+      );
+      expect(decodeStatistics(bytes, catalog)).toEqual([]);
     }
-  },
-);
+    await db.defineCollection(schema);
+    await db.analyze("items");
+    expect((await db.explain({ collection: "items" })).optimizer?.statistics).toBe("available");
+  } finally {
+    service.close();
+    scope.close();
+    await db.close();
+  }
+});

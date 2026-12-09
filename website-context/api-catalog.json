@@ -14,7 +14,7 @@
     "packages/core/src/query/planner/access-path-enumerator.ts": "1e81b83e25712264632fb596e7092bd7761202ce4459cf9f30ccd462c87aa010",
     "packages/core/src/query/model/query.ts": "67e84ef7e8324920fe86e1d608b7e1a3b14f4ff505c7ae61cb74165cab529305",
     "packages/core/src/query/model/relational.ts": "1c4b113b40be4723562be02775400bc606543728a1eaca99fcf7b99b4fab53f1",
-    "packages/core/src/query/statistics/statistics.types.ts": "f51ddfac9f44a4404671011aa53e16dd025ae4e66ffc0bfe267109944d6128f9",
+    "packages/core/src/query/statistics/statistics.types.ts": "04d32b5c277772be051ad1e71dbf08937f2108a7bd6c4d37a6294382d8246830",
     "packages/core/src/mutations/mutation.types.ts": "7114e08d91b4fab1db8c38f860a90598dcef7a2af4cb567a850fe9c374b07ddc",
     "packages/core/src/query/executor/operators/batched-index-join.ts": "95a4422f458beed06e5303aa15b5609c6b93c7fd232bf21e9e6fad2640c5e55d",
     "packages/core/src/indexes/bptree/bptree-node.ts": "591988bb30569d29476e93032d16eeaabf56aebb94cdbb1cea75046e6d2a2089",
@@ -53,8 +53,8 @@
     "packages/core/src/mutations/mutation-metrics.ts": "eadfb8a1b57d3c94b0c39dbdf8d2bdaa2ef70ede3aa90e46a2ad0fc13b2ff703",
     "packages/core/src/query/planner/optimizer-options.ts": "69dd6b6dbe9b11c0f4c27ff9ffe84c865a44700157338651022cce868bbc51ee",
     "packages/core/src/query/planner/plan-compiler.ts": "f6846fae9cccf4ff022123dc3405794a4a4788a175c0899ff8d54f29986f2696",
-    "packages/core/src/query/planner/query-planner.ts": "7655f55bc66b3c969e1b3a8e74962746c4104674d219b2a18ed98bfcfd69142a",
-    "packages/core/src/indexes/primary/primary-index.ts": "9892326cbcaf040b638d3c928cf72b760c0aad6db6255f2b240e6034d577b050",
+    "packages/core/src/query/planner/query-planner.ts": "217843d9b84ca3740f9e89cef6417bf06cf31f61795a758e435706d05dc22ef8",
+    "packages/core/src/indexes/primary/primary-index.ts": "ea4725e1aabc7f766c95da8936c5e30a60d6245c5571a868ec400559f59ac30d",
     "packages/core/src/query/context/query-context.ts": "be25273fca97b5db7ce043b2f9eb67ddc232fef74e81a1ffdfcda133becb55b0",
     "packages/core/src/query/executor/query-executor.ts": "00c0d376ee872b3404434dd4852db3ddb431c9d4957ec2527544544717099a25",
     "packages/core/src/query/testing/reference-query-executor.ts": "3de5795e1843bae36835563454441f4ec3bcff3cce8d300567cb0ef6b8f138ee",
@@ -361,7 +361,7 @@
       "role": "Engine/extension or supporting type",
       "sources": ["packages/core/src/query/statistics/statistics.types.ts"],
       "signatures": [
-        "export interface CollectionStatistics {\n    readonly samplingStopped?: string;\n    readonly analyzedGeneration?: string;\n    readonly distributionRecordCount?: number;\n    /** Deterministic only for an exact base count with compatible, known mutation history. */\n    readonly recordCountLowerBound?: number;\n    readonly recordCountUpperBound?: number;\n    readonly analyzedAt?: number;\n    readonly recordCountExact?: boolean;\n    readonly mutationCount?: number;\n    readonly revision?: number;\n    readonly collection: string;\n    readonly schemaSignature: string;\n    readonly generation: string;\n    readonly recordCount: number;\n    readonly totalRecordBytes: number;\n    readonly averageRecordBytes: number;\n    readonly sampleSize: number;\n    /** Advisory confidence; effective captured values include mutation, age and history penalties. */\n    readonly confidence: number;\n    readonly fields: readonly FieldStatistics[];\n    readonly indexes: readonly IndexStatistics[];\n}"
+        "export interface CollectionStatistics {\n    readonly samplingStopped?: string;\n    readonly analyzedGeneration?: string;\n    readonly distributionRecordCount?: number;\n    readonly recordCountLowerBound?: number;\n    readonly recordCountUpperBound?: number;\n    readonly analyzedAt?: number;\n    readonly recordCountExact?: boolean;\n    readonly mutationCount?: number;\n    readonly revision?: number;\n    readonly collection: string;\n    readonly schemaSignature: string;\n    readonly generation: string;\n    readonly recordCount: number;\n    readonly totalRecordBytes: number;\n    readonly averageRecordBytes: number;\n    readonly sampleSize: number;\n    readonly confidence: number;\n    readonly fields: readonly FieldStatistics[];\n    readonly indexes: readonly IndexStatistics[];\n}"
       ]
     },
     {
@@ -1359,7 +1359,7 @@
       "role": "Engine/extension or supporting type",
       "sources": ["packages/core/src/query/planner/query-planner.ts"],
       "signatures": [
-        "export interface PlanningContext {\n    /** @deprecated Manifest format does not describe document encoding. Ignored by planners. */\n    readonly recordFormat?: 1;\n    readonly authenticatedRanges?: boolean;\n    readonly collectionStatistics?: ReadonlyMap<string, CollectionStatistics>;\n    readonly catalog: ReadonlyMap<string, CollectionDefinition>;\n    readonly generation: string;\n    readonly schemaSignature: string;\n    readonly statistics?: CollectionStatistics;\n    readonly options: ResolvedOptimizerOptions;\n    readonly limits: Readonly<ResourceLimits>;\n    readonly resources: ResourceScope;\n    readonly hasPendingWrites: boolean;\n    readonly hasSchemaChanges: boolean;\n    readonly protectedSelection: boolean;\n    readonly signal?: AbortSignal;\n}"
+        "export interface PlanningContext {\n    readonly authenticatedRanges?: boolean;\n    readonly collectionStatistics?: ReadonlyMap<string, CollectionStatistics>;\n    readonly catalog: ReadonlyMap<string, CollectionDefinition>;\n    readonly generation: string;\n    readonly schemaSignature: string;\n    readonly statistics?: CollectionStatistics;\n    readonly options: ResolvedOptimizerOptions;\n    readonly limits: Readonly<ResourceLimits>;\n    readonly resources: ResourceScope;\n    readonly hasPendingWrites: boolean;\n    readonly hasSchemaChanges: boolean;\n    readonly protectedSelection: boolean;\n    readonly signal?: AbortSignal;\n}"
       ]
     },
     {

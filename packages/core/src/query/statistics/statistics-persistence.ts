@@ -7,11 +7,16 @@ import type { CollectionStatistics, FieldStatistics, IndexStatistics } from "./s
 
 const record = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
+
 const numeric = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 
-// Advisory lifecycle only; this does not change any database persistence contract.
 export interface PersistedStatistics extends CollectionStatistics {
-  readonly lifecycle?: {
+  readonly analyzedGeneration: string;
+  readonly analyzedAt: number;
+  readonly mutationCount: number;
+  readonly revision: number;
+  readonly recordCountExact: boolean;
+  readonly lifecycle: {
     readonly baseConfidence: number;
     readonly baseExact: boolean;
     readonly mutations: number;
@@ -28,7 +33,10 @@ export function encodeStatistics(statistics: readonly PersistedStatistics[]): Ui
     entries: statistics.map((s) => ({
       ...s,
       schemaSignature: sha256(Buffer.from(s.schemaSignature)),
-      confidence: Math.min(s.confidence, 0.6),
+      indexes: s.indexes.map((i) => ({
+        ...i,
+        distinctPrefixesExact: i.distinctPrefixes.map(() => false),
+      })),
       fields: s.fields.map((f) => ({ ...f, distinctValuesExact: false, valueCounts: [] })),
     })),
   };
@@ -78,6 +86,7 @@ export function decodeStatistics(
       typeof item.collection !== "string" ||
       typeof item.schemaSignature !== "string" ||
       typeof item.generation !== "string" ||
+      !item.generation ||
       !numeric(item.recordCount) ||
       !Number.isSafeInteger(item.recordCount) ||
       !numeric(item.averageRecordBytes) ||
@@ -106,6 +115,9 @@ export function decodeStatistics(
       if (
         !record(field) ||
         typeof field.field !== "string" ||
+        field.distinctValuesExact !== false ||
+        !Array.isArray(field.valueCounts) ||
+        field.valueCounts.length !== 0 ||
         !numeric(field.averageBytes) ||
         !numeric(field.nullFraction) ||
         !numeric(field.missingFraction) ||
@@ -131,6 +143,10 @@ export function decodeStatistics(
       if (
         !record(index) ||
         typeof index.index !== "string" ||
+        !Array.isArray(index.distinctPrefixesExact) ||
+        !Array.isArray(index.distinctPrefixes) ||
+        index.distinctPrefixesExact.length !== index.distinctPrefixes.length ||
+        !index.distinctPrefixesExact.every((v) => v === false) ||
         !numeric(index.entryCount) ||
         !numeric(index.averageEntryBytes) ||
         !Array.isArray(index.distinctPrefixes) ||
@@ -155,45 +171,46 @@ export function decodeStatistics(
     const saved = item.lifecycle;
 
     if (
-      saved !== undefined &&
-      (!record(saved) ||
-        !numeric(saved.baseConfidence) ||
-        saved.baseConfidence > 1 ||
-        typeof saved.baseExact !== "boolean" ||
-        typeof saved.unknown !== "boolean" ||
-        ![saved.mutations, saved.puts, saved.deletes].every(
-          (v) => numeric(v) && Number.isSafeInteger(v),
-        ) ||
-        (saved.puts as number) + (saved.deletes as number) > (saved.mutations as number) ||
-        (!saved.unknown && (saved.puts as number) + (saved.deletes as number) !== saved.mutations))
+      !record(saved) ||
+      !numeric(saved.baseConfidence) ||
+      saved.baseConfidence > 1 ||
+      typeof saved.baseExact !== "boolean" ||
+      typeof saved.unknown !== "boolean" ||
+      ![saved.mutations, saved.puts, saved.deletes].every(
+        (v) => numeric(v) && Number.isSafeInteger(v),
+      ) ||
+      (saved.puts as number) + (saved.deletes as number) > (saved.mutations as number) ||
+      (!saved.unknown && (saved.puts as number) + (saved.deletes as number) !== saved.mutations)
     )
       continue;
 
     if (
       [item.mutationCount, item.revision, item.analyzedAt].some(
-        (v) => v !== undefined && (!numeric(v) || !Number.isSafeInteger(v)),
+        (v) => !numeric(v) || !Number.isSafeInteger(v),
       )
     )
       continue;
 
-    if (item.analyzedGeneration !== undefined && typeof item.analyzedGeneration !== "string")
+    if (
+      typeof item.analyzedGeneration !== "string" ||
+      !item.analyzedGeneration ||
+      typeof item.recordCountExact !== "boolean" ||
+      item.mutationCount !== (saved as Record<string, unknown>).mutations
+    )
       continue;
 
     result.push({
-      lifecycle:
-        saved === undefined
-          ? undefined
-          : {
-              baseConfidence: (saved as Record<string, unknown>).baseConfidence as number,
-              baseExact: (saved as Record<string, unknown>).baseExact as boolean,
-              mutations: (saved as Record<string, unknown>).mutations as number,
-              puts: (saved as Record<string, unknown>).puts as number,
-              deletes: (saved as Record<string, unknown>).deletes as number,
-              unknown: (saved as Record<string, unknown>).unknown as boolean,
-            },
-      analyzedGeneration: item.analyzedGeneration as string | undefined,
-      mutationCount: item.mutationCount as number | undefined,
-      revision: item.revision as number | undefined,
+      lifecycle: {
+        baseConfidence: (saved as Record<string, unknown>).baseConfidence as number,
+        baseExact: (saved as Record<string, unknown>).baseExact as boolean,
+        mutations: (saved as Record<string, unknown>).mutations as number,
+        puts: (saved as Record<string, unknown>).puts as number,
+        deletes: (saved as Record<string, unknown>).deletes as number,
+        unknown: (saved as Record<string, unknown>).unknown as boolean,
+      },
+      analyzedGeneration: item.analyzedGeneration as string,
+      mutationCount: item.mutationCount as number,
+      revision: item.revision as number,
       collection: item.collection,
       schemaSignature: signature,
       generation: item.generation,
@@ -201,9 +218,9 @@ export function decodeStatistics(
       averageRecordBytes: item.averageRecordBytes,
       totalRecordBytes: item.totalRecordBytes,
       sampleSize: item.sampleSize,
-      confidence: Math.min(0.6, item.confidence),
+      confidence: item.confidence,
       recordCountExact: item.recordCountExact === true,
-      analyzedAt: numeric(item.analyzedAt) ? item.analyzedAt : 0,
+      analyzedAt: item.analyzedAt as number,
       fields,
       indexes,
     });

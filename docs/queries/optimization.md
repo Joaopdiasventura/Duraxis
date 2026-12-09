@@ -117,7 +117,7 @@ Missing, damaged or incompatible caches degrade safely; ordinary record integrit
 remain fatal. Reopen restores the analyzed and observed generations, base confidence and
 exactness, timestamp, revision and accumulated mutation counters. Effective confidence applies
 mutation, age and unknown-history penalties once; refresh decisions use that effective state.
-Older caches without sufficient lifecycle evidence remain advisory and become refresh-eligible.
+Incomplete or incompatible advisory caches are discarded and become eligible for regeneration.
 Automatic refresh can replace them.
 Set `statistics: { autoAnalyze: false, persist: false }` for externally managed statistics.
 Administrative in-memory analysis results can contain scalar frequencies; avoid logging them.

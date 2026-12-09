@@ -78,37 +78,26 @@ export class QueryPlanningService {
     let restored = 0;
 
     for (const statistics of decoded) {
-      if (this.statistics.get(statistics.collection)) continue;
+      if (this.statistics.get(statistics.collection) || statistics.generation !== generation)
+        continue;
 
       try {
         const saved = statistics.lifecycle;
 
-        const legacyPristine =
-          !saved &&
-          statistics.mutationCount === 0 &&
-          statistics.revision === 0 &&
-          (statistics.analyzedAt ?? 0) > 0 &&
-          statistics.analyzedGeneration === statistics.generation;
-
         this.setStatistics({
           ...statistics,
-          generation: statistics.analyzedGeneration ?? statistics.generation,
-          confidence: saved ? saved.baseConfidence : legacyPristine ? statistics.confidence : 0,
-          recordCountExact: saved
-            ? saved.baseExact
-            : legacyPristine && statistics.recordCountExact === true,
+          generation: statistics.analyzedGeneration,
+          confidence: saved.baseConfidence,
+          recordCountExact: saved.baseExact,
         });
 
         const state = this.lifecycle.get(statistics.collection)!;
-        state.mutations = saved?.mutations ?? statistics.mutationCount ?? 0;
-        state.puts = saved?.puts ?? 0;
-        state.deletes = saved?.deletes ?? 0;
-        state.revision = statistics.revision ?? 0;
-        state.analyzedAt = statistics.analyzedAt ?? 0;
-        state.unknown =
-          (!saved && !legacyPristine) ||
-          saved?.unknown === true ||
-          statistics.generation !== generation;
+        state.mutations = saved.mutations;
+        state.puts = saved.puts;
+        state.deletes = saved.deletes;
+        state.revision = statistics.revision;
+        state.analyzedAt = statistics.analyzedAt;
+        state.unknown = saved.unknown;
         state.generation = generation;
         restored++;
       } catch (error) {
@@ -127,30 +116,28 @@ export class QueryPlanningService {
   public serialize(): Uint8Array {
     return encodeStatistics(
       this.statistics.values().map((s) => {
-        const state = this.lifecycle.get(s.collection);
+        const state = this.lifecycle.get(s.collection)!;
 
-        return state
-          ? {
-              ...s,
-              analyzedGeneration: s.generation,
-              generation: state.generation,
-              mutationCount: state.mutations,
-              revision: state.revision,
-              analyzedAt: state.analyzedAt,
-              recordCountExact: s.recordCountExact === true && !state.mutations && !state.unknown,
-              recordCountLowerBound: undefined,
-              recordCountUpperBound: undefined,
-              confidence: this.effectiveConfidence(s, state, state.unknown),
-              lifecycle: {
-                baseConfidence: s.confidence,
-                baseExact: s.recordCountExact === true,
-                mutations: state.mutations,
-                puts: state.puts,
-                deletes: state.deletes,
-                unknown: state.unknown,
-              },
-            }
-          : s;
+        return {
+          ...s,
+          analyzedGeneration: s.generation,
+          generation: state.generation,
+          mutationCount: state.mutations,
+          revision: state.revision,
+          analyzedAt: state.analyzedAt,
+          recordCountExact: s.recordCountExact === true && !state.mutations && !state.unknown,
+          recordCountLowerBound: undefined,
+          recordCountUpperBound: undefined,
+          confidence: this.effectiveConfidence(s, state, state.unknown),
+          lifecycle: {
+            baseConfidence: s.confidence,
+            baseExact: s.recordCountExact === true,
+            mutations: state.mutations,
+            puts: state.puts,
+            deletes: state.deletes,
+            unknown: state.unknown,
+          },
+        };
       }),
     );
   }
