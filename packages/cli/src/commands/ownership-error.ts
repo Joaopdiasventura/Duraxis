@@ -7,20 +7,23 @@ const storageCodes = new Set([
   "TIMEOUT",
   "CLOSED",
   "UNSUPPORTED_DRIVER",
+  "INVALID_KEY",
+  "UNKNOWN",
 ]);
 
 /** Inspect causes for critical outcomes; never copy provider messages into diagnostics. */
 export function ownershipFailure(cause: unknown, cancelled: boolean) {
   const codes = new Set<string>();
   const seen = new Set<object>();
-  const visit = (value: unknown, depth = 0): void => {
-    if (!value || typeof value !== "object" || seen.has(value) || depth > 32) return;
+  const pending: unknown[] = [cause];
+  while (pending.length) {
+    const value = pending.pop();
+    if (!value || typeof value !== "object" || seen.has(value)) continue;
     seen.add(value);
     if ("code" in value && typeof value.code === "string") codes.add(value.code);
-    if (value instanceof AggregateError) for (const error of value.errors) visit(error, depth + 1);
-    if ("cause" in value) visit(value.cause, depth + 1);
-  };
-  visit(cause);
+    if (value instanceof AggregateError) for (const error of value.errors) pending.push(error);
+    if ("cause" in value) pending.push(value.cause);
+  }
   const unknown = codes.has("OUTCOME_UNKNOWN");
   const code = codes.has("CLEANUP_FAILED")
     ? "CLEANUP_FAILED"

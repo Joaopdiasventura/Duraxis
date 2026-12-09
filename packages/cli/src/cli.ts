@@ -111,13 +111,7 @@ export async function runCLI(args: readonly string[], io: CLIIO = {}): Promise<n
                 ? "CLEANUP_FAILED"
                 : context.signal.aborted
                   ? "CANCELLED"
-                  : ownershipCommand &&
-                      cause &&
-                      typeof cause === "object" &&
-                      "code" in cause &&
-                      typeof cause.code === "string"
-                    ? cause.code
-                    : "COMMAND_FAILED",
+                  : "COMMAND_FAILED",
               message,
             },
           })

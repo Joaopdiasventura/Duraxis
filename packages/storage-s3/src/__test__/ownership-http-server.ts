@@ -77,12 +77,18 @@ export async function ownershipHttpServer() {
       response.writeHead(result.ContentRange ? 206 : 200, headers);
       if (result.Body) for await (const chunk of result.Body) response.write(chunk);
       response.end();
-    })().catch((cause: { name?: string; $metadata?: { httpStatusCode?: number } }) => {
-      response.writeHead(cause.$metadata?.httpStatusCode ?? 500, {
-        "Content-Type": "application/xml",
-      });
-      response.end(`<Error><Code>${xml(cause.name ?? "InternalError")}</Code></Error>`);
-    });
+    })().catch(
+      (cause: { name?: string; code?: string; $metadata?: { httpStatusCode?: number } }) => {
+        if (cause.code === "ECONNRESET") {
+          response.destroy();
+          return;
+        }
+        response.writeHead(cause.$metadata?.httpStatusCode ?? 500, {
+          "Content-Type": "application/xml",
+        });
+        response.end(`<Error><Code>${xml(cause.name ?? "InternalError")}</Code></Error>`);
+      },
+    );
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();

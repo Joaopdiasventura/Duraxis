@@ -7,6 +7,7 @@ import { loadConfig } from "../config.js";
 import { runCLI } from "../cli.js";
 import { administerOwnership } from "../commands/ownership.command.js";
 import { parseCommand } from "../registry/argument-parser.js";
+import { ownershipFailure } from "../commands/ownership-error.js";
 
 vi.mock("../config.js", () => ({ loadConfig: vi.fn() }));
 vi.mock("@duraxis/core", async (original) => ({
@@ -131,4 +132,34 @@ it("preserves both original causes when administration and cleanup fail", async 
   } finally {
     process.removeListener("SIGINT", handler);
   }
+});
+
+it("keeps critical outcomes visible through deep and cyclic error causes", () => {
+  const unknown = Object.assign(new Error("sensitive provider data"), { code: "OUTCOME_UNKNOWN" });
+  let cause: Error = unknown;
+  for (let depth = 0; depth < 64; depth++) cause = new Error("nested secret", { cause });
+  Object.assign(unknown, { cause });
+  expect(ownershipFailure(cause, true)).toMatchObject({ code: "OUTCOME_UNKNOWN" });
+  const cleanup = Object.assign(new AggregateError([cause, new Error("secret cleanup")]), {
+    code: "CLEANUP_FAILED",
+  });
+  expect(ownershipFailure(cleanup, true)).toMatchObject({ code: "CLEANUP_FAILED" });
+  expect(ownershipFailure(cleanup, true).message).toContain("mutation outcome remains unknown");
+});
+
+it.each([
+  "INVALID_KEY",
+  "UNKNOWN",
+  "OWNERSHIP_CONFLICT",
+  "RESOURCE_LIMIT",
+  "ACCESS_DENIED",
+  "CORRUPTION",
+  "CLOSED",
+  "TIMEOUT",
+  "UNAVAILABLE",
+])("retains recognized storage code %s below cancellation", (code) => {
+  const cause = Object.assign(new Error("sensitive SDK message"), { code });
+  expect(ownershipFailure(cause, false).code).toBe(code);
+  expect(ownershipFailure(cause, true).code).toBe("CANCELLED");
+  expect(ownershipFailure(cause, false).message).not.toContain("sensitive");
 });
