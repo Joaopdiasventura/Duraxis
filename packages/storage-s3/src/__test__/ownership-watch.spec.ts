@@ -167,7 +167,7 @@ try {
     } else {
       process.kill(applicationPid, "SIGKILL");
       applicationPid = undefined;
-      await waitFor(/terminated by SIGKILL/, offset);
+      await waitFor(/terminated by SIGKILL|application exited with code 137/i, offset);
     }
     await stopRunner(); // Disable restart policy before claiming offline isolation.
     const bin = resolve(import.meta.dirname, "../../../cli/dist/bin.js");
