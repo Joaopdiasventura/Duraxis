@@ -119,6 +119,13 @@ export interface OwnershipRecoveryOptions {
 
 ## S3OwnershipRecovery
 
+Administrative inspection never acquires ownership. Validation uses four physical read workers,
+bounded shared buffers, two complete inventory comparisons and a fixed verification deadline.
+The verifier callback receives read-only storage scoped to that deadline. Admitted operations
+are drained on close, including rejected operations; repeated close returns the same promise.
+Recovery requires offline isolation and quiescence, explicit confirmation, the inspected ETag and
+complete Core verification. Resource exhaustion fails closed. Publication is never blindly retried.
+
 Engine/extension or supporting type. [Declaration](../../packages/storage-s3/src/s3-storage.driver.ts).
 
 ```ts

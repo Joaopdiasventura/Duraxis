@@ -336,3 +336,12 @@ verifier (`verifyOfflineRecovery`) before release. The CLI exposes `ownership:st
 Recovery preserves the original namespace and every data object; it conditionally changes only
 the ownership record to `released` with a new nonce. Failed evidence checks retain reconstruction
 as the fallback. Ambiguous mutations are not retried, and ETags/confirmation do not fence old writers.
+
+Administrative verification reads every physical object with four workers, using the driver's
+shared read-buffer budget. Internal limits remain 100,000 inventory objects and 32 MiB of inventory,
+with a 15-minute verification deadline; normal Core traversal budgets still apply. Inventory
+duplicates, missing objects, changed ETags and corrupted payloads fail closed. Tombstones receive
+full fixed-size envelope validation, rather than treating a missing GET as a tombstone. Cancellation
+stops admission and drains current work before closure; conditional publication, once admitted,
+awaits its existing request deadline. The CLI prioritizes cleanup failure and unknown outcomes
+over cancellation, in human-readable and JSON diagnostics.

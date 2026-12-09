@@ -146,6 +146,15 @@ mutate records, and no command deletes ownership or namespace objects. Dry-run r
 CLI SIGINT and SIGTERM cancel migrations through the existing finally-based database cleanup;
 forced termination does not guarantee cleanup.
 
+Ownership error precedence is `CLEANUP_FAILED`, `OUTCOME_UNKNOWN`, `CANCELLED`, recognized storage
+codes, then `COMMAND_FAILED`, for JSON and human output. Cleanup failures retain original causes
+and explicitly report any unknown publication outcome. Cancelling an admitted conditional PUT
+does not abort it for responsiveness; its existing deadline establishes success or uncertainty.
+A confirmed successful publication remains successful. Never automatically replay an unknown PUT.
+
+New Nest entry points include `withDuraxisBootstrap`, `abortOnError: false` and shutdown hooks.
+Existing entry points are preserved; adopt that pattern explicitly around create/init/listen.
+
 ## Generators and filesystem safety
 
 ```bash
