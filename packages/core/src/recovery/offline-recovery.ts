@@ -20,7 +20,8 @@ export async function verifyOfflineRecovery(
   const required = new Set<string>();
   let objects = 0;
 
-  for (const entry of await storage.list("")) {
+  const inventory = storage.iterate ? storage.iterate("", { signal }) : await storage.list("");
+  for await (const entry of inventory) {
     signal?.throwIfAborted();
 
     if (++objects > 100_000)
@@ -49,7 +50,7 @@ export async function verifyOfflineRecovery(
     signal?.throwIfAborted();
 
     const keys = new StorageKeyManager(namespace);
-    const object = await storage.get(keys.manifestKey);
+    const object = await storage.get(keys.manifestKey, { signal });
 
     if (!object) throw new StorageError("Control head disappeared", "CORRUPTION");
 

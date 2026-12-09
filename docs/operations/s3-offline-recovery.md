@@ -53,7 +53,32 @@ transaction ownership, missing outcome evidence, unsupported/corrupt records, ch
 inaccessible objects, or exhausted verification budgets fail closed. Unfinished pessimistic
 transactions require separate reconciliation/reconstruction; this command never rewrites
 transaction ownership tables. Administrative limits include 100,000 physical objects and a
-32 MiB inventory, in addition to normal Core traversal limits.
+32 MiB inventory (including estimated entry overhead), four concurrent physical reads, the
+driver's aggregate 64 MiB read-buffer budget and a 15-minute verification deadline, in addition
+to normal Core traversal limits. Large responses wait for shared buffer capacity. Cancellation
+or the first failed read stops further admission and drains admitted reads before close or return.
+Both inventory passes reject duplicates; missing objects cannot masquerade as valid tombstones.
+These corrective limits are internal, not new normal database configuration options. Full data,
+history, index and outcome checks remain mandatory; no sampling is used.
+
+### Measured verification cost
+
+The [benchmark artifact](../../benchmarks/results/offline-ownership-recovery.json) records fresh
+Windows Node.js processes, 4 KiB JSON fields, one indexed transaction, and a fake conditional S3
+transport with a 1 ms JavaScript timer per GET. It measures complete physical and Core verification,
+including the second inventory. It is one sample per case; timer scheduling, GC and other host work
+affect the result. It does not qualify cloud latency or production capacity. Run
+`node scripts/benchmark-offline-recovery.mjs` after building to reproduce it.
+
+| Rows | Physical objects | Workers | Elapsed ms | Storage requests | Peak RSS bytes | Maximum in-flight GETs |
+| ---- | ---------------- | ------- | ---------- | ---------------- | -------------- | ---------------------- |
+| 1000 | 1137             | 1       | 39240.81   | 4902             | 294215680      | 1                      |
+| 1000 | 1137             | 4       | 28339.64   | 4902             | 318636032      | 4                      |
+
+The measured concurrent run took less elapsed time and more resident memory for this fixture.
+The shared buffer limit bounds admitted payload reservations; sampled process RSS also includes
+the runtime, SDK, fake service, Core caches and GC. Sequential Core integrity checks still account
+for much of the total cost. The artifact includes the smaller 100-row cases and baseline RSS.
 
 A successful recovery conditionally replaces only the existing ownership record with `released`
 and a fresh nonce, using `IfMatch` with the inspected ETag. Data, indexes, metadata, sequences,
