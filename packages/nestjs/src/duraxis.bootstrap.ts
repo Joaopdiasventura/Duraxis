@@ -3,54 +3,91 @@ import type { DuraxisNestConnection } from "./duraxis.connection.js";
 
 interface BootstrapScope {
   failed: boolean;
-  readonly pending: Set<Promise<DuraxisNestConnection>>;
+  active: boolean;
+  failure?: unknown;
+  readonly pending: Set<Promise<void>>;
+  readonly connections: Set<DuraxisNestConnection>;
+  readonly failures: unknown[];
 }
 const bootstrap = new AsyncLocalStorage<BootstrapScope>();
 
-/** Internal registration also covers providers that finish after another provider fails. */
+/** Register initialization and cleanup in the originating bootstrap scope. */
 export function trackBootstrapConnection(
   creation: Promise<DuraxisNestConnection>,
 ): Promise<DuraxisNestConnection> {
   const scope = bootstrap.getStore();
   if (!scope) return creation;
-  const tracked = creation.then(async (connection) => {
-    if (scope.failed) {
-      await connection.close();
-      throw new Error("Duraxis bootstrap already failed");
-    }
-    return connection;
+  const tracked = creation.then(
+    async (connection) => {
+      if (scope.failed) {
+        try {
+          await connection.close();
+        } catch (error) {
+          if (scope.active) scope.failures.push(error);
+          throw error;
+        }
+        throw new Error("Duraxis bootstrap already failed");
+      }
+      if (scope.active) scope.connections.add(connection);
+      return connection;
+    },
+    (error) => {
+      if (scope.active && error !== scope.failure) scope.failures.push(error);
+      throw error;
+    },
+  );
+  // Track settlement, including late cleanup, without creating a secondary rejection.
+  const settled = tracked.then(
+    () => {},
+    () => {},
+  );
+  scope.pending.add(settled);
+  void settled.then(() => {
+    scope.pending.delete(settled);
   });
-  scope.pending.add(creation);
-  // Nest may stop awaiting parallel provider initialization after the first failure.
-  void tracked.catch(() => undefined);
   return tracked;
 }
 
 /** Wrap NestFactory.create/init/listen with abortOnError:false to clean up failed bootstraps. */
 export function withDuraxisBootstrap<T>(callback: () => Promise<T>): Promise<T> {
-  return bootstrap.run({ failed: false, pending: new Set() }, async () => {
-    const scope = bootstrap.getStore()!;
-    try {
-      const result = await callback();
-      scope.pending.clear();
-      return result;
-    } catch (cause) {
-      scope.failed = true;
-      const failures: unknown[] = [];
-      // A pending connection may still be initializing when an unrelated provider rejects.
-      for (const pending of scope.pending) {
-        try {
-          const connection = await pending;
-          await connection.close();
-        } catch (cleanup) {
-          // Creation failures include their own initialization cleanup; preserve them alongside the trigger.
-          if (cleanup !== cause) failures.push(cleanup);
-        }
+  return bootstrap.run(
+    { failed: false, active: true, pending: new Set(), connections: new Set(), failures: [] },
+    async () => {
+      const scope = bootstrap.getStore()!;
+      try {
+        const result = await callback();
+        while (scope.pending.size) await Promise.all([...scope.pending]);
+        if (scope.failures.length) throw scope.failures[0];
+        return result;
+      } catch (cause) {
+        scope.failed = true;
+        scope.failure = cause;
+        const connections = [...scope.connections];
+        scope.connections.clear();
+        // Close ready connections immediately; a slower provider must not delay their cleanup.
+        await Promise.all(
+          connections.map(async (connection) => {
+            try {
+              await connection.close();
+            } catch (error) {
+              scope.failures.push(error);
+            }
+          }),
+        );
+        while (scope.pending.size) await Promise.all([...scope.pending]);
+        const failures = [...new Set(scope.failures.filter((error) => error !== cause))];
+        if (failures.length)
+          throw new AggregateError(
+            [cause, ...failures],
+            "Nest bootstrap and Duraxis cleanup failed",
+          );
+        throw cause;
+      } finally {
+        scope.active = false;
+        scope.failure = undefined;
+        scope.connections.clear();
+        scope.failures.length = 0;
       }
-      scope.pending.clear();
-      if (failures.length)
-        throw new AggregateError([cause, ...failures], "Nest bootstrap and Duraxis cleanup failed");
-      throw cause;
-    }
-  });
+    },
+  );
 }
