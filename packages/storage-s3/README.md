@@ -12,6 +12,14 @@ Optional query optimization and adaptive retrieval are described in the [query o
 
 ## Installation
 
+For hot reload, configure `ownership: "shared"`. The persistent shared namespace marker allows
+the next runtime to open after a forced restart, including standard NestJS watch mode on Windows.
+The default `ownership: "exclusive"` retains the existing single-owner contract and requires
+offline recovery after interrupted ownership. `experimentalMultiRuntime` is a deprecated alias;
+contradictory options are rejected before I/O. Concurrent shared writers remain experimental.
+Shared admission does not bypass transaction locks, fencing, CAS conflicts or unknown outcomes.
+Never automatically replay an unknown commit. Destructive S3 garbage collection is unsupported.
+
 ```bash
 npm install @duraxis/core @duraxis/storage-s3
 ```

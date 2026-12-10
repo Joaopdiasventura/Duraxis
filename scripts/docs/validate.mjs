@@ -248,7 +248,10 @@ export function validateStability(data, packageRecords, schema, catalog) {
   assert.equal(stable.get("s3-storage")?.maturity, "stable");
   assert.ok(
     data.experimentalCapabilities.some(
-      (c) => c.id === "s3-multi-runtime" && c.optIn === "experimentalMultiRuntime: true",
+      (c) =>
+        c.id === "s3-multi-runtime" &&
+        c.optIn === 'ownership: "shared"' &&
+        c.maturity === "experimental",
     ),
   );
   const ids = new Set(stable.keys());

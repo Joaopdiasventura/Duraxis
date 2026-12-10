@@ -63,6 +63,14 @@ class S3StorageDriver implements StorageDriver {
 }
 ```
 
+## S3OwnershipMode
+
+Engine/extension or supporting type. [Declaration](../../packages/storage-s3/src/s3-storage.options.ts).
+
+```ts
+export type S3OwnershipMode = "exclusive" | "shared";
+```
+
 ## S3StorageDriverOptions
 
 Engine/extension or supporting type. [Declaration](../../packages/storage-s3/src/s3-storage.options.ts).
@@ -70,6 +78,8 @@ Engine/extension or supporting type. [Declaration](../../packages/storage-s3/src
 ```ts
 export interface S3StorageDriverOptions {
   readonly bucket: string;
+  readonly ownership?: S3OwnershipMode;
+  /** @deprecated Use ownership: "shared" or ownership: "exclusive". */
   readonly experimentalMultiRuntime?: boolean;
   readonly recoveryReadOnly?: boolean;
   readonly prefix?: string;
@@ -147,3 +157,5 @@ class S3OwnershipRecovery {
   close(): Promise<void>;
 }
 ```
+
+Shared ownership is persistent namespace admission, not a process claim. It permits immediate reopening after forced termination without changing persistence formats. Concurrent shared writers remain experimental; existing transaction locks, fencing and unknown-outcome reconciliation still apply. The default remains exclusive.

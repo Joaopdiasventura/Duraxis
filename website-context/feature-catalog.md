@@ -58,7 +58,7 @@ Maturity: **stable**. Availability: published-in-1.0.0.
 
 Benefits: Persist an embedded runtime on S3 Retain the shared Core execution and lifecycle model.
 
-Requirements: One owning runtime per encoded namespace; concurrent requests and transactions are supported. Non-expiring ownership requires graceful shutdown or documented offline recovery. Configure IAM for conditional object access and namespace admission. Destructive S3 GC is unsupported. Shared-engine operation alone is experimental and requires explicit experimentalMultiRuntime: true. V1 requires fresh stable storage; beta formats are rejected without conversion.
+Requirements: Exclusive ownership is the default: one owning runtime per encoded namespace, with concurrent requests and transactions. Interrupted exclusive ownership requires documented offline recovery. Shared admission permits reopening after forced termination without releasing a process claim. Configure IAM for conditional object access and namespace admission. Destructive S3 GC is unsupported. Concurrent shared writers remain experimental and require explicit ownership: "shared". Existing transaction lock, fencing and unknown-outcome recovery requirements still apply. Stable V1 formats remain unchanged; beta formats are rejected without conversion.
 
 [Documentation](../docs/storage/amazon-s3.md) · [Source](../packages/storage-s3/src/s3-storage.driver.ts).
 
@@ -292,7 +292,7 @@ Requirements: Generated/default values remain subject to schema and immutable-co
 
 ## Experimental capabilities
 
-- Shared-engine S3 operation: **experimental**; explicit opt-in `experimentalMultiRuntime: true`.
+- Concurrent shared-engine S3 operation: **experimental**; explicit opt-in `ownership: "shared"`.
 
 ## Unsupported and future scope
 

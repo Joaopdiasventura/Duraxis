@@ -10,7 +10,7 @@
     "packages/storage/src/index.ts": "ddb4de92778f707fd510f4a779fb77fbdb5f510e3a71d834d389888c0a434098",
     "packages/storage-memory/src/index.ts": "31c3d44a148701cca86dfe6b83f2484b8cfb36adbf3de8bc09e04990aec11618",
     "packages/storage-disk/src/index.ts": "db36d96d19c6405bd9d85f3699900057f67cbd8a6ff0a7db0aab3c8848f7a730",
-    "packages/storage-s3/src/index.ts": "e82b217cdabeca876aba9f65687cec90a86a3bcccc40b47aac581be58ef12c15",
+    "packages/storage-s3/src/index.ts": "9bb8625233235d515cdbb6006374ef20a7830871d0d3d7665889e34e8ebfc6eb",
     "packages/core/src/query/planner/access-path-enumerator.ts": "1e81b83e25712264632fb596e7092bd7761202ce4459cf9f30ccd462c87aa010",
     "packages/core/src/query/model/query.ts": "67e84ef7e8324920fe86e1d608b7e1a3b14f4ff505c7ae61cb74165cab529305",
     "packages/core/src/query/model/relational.ts": "1c4b113b40be4723562be02775400bc606543728a1eaca99fcf7b99b4fab53f1",
@@ -118,11 +118,11 @@
     "packages/storage-memory/src/memory-storage.driver.ts": "7f733bc055b0847a76ee3ddf95fe9e14e1ae2272eb29ce8a0c56e9fedd6b3437",
     "packages/storage-disk/src/async-disk-storage.driver.ts": "2a420fe4861d0625d37f14d572a8f75074a43150b6d418f9c113c2d40b0013f9",
     "packages/storage-disk/src/ownership.ts": "6953249078922a8784432ab5c83f97605626a665420e297148f84964f7ce067c",
-    "packages/storage-s3/src/s3-storage.driver.ts": "d2a7b8f39dda61f65e3538a76f41900398cc414560e3b78c20a1a181efed3a7b",
-    "packages/storage-s3/src/s3-storage.options.ts": "55dd97042731eb06d40c5d9ad3bf2d8a8f28f1bae8d4d7f32219f2f07f06a15a",
+    "packages/storage-s3/src/s3-storage.driver.ts": "b667386bc5bec6ff3d880871d226313f708d476411219f96ffc5d4237b6364ad",
+    "packages/storage-s3/src/s3-storage.options.ts": "68f1924d13f1c9c42b8a890c384ea04b71547463bf9da5292f861f6dee01cc55",
     "packages/core/src/recovery/offline-recovery.ts": "a86b919194f1062040b1776039a6ceb685932d28d994facce25477e419de954a",
     "packages/nestjs/src/duraxis.bootstrap.ts": "01ea17ab31e3fd02f9a4759f418cde2f7be7d368ca819a30f1704946c108e50b",
-    "packages/storage-s3/src/runtime-ownership.ts": "fec50ef4815b13e378abcfc35809866be6a55a7aeb512658325c124b4cc83df5"
+    "packages/storage-s3/src/runtime-ownership.ts": "518e48c572888ba03b3b4604e60a6cb367bc87e652907e2e68e89f8901e3bad1"
   },
   "exports": [
     {
@@ -3690,24 +3690,6 @@
       ]
     },
     {
-      "package": "@duraxis/storage-s3",
-      "name": "S3StorageDriver",
-      "role": "Application API",
-      "sources": ["packages/storage-s3/src/s3-storage.driver.ts"],
-      "signatures": [
-        "class S3StorageDriver implements StorageDriver {\n  capabilities: { readonly boundedReads: true; readonly singleRuntime: boolean; readonly maxReadAttempts: number; readonly costProfile: \"s3\"; readonly authenticatedRanges: true; };\n  #ownership: RuntimeOwnership;\n  #options: S3StorageDriverOptions;\n  #recoveryReadOnly: boolean;\n  #maxObjectBytes: number;\n  #maxPendingOperations: number;\n  #client: S3Client;\n  #bucket: string;\n  #prefix: string;\n  #readAttempts: number;\n  #requestTimeoutMs: number;\n  #metrics: MutableMetrics;\n  #bufferBytes: number;\n  #closing: boolean;\n  #active: number;\n  #drain: () => void;\n  #closePromise: Promise<void>;\n  constructor(options: S3StorageDriverOptions);\n  ownershipRecovery(): S3OwnershipRecovery;\n  getMetrics(): Readonly<StorageDriverMetrics>;\n  get(key: string, options?: { readonly signal?: AbortSignal; readonly maxBytes?: number; }): Promise<StorageObject | null>;\n  getRange(key: string, range: StorageRange, options: StorageRangeReadOptions): Promise<StorageRangeObject | null>;\n  put(key: string, data: Uint8Array, options: WriteOptions): Promise<WriteResult>;\n  delete(key: string, options: DeleteOptions): Promise<DeleteResult>;\n  iterateInventory(prefix: string, options?: { readonly pageSize?: number; readonly signal?: AbortSignal; }): AsyncIterable<StorageInventoryObjectInfo>;\n  iterate(prefix: string, options?: { readonly pageSize?: number; readonly signal?: AbortSignal; }): AsyncIterable<StorageObjectInfo>;\n  list(prefix: string): Promise<readonly StorageObjectInfo[]>;\n  close(): Promise<void>;\n}"
-      ]
-    },
-    {
-      "package": "@duraxis/storage-s3",
-      "name": "S3StorageDriverOptions",
-      "role": "Engine/extension or supporting type",
-      "sources": ["packages/storage-s3/src/s3-storage.options.ts"],
-      "signatures": [
-        "export interface S3StorageDriverOptions {\n    readonly bucket: string;\n    readonly experimentalMultiRuntime?: boolean;\n    readonly recoveryReadOnly?: boolean;\n    readonly prefix?: string;\n    readonly maxObjectBytes?: number;\n    readonly maxPendingOperations?: number;\n    readonly requestTimeoutMs?: number;\n    readonly client?: {\n        readonly region?: string;\n        readonly endpoint?: string;\n        readonly forcePathStyle?: boolean;\n        readonly credentials?: {\n            readonly accessKeyId: string;\n            readonly secretAccessKey: string;\n            readonly sessionToken?: string;\n        };\n        readonly maxAttempts?: number;\n    };\n}"
-      ]
-    },
-    {
       "package": "@duraxis/core",
       "name": "verifyOfflineRecovery",
       "role": "Engine/extension or supporting type",
@@ -3743,11 +3725,36 @@
     },
     {
       "package": "@duraxis/storage-s3",
+      "name": "S3OwnershipMode",
+      "role": "Engine/extension or supporting type",
+      "sources": ["packages/storage-s3/src/s3-storage.options.ts"],
+      "signatures": ["export type S3OwnershipMode = \"exclusive\" | \"shared\";"]
+    },
+    {
+      "package": "@duraxis/storage-s3",
       "name": "S3OwnershipRecovery",
       "role": "Engine/extension or supporting type",
       "sources": ["packages/storage-s3/src/s3-storage.driver.ts"],
       "signatures": [
-        "class S3OwnershipRecovery {\n  #reader: S3StorageDriver;\n  #client: S3Client;\n  #ownership: RuntimeOwnership;\n  #shared: boolean;\n  #pending: Set<Promise<unknown>>;\n  #closing: boolean;\n  #operation: Promise<void>;\n  #close: Promise<void>;\n  constructor(options: S3StorageDriverOptions);\n  inspect(): Promise<OwnershipInspection>;\n  recover(options: OwnershipRecoveryOptions): Promise<void>;\n  validate(options: Pick<OwnershipRecoveryOptions, \"expectedVersion\" | \"validate\" | \"signal\">): Promise<void>;\n  close(): Promise<void>;\n}"
+        "class S3OwnershipRecovery {\n  #reader: S3StorageDriver;\n  #client: S3Client;\n  #ownership: RuntimeOwnership;\n  #shared: boolean;\n  #pending: Set<Promise<unknown>>;\n  #bucket: string;\n  #dataPrefix: string;\n  #timeoutMs: number;\n  #closing: boolean;\n  #operation: Promise<void>;\n  #verifying: boolean;\n  #close: Promise<void>;\n  constructor(options: S3StorageDriverOptions);\n  inspect(): Promise<OwnershipInspection>;\n  recover(options: OwnershipRecoveryOptions): Promise<void>;\n  validate(options: Pick<OwnershipRecoveryOptions, \"expectedVersion\" | \"validate\" | \"signal\">): Promise<void>;\n  close(): Promise<void>;\n}"
+      ]
+    },
+    {
+      "package": "@duraxis/storage-s3",
+      "name": "S3StorageDriver",
+      "role": "Application API",
+      "sources": ["packages/storage-s3/src/s3-storage.driver.ts"],
+      "signatures": [
+        "class S3StorageDriver implements StorageDriver {\n  capabilities: { readonly boundedReads: true; readonly singleRuntime: boolean; readonly maxReadAttempts: number; readonly costProfile: \"s3\"; readonly authenticatedRanges: true; };\n  #ownership: RuntimeOwnership;\n  #options: S3StorageDriverOptions;\n  #recoveryReadOnly: boolean;\n  #maxObjectBytes: number;\n  #maxPendingOperations: number;\n  #client: S3Client;\n  #bucket: string;\n  #prefix: string;\n  #readAttempts: number;\n  #requestTimeoutMs: number;\n  #metrics: MutableMetrics;\n  #bufferBytes: number;\n  #bufferWaiters: Set<() => void>;\n  #closing: boolean;\n  #active: number;\n  #drain: () => void;\n  #closePromise: Promise<void>;\n  constructor(options: S3StorageDriverOptions);\n  ownershipRecovery(): S3OwnershipRecovery;\n  getMetrics(): Readonly<StorageDriverMetrics>;\n  get(key: string, options?: { readonly signal?: AbortSignal; readonly maxBytes?: number; }): Promise<StorageObject | null>;\n  getRange(key: string, range: StorageRange, options: StorageRangeReadOptions): Promise<StorageRangeObject | null>;\n  put(key: string, data: Uint8Array, options: WriteOptions): Promise<WriteResult>;\n  delete(key: string, options: DeleteOptions): Promise<DeleteResult>;\n  iterateInventory(prefix: string, options?: { readonly pageSize?: number; readonly signal?: AbortSignal; }): AsyncIterable<StorageInventoryObjectInfo>;\n  iterate(prefix: string, options?: { readonly pageSize?: number; readonly signal?: AbortSignal; }): AsyncIterable<StorageObjectInfo>;\n  list(prefix: string): Promise<readonly StorageObjectInfo[]>;\n  close(): Promise<void>;\n}"
+      ]
+    },
+    {
+      "package": "@duraxis/storage-s3",
+      "name": "S3StorageDriverOptions",
+      "role": "Engine/extension or supporting type",
+      "sources": ["packages/storage-s3/src/s3-storage.options.ts"],
+      "signatures": [
+        "export interface S3StorageDriverOptions {\n    readonly bucket: string;\n    readonly ownership?: S3OwnershipMode;\n    /** @deprecated Use ownership: \"shared\" or ownership: \"exclusive\". */\n    readonly experimentalMultiRuntime?: boolean;\n    readonly recoveryReadOnly?: boolean;\n    readonly prefix?: string;\n    readonly maxObjectBytes?: number;\n    readonly maxPendingOperations?: number;\n    readonly requestTimeoutMs?: number;\n    readonly client?: {\n        readonly region?: string;\n        readonly endpoint?: string;\n        readonly forcePathStyle?: boolean;\n        readonly credentials?: {\n            readonly accessKeyId: string;\n            readonly secretAccessKey: string;\n            readonly sessionToken?: string;\n        };\n        readonly maxAttempts?: number;\n    };\n}"
       ]
     }
   ]

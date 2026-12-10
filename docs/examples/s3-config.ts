@@ -8,6 +8,7 @@ export const config = defineDuraxisConfig({
     if (!bucket) throw new Error("DURAXIS_S3_BUCKET is required");
     return new S3StorageDriver({
       bucket,
+      ownership: "exclusive", // Use "shared" for hot reload; concurrent writers remain experimental.
       prefix: process.env.DURAXIS_S3_PREFIX ?? "duraxis-workspace",
       client: { region: process.env.AWS_REGION ?? "us-east-1" },
     });

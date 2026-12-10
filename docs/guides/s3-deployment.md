@@ -6,6 +6,11 @@
 
 # Deploy with Amazon S3
 
+For standard application hot reload, configure `ownership: "shared"`. Shared admission remains
+present across abrupt process termination and allows the next runtime to open without offline
+process-ownership recovery. Concurrent writers remain experimental; existing transaction locks,
+fencing and unknown-outcome reconciliation still apply. Exclusive ownership remains the default.
+
 Keep the engine in the application while using conditional object persistence and one owning runtime per namespace.
 
 ## Scenario and requirements
