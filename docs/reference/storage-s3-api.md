@@ -14,9 +14,9 @@ Engine/extension or supporting type. [Declaration](../../packages/storage-s3/src
 
 ```ts
 export interface OwnershipInspection {
-    readonly state: "active" | "released" | "shared";
-    readonly namespace: string;
-    readonly version: string;
+  readonly state: "active" | "released" | "shared";
+  readonly namespace: string;
+  readonly version: string;
 }
 ```
 
@@ -26,12 +26,12 @@ Engine/extension or supporting type. [Declaration](../../packages/storage-s3/src
 
 ```ts
 export interface OwnershipRecoveryOptions {
-    readonly expectedVersion: string;
-    readonly signal?: AbortSignal;
-    /** Confirms the old runtime is stopped, isolated, cannot restart and has no outstanding writes. */
-    readonly confirmOffline: boolean;
-    /** Must verify the database's integrity, history and relevant transaction outcomes using this read-only storage. */
-    readonly validate: (storage: StorageDriver) => Promise<void>;
+  readonly expectedVersion: string;
+  readonly signal?: AbortSignal;
+  /** Confirms the old runtime is stopped, isolated, cannot restart and has no outstanding writes. */
+  readonly confirmOffline: boolean;
+  /** Must verify the database's integrity, history and relevant transaction outcomes using this read-only storage. */
+  readonly validate: (storage: StorageDriver) => Promise<void>;
 }
 ```
 
@@ -64,7 +64,9 @@ class S3OwnershipRecovery {
   constructor(options: S3StorageDriverOptions);
   inspect(): Promise<OwnershipInspection>;
   recover(options: OwnershipRecoveryOptions): Promise<void>;
-  validate(options: Pick<OwnershipRecoveryOptions, "expectedVersion" | "validate" | "signal">): Promise<void>;
+  validate(
+    options: Pick<OwnershipRecoveryOptions, "expectedVersion" | "validate" | "signal">,
+  ): Promise<void>;
   close(): Promise<void>;
 }
 ```
@@ -75,7 +77,13 @@ Application API. [Declaration](../../packages/storage-s3/src/s3-storage.driver.t
 
 ```ts
 class S3StorageDriver implements StorageDriver {
-  capabilities: { readonly boundedReads: true; readonly singleRuntime: boolean; readonly maxReadAttempts: number; readonly costProfile: "s3"; readonly authenticatedRanges: true; };
+  capabilities: {
+    readonly boundedReads: true;
+    readonly singleRuntime: boolean;
+    readonly maxReadAttempts: number;
+    readonly costProfile: "s3";
+    readonly authenticatedRanges: true;
+  };
   #ownership: RuntimeOwnership;
   #options: S3StorageDriverOptions;
   #recoveryReadOnly: boolean;
@@ -96,12 +104,25 @@ class S3StorageDriver implements StorageDriver {
   constructor(options: S3StorageDriverOptions);
   ownershipRecovery(): S3OwnershipRecovery;
   getMetrics(): Readonly<StorageDriverMetrics>;
-  get(key: string, options?: { readonly signal?: AbortSignal; readonly maxBytes?: number; }): Promise<StorageObject | null>;
-  getRange(key: string, range: StorageRange, options: StorageRangeReadOptions): Promise<StorageRangeObject | null>;
+  get(
+    key: string,
+    options?: { readonly signal?: AbortSignal; readonly maxBytes?: number },
+  ): Promise<StorageObject | null>;
+  getRange(
+    key: string,
+    range: StorageRange,
+    options: StorageRangeReadOptions,
+  ): Promise<StorageRangeObject | null>;
   put(key: string, data: Uint8Array, options: WriteOptions): Promise<WriteResult>;
   delete(key: string, options: DeleteOptions): Promise<DeleteResult>;
-  iterateInventory(prefix: string, options?: { readonly pageSize?: number; readonly signal?: AbortSignal; }): AsyncIterable<StorageInventoryObjectInfo>;
-  iterate(prefix: string, options?: { readonly pageSize?: number; readonly signal?: AbortSignal; }): AsyncIterable<StorageObjectInfo>;
+  iterateInventory(
+    prefix: string,
+    options?: { readonly pageSize?: number; readonly signal?: AbortSignal },
+  ): AsyncIterable<StorageInventoryObjectInfo>;
+  iterate(
+    prefix: string,
+    options?: { readonly pageSize?: number; readonly signal?: AbortSignal },
+  ): AsyncIterable<StorageObjectInfo>;
   list(prefix: string): Promise<readonly StorageObjectInfo[]>;
   close(): Promise<void>;
 }
@@ -113,24 +134,23 @@ Engine/extension or supporting type. [Declaration](../../packages/storage-s3/src
 
 ```ts
 export interface S3StorageDriverOptions {
-    readonly bucket: string;
-    readonly ownership?: S3OwnershipMode;
-    readonly recoveryReadOnly?: boolean;
-    readonly prefix?: string;
-    readonly maxObjectBytes?: number;
-    readonly maxPendingOperations?: number;
-    readonly requestTimeoutMs?: number;
-    readonly client?: {
-        readonly region?: string;
-        readonly endpoint?: string;
-        readonly forcePathStyle?: boolean;
-        readonly credentials?: {
-            readonly accessKeyId: string;
-            readonly secretAccessKey: string;
-            readonly sessionToken?: string;
-        };
-        readonly maxAttempts?: number;
+  readonly bucket: string;
+  readonly ownership?: S3OwnershipMode;
+  readonly recoveryReadOnly?: boolean;
+  readonly prefix?: string;
+  readonly maxObjectBytes?: number;
+  readonly maxPendingOperations?: number;
+  readonly requestTimeoutMs?: number;
+  readonly client?: {
+    readonly region?: string;
+    readonly endpoint?: string;
+    readonly forcePathStyle?: boolean;
+    readonly credentials?: {
+      readonly accessKeyId: string;
+      readonly secretAccessKey: string;
+      readonly sessionToken?: string;
     };
+    readonly maxAttempts?: number;
+  };
 }
 ```
-

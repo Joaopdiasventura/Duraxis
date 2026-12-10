@@ -247,9 +247,7 @@
     },
     {
       "category": "contributing",
-      "documents": [
-        "contributing-release-policy"
-      ]
+      "documents": ["contributing-release-policy"]
     }
   ]
 }

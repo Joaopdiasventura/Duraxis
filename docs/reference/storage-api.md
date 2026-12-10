@@ -37,7 +37,10 @@ function assertWriteCondition(value: unknown): asserts value is WriteCondition;
 Engine/extension or supporting type. [Declaration](../../packages/storage/src/utils/storage-range.ts).
 
 ```ts
-function captureStorageRange(range: StorageRange, options: StorageRangeReadOptions): { range: StorageRange; options: StorageRangeReadOptions; };
+function captureStorageRange(
+  range: StorageRange,
+  options: StorageRangeReadOptions,
+): { range: StorageRange; options: StorageRangeReadOptions };
 ```
 
 ## captureWriteCondition
@@ -54,7 +57,7 @@ Engine/extension or supporting type. [Declaration](../../packages/storage/src/ty
 
 ```ts
 export interface DeleteOptions {
-    readonly condition: WriteCondition;
+  readonly condition: WriteCondition;
 }
 ```
 
@@ -63,12 +66,14 @@ export interface DeleteOptions {
 Engine/extension or supporting type. [Declaration](../../packages/storage/src/types/storage-result.ts).
 
 ```ts
-export type DeleteResult = {
-    readonly success: true;
-} | {
-    readonly success: false;
-    readonly reason: "conflict";
-};
+export type DeleteResult =
+  | {
+      readonly success: true;
+    }
+  | {
+      readonly success: false;
+      readonly reason: "conflict";
+    };
 ```
 
 ## storageDataView
@@ -85,25 +90,32 @@ Application API. [Declaration](../../packages/storage/src/contracts/storage-driv
 
 ```ts
 export interface StorageDriver {
-    readonly capabilities?: {
-        readonly boundedReads: boolean;
-        readonly singleRuntime?: boolean;
-        readonly costProfile?: "memory" | "disk" | "s3";
-        readonly authenticatedRanges?: boolean;
-        readonly maxReadAttempts?: number;
-    };
-    getRange?(key: string, range: StorageRange, options: StorageRangeReadOptions): Promise<StorageRangeObject | null>;
-    /** Synchronous cache observation only; never initiates I/O. */
-    hasCached?(key: string): boolean;
-    iterate?(prefix: string, options?: StorageIterationOptions): AsyncIterable<StorageObjectInfo>;
-    iterateInventory?(prefix: string, options?: StorageIterationOptions): AsyncIterable<StorageInventoryObjectInfo>;
-    verifyExclusiveOwnership?(): Promise<void>;
-    get(key: string, options?: StorageReadOptions): Promise<StorageObject | null>;
-    put(key: string, data: Uint8Array, options: WriteOptions): Promise<WriteResult>;
-    delete(key: string, options: DeleteOptions): Promise<DeleteResult>;
-    list(prefix: string): Promise<readonly StorageObjectInfo[]>;
-    close?(): Promise<void>;
-    getMetrics?(): Readonly<StorageDriverMetrics>;
+  readonly capabilities?: {
+    readonly boundedReads: boolean;
+    readonly singleRuntime?: boolean;
+    readonly costProfile?: "memory" | "disk" | "s3";
+    readonly authenticatedRanges?: boolean;
+    readonly maxReadAttempts?: number;
+  };
+  getRange?(
+    key: string,
+    range: StorageRange,
+    options: StorageRangeReadOptions,
+  ): Promise<StorageRangeObject | null>;
+  /** Synchronous cache observation only; never initiates I/O. */
+  hasCached?(key: string): boolean;
+  iterate?(prefix: string, options?: StorageIterationOptions): AsyncIterable<StorageObjectInfo>;
+  iterateInventory?(
+    prefix: string,
+    options?: StorageIterationOptions,
+  ): AsyncIterable<StorageInventoryObjectInfo>;
+  verifyExclusiveOwnership?(): Promise<void>;
+  get(key: string, options?: StorageReadOptions): Promise<StorageObject | null>;
+  put(key: string, data: Uint8Array, options: WriteOptions): Promise<WriteResult>;
+  delete(key: string, options: DeleteOptions): Promise<DeleteResult>;
+  list(prefix: string): Promise<readonly StorageObjectInfo[]>;
+  close?(): Promise<void>;
+  getMetrics?(): Readonly<StorageDriverMetrics>;
 }
 ```
 
@@ -113,16 +125,16 @@ Engine/extension or supporting type. [Declaration](../../packages/storage/src/co
 
 ```ts
 export interface StorageDriverMetrics {
-    readonly reads: number;
-    readonly writes: number;
-    readonly deletes: number;
-    readonly lists: number;
-    readonly bytesRead: number;
-    readonly bytesWritten: number;
-    readonly synchronizationWaitMs: number;
-    readonly cleanupFailures?: number;
-    readonly fileSyncs?: number;
-    readonly directorySyncs?: number;
+  readonly reads: number;
+  readonly writes: number;
+  readonly deletes: number;
+  readonly lists: number;
+  readonly bytesRead: number;
+  readonly bytesWritten: number;
+  readonly synchronizationWaitMs: number;
+  readonly cleanupFailures?: number;
+  readonly fileSyncs?: number;
+  readonly directorySyncs?: number;
 }
 ```
 
@@ -141,7 +153,17 @@ class StorageError extends Error {
 Engine/extension or supporting type. [Declaration](../../packages/storage/src/errors/storage.error.ts).
 
 ```ts
-export type StorageErrorCode = "INVALID_KEY" | "UNAVAILABLE" | "TIMEOUT" | "ACCESS_DENIED" | "CORRUPTION" | "CLOSED" | "OWNERSHIP_CONFLICT" | "RESOURCE_LIMIT" | "OUTCOME_UNKNOWN" | "UNKNOWN";
+export type StorageErrorCode =
+  | "INVALID_KEY"
+  | "UNAVAILABLE"
+  | "TIMEOUT"
+  | "ACCESS_DENIED"
+  | "CORRUPTION"
+  | "CLOSED"
+  | "OWNERSHIP_CONFLICT"
+  | "RESOURCE_LIMIT"
+  | "OUTCOME_UNKNOWN"
+  | "UNKNOWN";
 ```
 
 ## StorageInventoryObjectInfo
@@ -150,7 +172,7 @@ Engine/extension or supporting type. [Declaration](../../packages/storage/src/co
 
 ```ts
 export interface StorageInventoryObjectInfo extends StorageObjectInfo {
-    readonly logicalState: "unverified";
+  readonly logicalState: "unverified";
 }
 ```
 
@@ -160,8 +182,8 @@ Engine/extension or supporting type. [Declaration](../../packages/storage/src/co
 
 ```ts
 export interface StorageIterationOptions {
-    readonly pageSize?: number;
-    readonly signal?: AbortSignal;
+  readonly pageSize?: number;
+  readonly signal?: AbortSignal;
 }
 ```
 
@@ -171,10 +193,10 @@ Engine/extension or supporting type. [Declaration](../../packages/storage/src/ty
 
 ```ts
 export interface StorageObject {
-    readonly physicalRequests?: number;
-    readonly physicalBytesRead?: number;
-    readonly data: Uint8Array;
-    readonly version: string;
+  readonly physicalRequests?: number;
+  readonly physicalBytesRead?: number;
+  readonly data: Uint8Array;
+  readonly version: string;
 }
 ```
 
@@ -184,9 +206,9 @@ Engine/extension or supporting type. [Declaration](../../packages/storage/src/ty
 
 ```ts
 export interface StorageObjectInfo {
-    readonly key: string;
-    readonly version: string;
-    readonly createdAt: number;
+  readonly key: string;
+  readonly version: string;
+  readonly createdAt: number;
 }
 ```
 
@@ -196,8 +218,8 @@ Engine/extension or supporting type. [Declaration](../../packages/storage/src/co
 
 ```ts
 export interface StorageRange {
-    readonly offset: number;
-    readonly length: number;
+  readonly offset: number;
+  readonly length: number;
 }
 ```
 
@@ -207,9 +229,9 @@ Engine/extension or supporting type. [Declaration](../../packages/storage/src/co
 
 ```ts
 export interface StorageRangeObject extends StorageObject {
-    readonly offset: number;
-    readonly objectSize: number;
-    readonly physicalBytesRead: number;
+  readonly offset: number;
+  readonly objectSize: number;
+  readonly physicalBytesRead: number;
 }
 ```
 
@@ -220,14 +242,14 @@ Engine/extension or supporting type. [Declaration](../../packages/storage/src/co
 ```ts
 /** The digest must originate from an authenticated immutable reference/directory. */
 export interface StorageRangeReadOptions extends StorageReadOptions {
-    readonly expectedDigest?: string;
-    /** Authenticated selected subranges; intervening coalesced gap bytes are opaque. */
-    readonly segments?: readonly {
-        readonly offset: number;
-        readonly length: number;
-        readonly digest: string;
-    }[];
-    readonly expectedVersion?: string;
+  readonly expectedDigest?: string;
+  /** Authenticated selected subranges; intervening coalesced gap bytes are opaque. */
+  readonly segments?: readonly {
+    readonly offset: number;
+    readonly length: number;
+    readonly digest: string;
+  }[];
+  readonly expectedVersion?: string;
 }
 ```
 
@@ -237,8 +259,8 @@ Engine/extension or supporting type. [Declaration](../../packages/storage/src/co
 
 ```ts
 export interface StorageReadOptions {
-    readonly signal?: AbortSignal;
-    readonly maxBytes?: number;
+  readonly signal?: AbortSignal;
+  readonly maxBytes?: number;
 }
 ```
 
@@ -247,7 +269,13 @@ export interface StorageReadOptions {
 Engine/extension or supporting type. [Declaration](../../packages/storage/src/utils/storage-range.ts).
 
 ```ts
-function verifyStorageRange(data: Uint8Array, range: StorageRange, options: StorageRangeReadOptions, version: string, size: number): void;
+function verifyStorageRange(
+  data: Uint8Array,
+  range: StorageRange,
+  options: StorageRangeReadOptions,
+  version: string,
+  size: number,
+): void;
 ```
 
 ## WriteCondition
@@ -255,12 +283,14 @@ function verifyStorageRange(data: Uint8Array, range: StorageRange, options: Stor
 Engine/extension or supporting type. [Declaration](../../packages/storage/src/types/storage-options.ts).
 
 ```ts
-export type WriteCondition = {
-    readonly type: "if-absent";
-} | {
-    readonly type: "if-version";
-    readonly version: string;
-};
+export type WriteCondition =
+  | {
+      readonly type: "if-absent";
+    }
+  | {
+      readonly type: "if-version";
+      readonly version: string;
+    };
 ```
 
 ## WriteOptions
@@ -269,7 +299,7 @@ Engine/extension or supporting type. [Declaration](../../packages/storage/src/ty
 
 ```ts
 export interface WriteOptions {
-    readonly condition: WriteCondition;
+  readonly condition: WriteCondition;
 }
 ```
 
@@ -278,12 +308,13 @@ export interface WriteOptions {
 Engine/extension or supporting type. [Declaration](../../packages/storage/src/types/storage-result.ts).
 
 ```ts
-export type WriteResult = {
-    readonly success: true;
-    readonly version: string;
-} | {
-    readonly success: false;
-    readonly reason: "conflict";
-};
+export type WriteResult =
+  | {
+      readonly success: true;
+      readonly version: string;
+    }
+  | {
+      readonly success: false;
+      readonly reason: "conflict";
+    };
 ```
-

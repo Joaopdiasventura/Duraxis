@@ -14,15 +14,25 @@ Application API. [Declaration](../../packages/storage-memory/src/memory-storage.
 
 ```ts
 class MemoryStorageDriver implements StorageDriver {
-  capabilities: Readonly<{ boundedReads: true; costProfile: "memory"; authenticatedRanges: true; }>;
+  capabilities: Readonly<{ boundedReads: true; costProfile: "memory"; authenticatedRanges: true }>;
   constructor(options?: MemoryStorageOptions);
-  getResourceUsage(): { storedBytes: number; entries: number; };
-  get(key: string, options?: { readonly signal?: AbortSignal; readonly maxBytes?: number; }): Promise<StorageObject | null>;
-  getRange(key: string, range: StorageRange, options: StorageRangeReadOptions): Promise<StorageRangeObject | null>;
+  getResourceUsage(): { storedBytes: number; entries: number };
+  get(
+    key: string,
+    options?: { readonly signal?: AbortSignal; readonly maxBytes?: number },
+  ): Promise<StorageObject | null>;
+  getRange(
+    key: string,
+    range: StorageRange,
+    options: StorageRangeReadOptions,
+  ): Promise<StorageRangeObject | null>;
   put(key: string, data: Uint8Array, options: WriteOptions): Promise<WriteResult>;
   delete(key: string, options: DeleteOptions): Promise<DeleteResult>;
   verifyExclusiveOwnership(): Promise<void>;
-  iterate(prefix: string, options?: { readonly pageSize?: number; readonly signal?: AbortSignal; }): AsyncIterable<StorageObjectInfo>;
+  iterate(
+    prefix: string,
+    options?: { readonly pageSize?: number; readonly signal?: AbortSignal },
+  ): AsyncIterable<StorageObjectInfo>;
   list(prefix: string): Promise<readonly StorageObjectInfo[]>;
   getMetrics(): Readonly<StorageDriverMetrics>;
 }
@@ -34,9 +44,8 @@ Engine/extension or supporting type. [Declaration](../../packages/storage-memory
 
 ```ts
 export interface MemoryStorageOptions {
-    readonly maxStoredBytes?: number;
-    readonly maxEntries?: number;
-    readonly maxObjectBytes?: number;
+  readonly maxStoredBytes?: number;
+  readonly maxEntries?: number;
+  readonly maxObjectBytes?: number;
 }
 ```
-
