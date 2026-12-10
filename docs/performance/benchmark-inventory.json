@@ -45,7 +45,10 @@
         "configuration": null,
         "sourceMetadata": null
       },
-      "rootKeys": ["phase", "runs"],
+      "rootKeys": [
+        "phase",
+        "runs"
+      ],
       "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
     },
     {
@@ -120,7 +123,10 @@
         "configuration": null,
         "sourceMetadata": null
       },
-      "rootKeys": ["phase", "drivers"],
+      "rootKeys": [
+        "phase",
+        "drivers"
+      ],
       "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
     },
     {
@@ -164,7 +170,10 @@
         "configuration": null,
         "sourceMetadata": null
       },
-      "rootKeys": ["phase", "artifacts"],
+      "rootKeys": [
+        "phase",
+        "artifacts"
+      ],
       "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
     },
     {
@@ -773,7 +782,14 @@
         "configuration": null,
         "sourceMetadata": null
       },
-      "rootKeys": ["node", "platform", "sourceCommit", "dirty", "method", "cases"],
+      "rootKeys": [
+        "node",
+        "platform",
+        "sourceCommit",
+        "dirty",
+        "method",
+        "cases"
+      ],
       "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
     },
     {
@@ -876,7 +892,13 @@
         "configuration": null,
         "sourceMetadata": null
       },
-      "rootKeys": ["baseline", "runtime", "driver", "note", "cases"],
+      "rootKeys": [
+        "baseline",
+        "runtime",
+        "driver",
+        "note",
+        "cases"
+      ],
       "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
     },
     {
@@ -889,7 +911,10 @@
         "configuration": null,
         "sourceMetadata": null
       },
-      "rootKeys": ["scope", "cases"],
+      "rootKeys": [
+        "scope",
+        "cases"
+      ],
       "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
     },
     {
@@ -902,7 +927,13 @@
         "configuration": null,
         "sourceMetadata": null
       },
-      "rootKeys": ["baseline", "runtime", "driver", "note", "cases"],
+      "rootKeys": [
+        "baseline",
+        "runtime",
+        "driver",
+        "note",
+        "cases"
+      ],
       "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
     },
     {
@@ -915,7 +946,13 @@
         "configuration": null,
         "sourceMetadata": null
       },
-      "rootKeys": ["baseline", "runtime", "driver", "note", "cases"],
+      "rootKeys": [
+        "baseline",
+        "runtime",
+        "driver",
+        "note",
+        "cases"
+      ],
       "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
     },
     {
@@ -928,7 +965,13 @@
         "configuration": null,
         "sourceMetadata": null
       },
-      "rootKeys": ["baseline", "runtime", "driver", "note", "cases"],
+      "rootKeys": [
+        "baseline",
+        "runtime",
+        "driver",
+        "note",
+        "cases"
+      ],
       "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
     },
     {
@@ -1147,7 +1190,11 @@
           "repeats": "20",
           "warmup": "10",
           "size": 80,
-          "adaptiveSizes": [1024, 102400, 1048576],
+          "adaptiveSizes": [
+            1024,
+            102400,
+            1048576
+          ],
           "initialWarmup": 30
         },
         "sourceMetadata": null
@@ -1232,7 +1279,11 @@
           "batchSize": 20,
           "warmup": 10,
           "batchWarmup": 3,
-          "sizes": [256, 32768, 262144],
+          "sizes": [
+            256,
+            32768,
+            262144
+          ],
           "memoryStorageBytes": 536870912,
           "maxStorageReadBytes": 1048576,
           "maxTransactionWorkingBytes": 268435456,

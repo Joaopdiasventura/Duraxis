@@ -29,9 +29,7 @@ function canonicalJSON(value: unknown): string;
 Engine/extension or supporting type. [Declaration](../../packages/migrations/src/schema.ts).
 
 ```ts
-function canonicalSchema(
-  collections: readonly CollectionDefinition[],
-): readonly CollectionDefinition[];
+function canonicalSchema(collections: readonly CollectionDefinition[]): readonly CollectionDefinition[];
 ```
 
 ## checksum
@@ -55,11 +53,7 @@ function createMigrationContext(tx: Transaction): MigrationContext;
 Engine/extension or supporting type. [Declaration](../../packages/migrations/src/schema.ts).
 
 ```ts
-function createSnapshot(
-  migrationId: string | null,
-  parentMigrationId: string | null,
-  collections: readonly CollectionDefinition[],
-): SchemaSnapshot;
+function createSnapshot(migrationId: string | null, parentMigrationId: string | null, collections: readonly CollectionDefinition[]): SchemaSnapshot;
 ```
 
 ## defineMigration
@@ -75,10 +69,7 @@ function defineMigration<const T extends DuraxisMigration>(migration: T): T;
 Engine/extension or supporting type. [Declaration](../../packages/migrations/src/diff.ts).
 
 ```ts
-function diffSchemas(
-  before: readonly CollectionDefinition[],
-  after: readonly CollectionDefinition[],
-): SchemaPlan;
+function diffSchemas(before: readonly CollectionDefinition[], after: readonly CollectionDefinition[]): SchemaPlan;
 ```
 
 ## DuraxisMigration
@@ -87,9 +78,9 @@ Engine/extension or supporting type. [Declaration](../../packages/migrations/src
 
 ```ts
 export interface DuraxisMigration {
-  readonly id: string;
-  up(context: MigrationContext): Promise<void> | void;
-  down?(context: MigrationContext): Promise<void> | void;
+    readonly id: string;
+    up(context: MigrationContext): Promise<void> | void;
+    down?(context: MigrationContext): Promise<void> | void;
 }
 ```
 
@@ -99,9 +90,9 @@ Engine/extension or supporting type. [Declaration](../../packages/migrations/src
 
 ```ts
 export interface MigrationArtifact {
-  readonly migration: DuraxisMigration;
-  readonly checksum: string;
-  readonly snapshot: SchemaSnapshot;
+    readonly migration: DuraxisMigration;
+    readonly checksum: string;
+    readonly snapshot: SchemaSnapshot;
 }
 ```
 
@@ -111,21 +102,15 @@ Engine/extension or supporting type. [Declaration](../../packages/migrations/src
 
 ```ts
 export interface MigrationContext {
-  readonly signal: AbortSignal;
-  readonly schema: SchemaEditor;
-  readonly get: Transaction["getDocument"];
-  readonly scan: Transaction["scanCollection"];
-  readonly insert: Transaction["insertDocument"];
-  readonly update: Transaction["updateDocument"];
-  readonly upsert: Transaction["upsertDocument"];
-  readonly delete: Transaction["deleteDocument"];
-  transform(
-    collection: string,
-    transform: (
-      document: DocumentRecord,
-      id: PrimaryKeyValue,
-    ) => DocumentRecord | Promise<DocumentRecord>,
-  ): Promise<void>;
+    readonly signal: AbortSignal;
+    readonly schema: SchemaEditor;
+    readonly get: Transaction["getDocument"];
+    readonly scan: Transaction["scanCollection"];
+    readonly insert: Transaction["insertDocument"];
+    readonly update: Transaction["updateDocument"];
+    readonly upsert: Transaction["upsertDocument"];
+    readonly delete: Transaction["deleteDocument"];
+    transform(collection: string, transform: (document: DocumentRecord, id: PrimaryKeyValue) => DocumentRecord | Promise<DocumentRecord>): Promise<void>;
 }
 ```
 
@@ -135,12 +120,12 @@ Engine/extension or supporting type. [Declaration](../../packages/migrations/src
 
 ```ts
 export interface MigrationHistoryEntry {
-  readonly id: string;
-  readonly checksum: string;
-  readonly appliedAt: string;
-  readonly sequence: number;
-  readonly schemaHash: string;
-  readonly operationId: string;
+    readonly id: string;
+    readonly checksum: string;
+    readonly appliedAt: string;
+    readonly sequence: number;
+    readonly schemaHash: string;
+    readonly operationId: string;
 }
 ```
 
@@ -149,12 +134,7 @@ export interface MigrationHistoryEntry {
 Engine/extension or supporting type. [Declaration](../../packages/migrations/src/diff.ts).
 
 ```ts
-export type MigrationOperation =
-  | Change<"collection", CollectionDefinition>
-  | Change<"field", FieldDefinition>
-  | Change<"index", SecondaryIndexDefinition>
-  | Change<"foreign-key", ForeignKeyDefinition>
-  | Change<"additional-fields", boolean>;
+export type MigrationOperation = Change<"collection", CollectionDefinition> | Change<"field", FieldDefinition> | Change<"index", SecondaryIndexDefinition> | Change<"foreign-key", ForeignKeyDefinition> | Change<"additional-fields", boolean>;
 ```
 
 ## MigrationRisk
@@ -162,8 +142,7 @@ export type MigrationOperation =
 Engine/extension or supporting type. [Declaration](../../packages/migrations/src/diff.ts).
 
 ```ts
-export type MigrationRisk =
-  "safe" | "requires-validation" | "requires-data-transformation" | "destructive";
+export type MigrationRisk = "safe" | "requires-validation" | "requires-data-transformation" | "destructive";
 ```
 
 ## MigrationRunner
@@ -173,7 +152,7 @@ Application API. [Declaration](../../packages/migrations/src/runner.ts).
 ```ts
 class MigrationRunner {
   constructor(database: DuraxisDatabase, artifacts: readonly MigrationArtifact[]);
-  status(): Promise<{ applied: readonly MigrationHistoryEntry[]; pending: readonly string[] }>;
+  status(): Promise<{ applied: readonly MigrationHistoryEntry[]; pending: readonly string[]; }>;
   drift(): Promise<SchemaPlan>;
   up(options?: RunOptions): Promise<readonly string[]>;
   down(options?: RunOptions): Promise<readonly string[]>;
@@ -187,9 +166,9 @@ Engine/extension or supporting type. [Declaration](../../packages/migrations/src
 
 ```ts
 export interface RunOptions {
-  readonly steps?: number;
-  readonly to?: string;
-  readonly allowDestructive?: boolean;
+    readonly steps?: number;
+    readonly to?: string;
+    readonly allowDestructive?: boolean;
 }
 ```
 
@@ -209,11 +188,7 @@ class SchemaEditor {
   dropCollection(name: string): void;
   addField(collection: string, name: string, definition: FieldDefinition): void;
   alterField(collection: string, name: string, definition: FieldDefinition): void;
-  removeField(
-    collection: string,
-    name: string,
-    options: { strategy: "reject-if-populated" | "delete-values" },
-  ): Promise<void>;
+  removeField(collection: string, name: string, options: { strategy: "reject-if-populated" | "delete-values"; }): Promise<void>;
   renameField(collection: string, from: string, to: string): Promise<void>;
   addIndex(collection: string, index: SecondaryIndexDefinition): void;
   removeIndex(collection: string, name: string): void;
@@ -236,9 +211,9 @@ Engine/extension or supporting type. [Declaration](../../packages/migrations/src
 
 ```ts
 export interface SchemaPlan {
-  readonly before: readonly CollectionDefinition[];
-  readonly after: readonly CollectionDefinition[];
-  readonly operations: readonly MigrationOperation[];
+    readonly before: readonly CollectionDefinition[];
+    readonly after: readonly CollectionDefinition[];
+    readonly operations: readonly MigrationOperation[];
 }
 ```
 
@@ -248,12 +223,12 @@ Engine/extension or supporting type. [Declaration](../../packages/migrations/src
 
 ```ts
 export interface SchemaSnapshot {
-  readonly identity: "duraxis.stable.schema";
-  readonly formatVersion: 1;
-  readonly migrationId: string | null;
-  readonly parentMigrationId: string | null;
-  readonly schemaHash: string;
-  readonly collections: readonly CollectionDefinition[];
+    readonly identity: "duraxis.stable.schema";
+    readonly formatVersion: 1;
+    readonly migrationId: string | null;
+    readonly parentMigrationId: string | null;
+    readonly schemaHash: string;
+    readonly collections: readonly CollectionDefinition[];
 }
 ```
 
@@ -280,3 +255,4 @@ Engine/extension or supporting type. [Declaration](../../packages/migrations/src
 ```ts
 function validateSnapshot(snapshot: SchemaSnapshot): void;
 ```
+

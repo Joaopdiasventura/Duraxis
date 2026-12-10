@@ -14,14 +14,14 @@ Engine/extension or supporting type. [Declaration](../../packages/cli/src/cli.ts
 
 ```ts
 export interface CLIIO {
-  readonly cwd?: string;
-  readonly out?: (message: string) => void;
-  readonly error?: (message: string) => void;
-  readonly fetch?: typeof fetch;
-  readonly runProcess?: ProcessRunner;
-  readonly prompt?: Prompt;
-  readonly interactive?: boolean;
-  readonly signal?: AbortSignal;
+    readonly cwd?: string;
+    readonly out?: (message: string) => void;
+    readonly error?: (message: string) => void;
+    readonly fetch?: typeof fetch;
+    readonly runProcess?: ProcessRunner;
+    readonly prompt?: Prompt;
+    readonly interactive?: boolean;
+    readonly signal?: AbortSignal;
 }
 ```
 
@@ -47,18 +47,17 @@ Engine/extension or supporting type. [Declaration](../../packages/cli/src/config
 
 ```ts
 export interface DuraxisConnectionConfig {
-  readonly settings?: unknown;
-  readonly databaseOptions?: Omit<DuraxisDatabaseOptions, "storage">;
-  readonly createStorage?: () => Promise<DuraxisDatabaseOptions["storage"]>;
-  readonly moduleFormat?: "esm" | "cjs";
-  readonly entities?:
-    readonly EntityClass[] | (() => readonly EntityClass[] | Promise<readonly EntityClass[]>);
-  readonly migrations?: {
-    readonly directory: string;
-    readonly snapshots: string;
-    readonly format?: "ts" | "js" | "mts" | "mjs";
-  };
-  readonly createDatabase: () => DuraxisDatabase | Promise<DuraxisDatabase>;
+    readonly settings?: unknown;
+    readonly databaseOptions?: Omit<DuraxisDatabaseOptions, "storage">;
+    readonly createStorage?: () => Promise<DuraxisDatabaseOptions["storage"]>;
+    readonly moduleFormat?: "esm" | "cjs";
+    readonly entities?: readonly EntityClass[] | (() => readonly EntityClass[] | Promise<readonly EntityClass[]>);
+    readonly migrations?: {
+        readonly directory: string;
+        readonly snapshots: string;
+        readonly format?: "ts" | "js" | "mts" | "mjs";
+    };
+    readonly createDatabase: () => DuraxisDatabase | Promise<DuraxisDatabase>;
 }
 ```
 
@@ -67,23 +66,14 @@ export interface DuraxisConnectionConfig {
 Engine/extension or supporting type. [Declaration](../../packages/cli/src/config.ts).
 
 ```ts
-function loadConfig(
-  cwd: string,
-  explicit?: string,
-  database?: string,
-): Promise<{ config: DuraxisConnectionConfig; root: string; path: string }>;
+function loadConfig(cwd: string, explicit?: string, database?: string): Promise<{ config: DuraxisConnectionConfig; root: string; path: string; }>;
 ```
 
 ## runCLI
-
-Ownership administration uses the same sanitized classification for human and JSON output:
-cleanup failure, unknown mutation outcome, cancellation, recognized storage codes, then a generic
-command failure. Critical outcomes remain visible during signal cancellation. A confirmed
-successful ownership publication remains successful; admitted publication is awaited within its
-request deadline. CLI signal handlers are removed when the command finishes.
 
 Application API. [Declaration](../../packages/cli/src/cli.ts).
 
 ```ts
 function runCLI(args: readonly string[], io?: CLIIO): Promise<number>;
 ```
+

@@ -169,12 +169,23 @@
       "title": "Aggregation engine",
       "description": "Compute native relational results without retaining every input document.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/aggregation-engine",
       "order": 10,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -189,12 +200,23 @@
       "title": "Batched index joins",
       "description": "Reduce repeated lookups without changing relational cardinality.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/batched-joins",
       "order": 9,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -209,12 +231,23 @@
       "title": "Streaming and bounded execution",
       "description": "Make retained-state costs explicit.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/bounded-execution",
       "order": 13,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -229,12 +262,23 @@
       "title": "Copy-on-write B+Tree",
       "description": "Retain readable snapshots while indexes change.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/bplus-tree",
       "order": 5,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -249,12 +293,23 @@
       "title": "Conditional publication",
       "description": "Make atomic visibility independent of a dedicated database server.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/conditional-publication",
       "order": 17,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -269,12 +324,23 @@
       "title": "Record-level conflict detection",
       "description": "Allow compatible independent commits without guessing about observations.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/conflict-detection",
       "order": 18,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -289,12 +355,23 @@
       "title": "Control Head",
       "description": "Coordinate data publication and record ownership with one authoritative CAS.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/control-head",
       "order": 16,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -309,12 +386,23 @@
       "title": "Distributed record locks",
       "description": "Protect dynamically discovered identities across cooperating writers.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/distributed-locks",
       "order": 19,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -329,12 +417,23 @@
       "title": "Garbage collection",
       "description": "Reclaim only objects proven outside required reachable state.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/garbage-collection",
       "order": 22,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -349,12 +448,23 @@
       "title": "Index coverage",
       "description": "Prove when encoded entries can replace document retrieval.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/index-coverage",
       "order": 11,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -369,12 +479,23 @@
       "title": "Primary and secondary indexes",
       "description": "Find identities and indexed values from committed roots.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/index-engines",
       "order": 6,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -389,12 +510,23 @@
       "title": "Late materialization",
       "description": "Retrieve documents only after useful covered predicates pass.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/late-materialization",
       "order": 12,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -409,12 +541,23 @@
       "title": "Leases and fencing",
       "description": "Make delayed or revoked owners unable to publish under the protocol.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/leases-fencing",
       "order": 20,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -429,12 +572,23 @@
       "title": "Architecture overview",
       "description": "Keep application APIs, engine decisions and physical storage in separate layers.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/overview",
       "order": 1,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-package-boundaries", "architecture-storage-contract"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-package-boundaries",
+        "architecture-storage-contract"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -449,12 +603,23 @@
       "title": "Package boundaries",
       "description": "Install the capabilities your application uses.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/package-boundaries",
       "order": 2,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-storage-contract"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-storage-contract"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -469,12 +634,23 @@
       "title": "Physical execution",
       "description": "Compose access, relational work and result semantics on one context.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/physical-execution",
       "order": 8,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -489,12 +665,23 @@
       "title": "Physical storage formats",
       "description": "Validate bytes and ownership rather than relying on object names alone.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/physical-formats",
       "order": 4,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -509,12 +696,23 @@
       "title": "Query planning",
       "description": "Select useful access without hiding the resulting work.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/query-planner",
       "order": 7,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -529,12 +727,23 @@
       "title": "Architecture",
       "description": "Navigate Duraxis architecture documentation.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture",
       "order": 26,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -549,12 +758,23 @@
       "title": "Recovery and outcomes",
       "description": "Distinguish storage recovery from application-level replay.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/recovery",
       "order": 21,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -569,12 +789,23 @@
       "title": "Resource management",
       "description": "Bound engine work and make failure cleanup deterministic.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/resource-management",
       "order": 24,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -589,12 +820,23 @@
       "title": "Schema evolution",
       "description": "Publish transformed data, catalog and migration evidence together.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/schema-evolution",
       "order": 23,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -609,12 +851,23 @@
       "title": "Security architecture",
       "description": "Protect storage integrity and query boundaries without confusing them with authorization.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/security-architecture",
       "order": 25,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -629,12 +882,23 @@
       "title": "Snapshot management",
       "description": "Keep multi-stage reads on one consistent generation.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/snapshots",
       "order": 15,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -649,12 +913,23 @@
       "title": "Storage contract",
       "description": "Give the engine a reliable conditional object primitive.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/storage-contract",
       "order": 3,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -669,12 +944,23 @@
       "title": "Transaction engine",
       "description": "Validate a business change before publishing a new shared state.",
       "category": "architecture",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/architecture/transaction-engine",
       "order": 14,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "architecture"],
-      "related": ["architecture-overview", "architecture-package-boundaries"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "architecture"
+      ],
+      "related": [
+        "architecture-overview",
+        "architecture-package-boundaries"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "architecture",
@@ -689,12 +975,23 @@
       "title": "Inspect configuration and storage",
       "description": "Diagnose the application without accidentally opening live storage.",
       "category": "cli",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/cli/administration",
       "order": 3,
-      "packages": ["@duraxis/cli"],
-      "keywords": ["duraxis", "cli"],
-      "related": ["cli-introduction", "cli-initialization"],
+      "packages": [
+        "@duraxis/cli"
+      ],
+      "keywords": [
+        "duraxis",
+        "cli"
+      ],
+      "related": [
+        "cli-introduction",
+        "cli-initialization"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -709,12 +1006,23 @@
       "title": "Initialize an application",
       "description": "Generate a coherent configuration instead of assembling disconnected packages.",
       "category": "cli",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/cli/initialization",
       "order": 2,
-      "packages": ["@duraxis/cli"],
-      "keywords": ["duraxis", "cli"],
-      "related": ["cli-introduction", "cli-administration"],
+      "packages": [
+        "@duraxis/cli"
+      ],
+      "keywords": [
+        "duraxis",
+        "cli"
+      ],
+      "related": [
+        "cli-introduction",
+        "cli-administration"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -729,12 +1037,23 @@
       "title": "Duraxis CLI",
       "description": "Initialize, inspect and administer persistence through the official scoped package.",
       "category": "cli",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/cli/introduction",
       "order": 1,
-      "packages": ["@duraxis/cli"],
-      "keywords": ["duraxis", "cli"],
-      "related": ["cli-initialization", "cli-administration"],
+      "packages": [
+        "@duraxis/cli"
+      ],
+      "keywords": [
+        "duraxis",
+        "cli"
+      ],
+      "related": [
+        "cli-initialization",
+        "cli-administration"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -749,12 +1068,24 @@
       "title": "Migration commands",
       "description": "Apply reviewed schema versions through the correct connection.",
       "category": "cli",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/cli/migrations",
       "order": 4,
-      "packages": ["@duraxis/cli", "@duraxis/migrations"],
-      "keywords": ["duraxis", "cli"],
-      "related": ["cli-introduction", "cli-initialization"],
+      "packages": [
+        "@duraxis/cli",
+        "@duraxis/migrations"
+      ],
+      "keywords": [
+        "duraxis",
+        "cli"
+      ],
+      "related": [
+        "cli-introduction",
+        "cli-initialization"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -769,12 +1100,23 @@
       "title": "Cli",
       "description": "Navigate Duraxis cli documentation.",
       "category": "cli",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/cli",
       "order": 5,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "cli"],
-      "related": ["cli-introduction", "cli-initialization"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "cli"
+      ],
+      "related": [
+        "cli-introduction",
+        "cli-initialization"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -789,12 +1131,22 @@
       "title": "Contributing",
       "description": "Navigate Duraxis contributing documentation.",
       "category": "contributing",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/contributing",
       "order": 2,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "contributing"],
-      "related": ["contributing-workflow"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "contributing"
+      ],
+      "related": [
+        "contributing-workflow"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "contributor",
@@ -809,11 +1161,18 @@
       "title": "Stable release policy",
       "description": "Stable release policy and supported public compatibility contracts.",
       "category": "contributing",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/contributing/release-policy",
       "order": 1,
       "packages": [],
-      "keywords": ["duraxis", "stable", "release"],
+      "keywords": [
+        "duraxis",
+        "stable",
+        "release"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -829,12 +1188,22 @@
       "title": "Contribute to Duraxis",
       "description": "Make changes reproducible across packages, drivers and documentation.",
       "category": "contributing",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/contributing/workflow",
       "order": 1,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "contributing"],
-      "related": ["contributing-readme"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "contributing"
+      ],
+      "related": [
+        "contributing-readme"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "contributor",
@@ -849,11 +1218,19 @@
       "title": "Decisions",
       "description": "Navigate Duraxis decisions documentation.",
       "category": "decisions",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/decisions",
       "order": 1,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "decisions"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "decisions"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -869,11 +1246,19 @@
       "title": "Engineering evidence archive",
       "description": "Keep dated measurements and reviews accessible without treating them as current guarantees.",
       "category": "engineering-reports",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/engineering-reports",
       "order": 1,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "engineering-reports"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "engineering-reports"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -889,12 +1274,23 @@
       "title": "Collections",
       "description": "Define the catalog the engine uses for validation and indexing.",
       "category": "fundamentals",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/fundamentals/collections",
       "order": 3,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "fundamentals"],
-      "related": ["fundamentals-configuration", "fundamentals-connections"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "fundamentals"
+      ],
+      "related": [
+        "fundamentals-configuration",
+        "fundamentals-connections"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -909,12 +1305,23 @@
       "title": "Shared configuration",
       "description": "Keep CLI, standalone and framework connections aligned.",
       "category": "fundamentals",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/fundamentals/configuration",
       "order": 1,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "fundamentals"],
-      "related": ["fundamentals-connections", "fundamentals-collections"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "fundamentals"
+      ],
+      "related": [
+        "fundamentals-connections",
+        "fundamentals-collections"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -929,12 +1336,23 @@
       "title": "Named connections",
       "description": "Separate persistence domains with explicit connection identities.",
       "category": "fundamentals",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/fundamentals/connections",
       "order": 2,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "fundamentals"],
-      "related": ["fundamentals-configuration", "fundamentals-collections"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "fundamentals"
+      ],
+      "related": [
+        "fundamentals-configuration",
+        "fundamentals-collections"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -949,12 +1367,23 @@
       "title": "Data types",
       "description": "Represent domain values with explicit scalar and JSON semantics.",
       "category": "fundamentals",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/fundamentals/data-types",
       "order": 6,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "fundamentals"],
-      "related": ["fundamentals-configuration", "fundamentals-connections"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "fundamentals"
+      ],
+      "related": [
+        "fundamentals-configuration",
+        "fundamentals-connections"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -969,12 +1398,23 @@
       "title": "Documents",
       "description": "Store validated records and update them transactionally.",
       "category": "fundamentals",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/fundamentals/documents",
       "order": 4,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "fundamentals"],
-      "related": ["fundamentals-configuration", "fundamentals-connections"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "fundamentals"
+      ],
+      "related": [
+        "fundamentals-configuration",
+        "fundamentals-connections"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -989,12 +1429,23 @@
       "title": "Index design",
       "description": "Reduce candidate reads and make eligible relational queries index-only.",
       "category": "fundamentals",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/fundamentals/indexes",
       "order": 7,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "fundamentals"],
-      "related": ["fundamentals-configuration", "fundamentals-connections"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "fundamentals"
+      ],
+      "related": [
+        "fundamentals-configuration",
+        "fundamentals-connections"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -1009,12 +1460,23 @@
       "title": "Fundamentals",
       "description": "Navigate Duraxis fundamentals documentation.",
       "category": "fundamentals",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/fundamentals",
       "order": 8,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "fundamentals"],
-      "related": ["fundamentals-configuration", "fundamentals-connections"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "fundamentals"
+      ],
+      "related": [
+        "fundamentals-configuration",
+        "fundamentals-connections"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -1029,12 +1491,23 @@
       "title": "Schema lifecycle",
       "description": "Separate empty-database setup from deployed schema evolution.",
       "category": "fundamentals",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/fundamentals/schemas",
       "order": 5,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "fundamentals"],
-      "related": ["fundamentals-configuration", "fundamentals-connections"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "fundamentals"
+      ],
+      "related": [
+        "fundamentals-configuration",
+        "fundamentals-connections"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -1049,12 +1522,23 @@
       "title": "Build the first project workspace",
       "description": "Grow a working example into a document collaboration service.",
       "category": "getting-started",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/getting-started/first-application",
       "order": 6,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "getting-started"],
-      "related": ["getting-started-introduction", "getting-started-installation"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "getting-started"
+      ],
+      "related": [
+        "getting-started-introduction",
+        "getting-started-installation"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "tutorial",
@@ -1069,12 +1553,23 @@
       "title": "Install Duraxis",
       "description": "Install compatible packages and configure TypeScript for your adoption path.",
       "category": "getting-started",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/getting-started/installation",
       "order": 2,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "getting-started"],
-      "related": ["getting-started-introduction", "getting-started-quick-start"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "getting-started"
+      ],
+      "related": [
+        "getting-started-introduction",
+        "getting-started-quick-start"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "tutorial",
@@ -1089,12 +1584,23 @@
       "title": "Choose your adoption path",
       "description": "Start with the application layer you need.",
       "category": "getting-started",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/getting-started/introduction",
       "order": 1,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "getting-started"],
-      "related": ["getting-started-installation", "getting-started-quick-start"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "getting-started"
+      ],
+      "related": [
+        "getting-started-installation",
+        "getting-started-quick-start"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "tutorial",
@@ -1109,19 +1615,35 @@
       "title": "NestJS application",
       "description": "Inject repositories and execute native queries inside service transactions.",
       "category": "getting-started",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/getting-started/nestjs",
       "order": 5,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "getting-started"],
-      "related": ["getting-started-introduction", "getting-started-installation"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "getting-started"
+      ],
+      "related": [
+        "getting-started-introduction",
+        "getting-started-installation"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "tutorial",
       "visibility": "public",
       "navigationGroup": "getting-started",
-      "prerequisites": ["getting-started-installation"],
-      "nextSteps": ["integrations-nestjs-transactions", "integrations-nestjs-connections"]
+      "prerequisites": [
+        "getting-started-installation"
+      ],
+      "nextSteps": [
+        "integrations-nestjs-transactions",
+        "integrations-nestjs-connections"
+      ]
     },
     {
       "path": "docs/getting-started/quick-start.md",
@@ -1129,19 +1651,35 @@
       "title": "Core quick start",
       "description": "Create, query and transact on document collections.",
       "category": "getting-started",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/getting-started/quick-start",
       "order": 3,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "getting-started"],
-      "related": ["getting-started-introduction", "getting-started-installation"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "getting-started"
+      ],
+      "related": [
+        "getting-started-introduction",
+        "getting-started-installation"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "tutorial",
       "visibility": "public",
       "navigationGroup": "getting-started",
-      "prerequisites": ["getting-started-installation"],
-      "nextSteps": ["fundamentals-collections", "transactions-introduction"]
+      "prerequisites": [
+        "getting-started-installation"
+      ],
+      "nextSteps": [
+        "fundamentals-collections",
+        "transactions-introduction"
+      ]
     },
     {
       "path": "docs/getting-started/README.md",
@@ -1149,12 +1687,23 @@
       "title": "Getting Started",
       "description": "Navigate Duraxis getting-started documentation.",
       "category": "getting-started",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/getting-started",
       "order": 7,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "getting-started"],
-      "related": ["getting-started-introduction", "getting-started-installation"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "getting-started"
+      ],
+      "related": [
+        "getting-started-introduction",
+        "getting-started-installation"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "tutorial",
@@ -1169,19 +1718,35 @@
       "title": "Standalone ORM",
       "description": "Use shared configuration and typed repositories without a framework.",
       "category": "getting-started",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/getting-started/standalone",
       "order": 4,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "getting-started"],
-      "related": ["getting-started-introduction", "getting-started-installation"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "getting-started"
+      ],
+      "related": [
+        "getting-started-introduction",
+        "getting-started-installation"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "tutorial",
       "visibility": "public",
       "navigationGroup": "getting-started",
-      "prerequisites": ["getting-started-installation"],
-      "nextSteps": ["orm-entities", "queries-introduction"]
+      "prerequisites": [
+        "getting-started-installation"
+      ],
+      "nextSteps": [
+        "orm-entities",
+        "queries-introduction"
+      ]
     },
     {
       "path": "docs/guides/concurrent-writes.md",
@@ -1189,12 +1754,23 @@
       "title": "Manage concurrent writes",
       "description": "Choose conflict detection or record ownership for business invariants.",
       "category": "guides",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/guides/concurrent-writes",
       "order": 8,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "guides"],
-      "related": ["guides-rest-api", "guides-document-platform"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "guides"
+      ],
+      "related": [
+        "guides-rest-api",
+        "guides-document-platform"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "guide",
@@ -1209,12 +1785,23 @@
       "title": "Build a self-contained Disk application",
       "description": "Persist a service on an exclusively owned local directory.",
       "category": "guides",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/guides/disk-applications",
       "order": 6,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "guides"],
-      "related": ["guides-rest-api", "guides-document-platform"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "guides"
+      ],
+      "related": [
+        "guides-rest-api",
+        "guides-document-platform"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "guide",
@@ -1229,12 +1816,23 @@
       "title": "Build a document platform",
       "description": "Store collaboration metadata and native per-node comment counts.",
       "category": "guides",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/guides/document-platform",
       "order": 2,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "guides"],
-      "related": ["guides-rest-api", "guides-reservations"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "guides"
+      ],
+      "related": [
+        "guides-rest-api",
+        "guides-reservations"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "guide",
@@ -1249,12 +1847,23 @@
       "title": "Build an inventory service",
       "description": "Apply stock adjustments and batch maintenance with explicit safety limits.",
       "category": "guides",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/guides/inventory",
       "order": 4,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "guides"],
-      "related": ["guides-rest-api", "guides-document-platform"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "guides"
+      ],
+      "related": [
+        "guides-rest-api",
+        "guides-document-platform"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "guide",
@@ -1269,12 +1878,23 @@
       "title": "Test with Memory Storage",
       "description": "Create isolated service tests with the same native execution engine.",
       "category": "guides",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/guides/memory-testing",
       "order": 5,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "guides"],
-      "related": ["guides-rest-api", "guides-document-platform"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "guides"
+      ],
+      "related": [
+        "guides-rest-api",
+        "guides-document-platform"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "guide",
@@ -1289,12 +1909,23 @@
       "title": "Process data with native aggregates",
       "description": "Compute application summaries with fewer object reads.",
       "category": "guides",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/guides/native-analytics",
       "order": 9,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "guides"],
-      "related": ["guides-rest-api", "guides-document-platform"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "guides"
+      ],
+      "related": [
+        "guides-rest-api",
+        "guides-document-platform"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "guide",
@@ -1309,19 +1940,37 @@
       "title": "Build a NestJS HTTP application",
       "description": "Serve transactional user endpoints through injected Duraxis repositories.",
       "category": "guides",
-      "audience": ["developers"],
+      "audience": [
+        "developers"
+      ],
       "slug": "/docs/guides/nestjs-application",
       "order": 20,
-      "packages": ["@duraxis/core", "@duraxis/orm", "@duraxis/nestjs"],
-      "keywords": ["nestjs", "http", "transactions"],
-      "related": ["getting-started-nestjs", "guides-rest-api"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/orm",
+        "@duraxis/nestjs"
+      ],
+      "keywords": [
+        "nestjs",
+        "http",
+        "transactions"
+      ],
+      "related": [
+        "getting-started-nestjs",
+        "guides-rest-api"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "guide",
       "visibility": "public",
       "navigationGroup": "guides",
-      "prerequisites": ["getting-started-installation"],
-      "nextSteps": ["integrations-nestjs-transactions", "operations-deployment"]
+      "prerequisites": [
+        "getting-started-installation"
+      ],
+      "nextSteps": [
+        "integrations-nestjs-transactions",
+        "operations-deployment"
+      ]
     },
     {
       "path": "docs/guides/README.md",
@@ -1329,12 +1978,23 @@
       "title": "Guides",
       "description": "Navigate Duraxis guides documentation.",
       "category": "guides",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/guides",
       "order": 11,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "guides"],
-      "related": ["guides-rest-api", "guides-document-platform"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "guides"
+      ],
+      "related": [
+        "guides-rest-api",
+        "guides-document-platform"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "guide",
@@ -1349,12 +2009,23 @@
       "title": "Build a reservation service",
       "description": "Enforce capacity with a protected record update.",
       "category": "guides",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/guides/reservations",
       "order": 3,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "guides"],
-      "related": ["guides-rest-api", "guides-document-platform"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "guides"
+      ],
+      "related": [
+        "guides-rest-api",
+        "guides-document-platform"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "guide",
@@ -1369,12 +2040,23 @@
       "title": "Build a REST API",
       "description": "Expose typed persistence through a Node HTTP boundary.",
       "category": "guides",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/guides/rest-api",
       "order": 1,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "guides"],
-      "related": ["guides-document-platform", "guides-reservations"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "guides"
+      ],
+      "related": [
+        "guides-document-platform",
+        "guides-reservations"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "guide",
@@ -1389,12 +2071,23 @@
       "title": "Deploy with Amazon S3",
       "description": "Keep the engine in the application while using shared conditional object persistence.",
       "category": "guides",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/guides/s3-deployment",
       "order": 7,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "guides"],
-      "related": ["guides-rest-api", "guides-document-platform"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "guides"
+      ],
+      "related": [
+        "guides-rest-api",
+        "guides-document-platform"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "guide",
@@ -1409,12 +2102,23 @@
       "title": "Evolve an application schema",
       "description": "Deploy reviewed changes with reproducible history.",
       "category": "guides",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/guides/schema-migrations",
       "order": 10,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "guides"],
-      "related": ["guides-rest-api", "guides-document-platform"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "guides"
+      ],
+      "related": [
+        "guides-rest-api",
+        "guides-document-platform"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "guide",
@@ -1429,12 +2133,23 @@
       "title": "NestJS connections",
       "description": "Resolve each repository against the intended database.",
       "category": "integrations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/integrations/nestjs/connections",
       "order": 2,
-      "packages": ["@duraxis/nestjs"],
-      "keywords": ["duraxis", "integrations"],
-      "related": ["integrations-nestjs-introduction", "integrations-nestjs-transactions"],
+      "packages": [
+        "@duraxis/nestjs"
+      ],
+      "keywords": [
+        "duraxis",
+        "integrations"
+      ],
+      "related": [
+        "integrations-nestjs-introduction",
+        "integrations-nestjs-transactions"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -1449,19 +2164,35 @@
       "title": "NestJS integration",
       "description": "Bring the same persistence model into injected application services.",
       "category": "integrations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/integrations/nestjs/introduction",
       "order": 1,
-      "packages": ["@duraxis/nestjs"],
-      "keywords": ["duraxis", "integrations"],
-      "related": ["integrations-nestjs-connections", "integrations-nestjs-transactions"],
+      "packages": [
+        "@duraxis/nestjs"
+      ],
+      "keywords": [
+        "duraxis",
+        "integrations"
+      ],
+      "related": [
+        "integrations-nestjs-connections",
+        "integrations-nestjs-transactions"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "integrations",
-      "prerequisites": ["getting-started-nestjs"],
-      "nextSteps": ["integrations-nestjs-connections", "integrations-nestjs-transactions"]
+      "prerequisites": [
+        "getting-started-nestjs"
+      ],
+      "nextSteps": [
+        "integrations-nestjs-connections",
+        "integrations-nestjs-transactions"
+      ]
     },
     {
       "path": "docs/integrations/nestjs/lifecycle.md",
@@ -1469,12 +2200,23 @@
       "title": "Provider and application lifecycle",
       "description": "Initialize and close connections at the right application boundaries.",
       "category": "integrations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/integrations/nestjs/lifecycle",
       "order": 4,
-      "packages": ["@duraxis/nestjs"],
-      "keywords": ["duraxis", "integrations"],
-      "related": ["integrations-nestjs-introduction", "integrations-nestjs-connections"],
+      "packages": [
+        "@duraxis/nestjs"
+      ],
+      "keywords": [
+        "duraxis",
+        "integrations"
+      ],
+      "related": [
+        "integrations-nestjs-introduction",
+        "integrations-nestjs-connections"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -1489,12 +2231,23 @@
       "title": "Nestjs",
       "description": "Navigate Duraxis integrations/nestjs documentation.",
       "category": "integrations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/integrations/nestjs",
       "order": 5,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "integrations"],
-      "related": ["integrations-nestjs-introduction", "integrations-nestjs-connections"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "integrations"
+      ],
+      "related": [
+        "integrations-nestjs-introduction",
+        "integrations-nestjs-connections"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -1509,12 +2262,23 @@
       "title": "Declarative transactions",
       "description": "Keep service operations and raw iteration bound to an active physical transaction.",
       "category": "integrations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/integrations/nestjs/transactions",
       "order": 3,
-      "packages": ["@duraxis/nestjs"],
-      "keywords": ["duraxis", "integrations"],
-      "related": ["integrations-nestjs-introduction", "integrations-nestjs-connections"],
+      "packages": [
+        "@duraxis/nestjs"
+      ],
+      "keywords": [
+        "duraxis",
+        "integrations"
+      ],
+      "related": [
+        "integrations-nestjs-introduction",
+        "integrations-nestjs-connections"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -1529,12 +2293,24 @@
       "title": "Artifacts and identity",
       "description": "Make migration history reproducible across source and emitted JavaScript.",
       "category": "migrations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/migrations/artifacts",
       "order": 3,
-      "packages": ["@duraxis/migrations", "@duraxis/cli"],
-      "keywords": ["duraxis", "migrations"],
-      "related": ["migrations-introduction", "migrations-workflow"],
+      "packages": [
+        "@duraxis/migrations",
+        "@duraxis/cli"
+      ],
+      "keywords": [
+        "duraxis",
+        "migrations"
+      ],
+      "related": [
+        "migrations-introduction",
+        "migrations-workflow"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -1549,12 +2325,23 @@
       "title": "Transactional migrations",
       "description": "Evolve data, schema and history together one version at a time.",
       "category": "migrations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/migrations/introduction",
       "order": 1,
-      "packages": ["@duraxis/migrations"],
-      "keywords": ["duraxis", "migrations"],
-      "related": ["migrations-workflow", "migrations-artifacts"],
+      "packages": [
+        "@duraxis/migrations"
+      ],
+      "keywords": [
+        "duraxis",
+        "migrations"
+      ],
+      "related": [
+        "migrations-workflow",
+        "migrations-artifacts"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -1569,12 +2356,23 @@
       "title": "Migrations",
       "description": "Navigate Duraxis migrations documentation.",
       "category": "migrations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/migrations",
       "order": 4,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "migrations"],
-      "related": ["migrations-introduction", "migrations-workflow"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "migrations"
+      ],
+      "related": [
+        "migrations-introduction",
+        "migrations-workflow"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -1589,12 +2387,24 @@
       "title": "Migration workflow",
       "description": "Review schema changes before application startup.",
       "category": "migrations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/migrations/workflow",
       "order": 2,
-      "packages": ["@duraxis/migrations", "@duraxis/cli"],
-      "keywords": ["duraxis", "migrations"],
-      "related": ["migrations-introduction", "migrations-artifacts"],
+      "packages": [
+        "@duraxis/migrations",
+        "@duraxis/cli"
+      ],
+      "keywords": [
+        "duraxis",
+        "migrations"
+      ],
+      "related": [
+        "migrations-introduction",
+        "migrations-artifacts"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -1609,12 +2419,23 @@
       "title": "Storage authorization",
       "description": "Provision permissions separately from collection names.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations/authorization",
       "order": 5,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "operations"],
-      "related": ["operations-deployment", "operations-lifecycle"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "operations"
+      ],
+      "related": [
+        "operations-deployment",
+        "operations-lifecycle"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "operations",
@@ -1629,12 +2450,23 @@
       "title": "Backup and recovery",
       "description": "Restore a consistent storage view and verify it before serving traffic.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations/backup-recovery",
       "order": 8,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "operations"],
-      "related": ["operations-deployment", "operations-lifecycle"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "operations"
+      ],
+      "related": [
+        "operations-deployment",
+        "operations-lifecycle"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "operations",
@@ -1649,12 +2481,23 @@
       "title": "Conflict handling",
       "description": "Make bounded business retries explicit.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations/conflicts",
       "order": 9,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "operations"],
-      "related": ["operations-deployment", "operations-lifecycle"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "operations"
+      ],
+      "related": [
+        "operations-deployment",
+        "operations-lifecycle"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "operations",
@@ -1669,12 +2512,23 @@
       "title": "Cursor operations",
       "description": "Keep continuation confidential and bound to the intended query.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations/cursor-security",
       "order": 7,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "operations"],
-      "related": ["operations-deployment", "operations-lifecycle"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "operations"
+      ],
+      "related": [
+        "operations-deployment",
+        "operations-lifecycle"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "operations",
@@ -1689,12 +2543,23 @@
       "title": "Deploy a Duraxis application",
       "description": "Choose a driver-specific ownership model before serving requests.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations/deployment",
       "order": 1,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "operations"],
-      "related": ["operations-lifecycle", "operations-resource-budgets"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "operations"
+      ],
+      "related": [
+        "operations-lifecycle",
+        "operations-resource-budgets"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "operations",
@@ -1709,12 +2574,23 @@
       "title": "Safe reclamation",
       "description": "Delete only what the supported reachability model proves disposable.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations/garbage-collection",
       "order": 13,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "operations"],
-      "related": ["operations-deployment", "operations-lifecycle"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "operations"
+      ],
+      "related": [
+        "operations-deployment",
+        "operations-lifecycle"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "operations",
@@ -1729,12 +2605,23 @@
       "title": "Data integrity",
       "description": "Verify reachable state using bounded checks.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations/integrity",
       "order": 6,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "operations"],
-      "related": ["operations-deployment", "operations-lifecycle"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "operations"
+      ],
+      "related": [
+        "operations-deployment",
+        "operations-lifecycle"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "operations",
@@ -1749,12 +2636,23 @@
       "title": "Connection lifecycle",
       "description": "Close the owner that created the connection.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations/lifecycle",
       "order": 2,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "operations"],
-      "related": ["operations-deployment", "operations-resource-budgets"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "operations"
+      ],
+      "related": [
+        "operations-deployment",
+        "operations-resource-budgets"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "operations",
@@ -1769,12 +2667,23 @@
       "title": "Maintenance",
       "description": "Use ownership and traversal controls for administrative work.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations/maintenance",
       "order": 11,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "operations"],
-      "related": ["operations-deployment", "operations-lifecycle"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "operations"
+      ],
+      "related": [
+        "operations-deployment",
+        "operations-lifecycle"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "operations",
@@ -1789,12 +2698,23 @@
       "title": "Observability",
       "description": "Distinguish planned strategies from actual storage work.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations/observability",
       "order": 12,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "operations"],
-      "related": ["operations-deployment", "operations-lifecycle"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "operations"
+      ],
+      "related": [
+        "operations-deployment",
+        "operations-lifecycle"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "operations",
@@ -1809,12 +2729,23 @@
       "title": "Operations",
       "description": "Navigate Duraxis operations documentation.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations",
       "order": 16,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "operations"],
-      "related": ["operations-deployment", "operations-lifecycle"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "operations"
+      ],
+      "related": [
+        "operations-deployment",
+        "operations-lifecycle"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "operations",
@@ -1829,12 +2760,23 @@
       "title": "Resource budgets",
       "description": "Set admission and working-state ceilings explicitly.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations/resource-budgets",
       "order": 3,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "operations"],
-      "related": ["operations-deployment", "operations-lifecycle"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "operations"
+      ],
+      "related": [
+        "operations-deployment",
+        "operations-lifecycle"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "operations",
@@ -1849,11 +2791,21 @@
       "title": "S3 offline recovery",
       "description": "S3 offline recovery and enforced storage safety boundaries.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations/s3-offline-recovery",
       "order": 30,
-      "packages": ["@duraxis/core", "@duraxis/storage-s3"],
-      "keywords": ["duraxis", "release", "ownership"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/storage-s3"
+      ],
+      "keywords": [
+        "duraxis",
+        "release",
+        "ownership"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -1869,12 +2821,23 @@
       "title": "Application and storage security",
       "description": "Align access controls with the real trust boundary.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations/security-practices",
       "order": 4,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "operations"],
-      "related": ["operations-deployment", "operations-lifecycle"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "operations"
+      ],
+      "related": [
+        "operations-deployment",
+        "operations-lifecycle"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "operations",
@@ -1889,12 +2852,23 @@
       "title": "Troubleshooting",
       "description": "Diagnose the failing boundary before applying a remedy.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations/troubleshooting",
       "order": 14,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "operations"],
-      "related": ["operations-deployment", "operations-lifecycle"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "operations"
+      ],
+      "related": [
+        "operations-deployment",
+        "operations-lifecycle"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "operations",
@@ -1909,12 +2883,23 @@
       "title": "Unknown commit outcomes",
       "description": "Reconcile durable evidence before repeating a business action.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations/unknown-outcomes",
       "order": 10,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "operations"],
-      "related": ["operations-deployment", "operations-lifecycle"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "operations"
+      ],
+      "related": [
+        "operations-deployment",
+        "operations-lifecycle"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "operations",
@@ -1929,12 +2914,23 @@
       "title": "Upgrade procedures",
       "description": "Review independently versioned APIs and physical formats together.",
       "category": "operations",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/operations/upgrades",
       "order": 15,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "operations"],
-      "related": ["operations-deployment", "operations-lifecycle"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "operations"
+      ],
+      "related": [
+        "operations-deployment",
+        "operations-lifecycle"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "operations",
@@ -1949,19 +2945,36 @@
       "title": "Columns",
       "description": "Express persistence rules next to domain properties.",
       "category": "orm",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/orm/columns",
       "order": 3,
-      "packages": ["@duraxis/orm", "@duraxis/core"],
-      "keywords": ["duraxis", "orm"],
-      "related": ["orm-introduction", "orm-entities"],
+      "packages": [
+        "@duraxis/orm",
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "orm"
+      ],
+      "related": [
+        "orm-introduction",
+        "orm-entities"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "orm",
-      "prerequisites": ["orm-entities"],
-      "nextSteps": ["orm-validation", "orm-repositories"]
+      "prerequisites": [
+        "orm-entities"
+      ],
+      "nextSteps": [
+        "orm-validation",
+        "orm-repositories"
+      ]
     },
     {
       "path": "docs/orm/entities.md",
@@ -1969,19 +2982,36 @@
       "title": "Entities",
       "description": "Give domain classes stable collection identities.",
       "category": "orm",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/orm/entities",
       "order": 2,
-      "packages": ["@duraxis/orm", "@duraxis/core"],
-      "keywords": ["duraxis", "orm"],
-      "related": ["orm-introduction", "orm-columns"],
+      "packages": [
+        "@duraxis/orm",
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "orm"
+      ],
+      "related": [
+        "orm-introduction",
+        "orm-columns"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "orm",
-      "prerequisites": ["orm-introduction"],
-      "nextSteps": ["orm-columns", "orm-generated-values"]
+      "prerequisites": [
+        "orm-introduction"
+      ],
+      "nextSteps": [
+        "orm-columns",
+        "orm-generated-values"
+      ]
     },
     {
       "path": "docs/orm/generated-values.md",
@@ -1989,12 +3019,24 @@
       "title": "Generated values",
       "description": "Let the engine supply identities and lifecycle timestamps.",
       "category": "orm",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/orm/generated-values",
       "order": 6,
-      "packages": ["@duraxis/orm", "@duraxis/core"],
-      "keywords": ["duraxis", "orm"],
-      "related": ["orm-introduction", "orm-entities"],
+      "packages": [
+        "@duraxis/orm",
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "orm"
+      ],
+      "related": [
+        "orm-introduction",
+        "orm-entities"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2009,19 +3051,34 @@
       "title": "Typed persistence with ORM",
       "description": "Map domain objects to the native transaction and query engine.",
       "category": "orm",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/orm/introduction",
       "order": 1,
-      "packages": ["@duraxis/orm", "@duraxis/core"],
-      "keywords": ["duraxis", "orm"],
-      "related": ["orm-entities", "orm-columns"],
+      "packages": [
+        "@duraxis/orm",
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "orm"
+      ],
+      "related": [
+        "orm-entities",
+        "orm-columns"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "orm",
       "prerequisites": [],
-      "nextSteps": ["orm-entities", "orm-repositories"]
+      "nextSteps": [
+        "orm-entities",
+        "orm-repositories"
+      ]
     },
     {
       "path": "docs/orm/mutations.md",
@@ -2029,12 +3086,24 @@
       "title": "Repository mutations",
       "description": "Update selected records with explicit safety and return policies.",
       "category": "orm",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/orm/mutations",
       "order": 8,
-      "packages": ["@duraxis/orm", "@duraxis/core"],
-      "keywords": ["duraxis", "orm"],
-      "related": ["orm-introduction", "orm-entities"],
+      "packages": [
+        "@duraxis/orm",
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "orm"
+      ],
+      "related": [
+        "orm-introduction",
+        "orm-entities"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2049,12 +3118,23 @@
       "title": "Orm",
       "description": "Navigate Duraxis orm documentation.",
       "category": "orm",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/orm",
       "order": 9,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "orm"],
-      "related": ["orm-introduction", "orm-entities"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "orm"
+      ],
+      "related": [
+        "orm-introduction",
+        "orm-entities"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2069,19 +3149,36 @@
       "title": "Relationships",
       "description": "Query related domain records through native indexed joins.",
       "category": "orm",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/orm/relationships",
       "order": 5,
-      "packages": ["@duraxis/orm", "@duraxis/core"],
-      "keywords": ["duraxis", "orm"],
-      "related": ["orm-introduction", "orm-entities"],
+      "packages": [
+        "@duraxis/orm",
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "orm"
+      ],
+      "related": [
+        "orm-introduction",
+        "orm-entities"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "orm",
-      "prerequisites": ["orm-entities", "orm-repositories"],
-      "nextSteps": ["queries-joins"]
+      "prerequisites": [
+        "orm-entities",
+        "orm-repositories"
+      ],
+      "nextSteps": [
+        "queries-joins"
+      ]
     },
     {
       "path": "docs/orm/repositories.md",
@@ -2089,19 +3186,36 @@
       "title": "Repositories",
       "description": "Keep service code typed and transaction-aware.",
       "category": "orm",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/orm/repositories",
       "order": 4,
-      "packages": ["@duraxis/orm", "@duraxis/core"],
-      "keywords": ["duraxis", "orm"],
-      "related": ["orm-introduction", "orm-entities"],
+      "packages": [
+        "@duraxis/orm",
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "orm"
+      ],
+      "related": [
+        "orm-introduction",
+        "orm-entities"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "orm",
-      "prerequisites": ["orm-entities"],
-      "nextSteps": ["orm-relationships", "orm-mutations"]
+      "prerequisites": [
+        "orm-entities"
+      ],
+      "nextSteps": [
+        "orm-relationships",
+        "orm-mutations"
+      ]
     },
     {
       "path": "docs/orm/validation.md",
@@ -2109,12 +3223,24 @@
       "title": "Validation",
       "description": "Reject invalid records before they enter a published catalog.",
       "category": "orm",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/orm/validation",
       "order": 7,
-      "packages": ["@duraxis/orm", "@duraxis/core"],
-      "keywords": ["duraxis", "orm"],
-      "related": ["orm-introduction", "orm-entities"],
+      "packages": [
+        "@duraxis/orm",
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "orm"
+      ],
+      "related": [
+        "orm-introduction",
+        "orm-entities"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2129,12 +3255,23 @@
       "title": "Aggregation performance",
       "description": "Reduce document reads with proven covering plans.",
       "category": "performance",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/performance/aggregations",
       "order": 1,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "performance"],
-      "related": ["performance-joins", "performance-reads"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "performance"
+      ],
+      "related": [
+        "performance-joins",
+        "performance-reads"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2149,12 +3286,23 @@
       "title": "Batch mutation performance",
       "description": "Compare equivalent commit and return semantics.",
       "category": "performance",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/performance/batch-mutations",
       "order": 7,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "performance"],
-      "related": ["performance-aggregations", "performance-joins"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "performance"
+      ],
+      "related": [
+        "performance-aggregations",
+        "performance-joins"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2169,12 +3317,23 @@
       "title": "Concurrent transaction performance",
       "description": "Measure contention and independent work under the same ownership protocol.",
       "category": "performance",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/performance/concurrency",
       "order": 6,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "performance"],
-      "related": ["performance-aggregations", "performance-joins"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "performance"
+      ],
+      "related": [
+        "performance-aggregations",
+        "performance-joins"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2189,12 +3348,23 @@
       "title": "Index performance",
       "description": "Understand the trade between indexed reads and maintained keys.",
       "category": "performance",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/performance/indexes",
       "order": 5,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "performance"],
-      "related": ["performance-aggregations", "performance-joins"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "performance"
+      ],
+      "related": [
+        "performance-aggregations",
+        "performance-joins"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2209,12 +3379,23 @@
       "title": "Join performance",
       "description": "Evaluate batched access and graph construction together.",
       "category": "performance",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/performance/joins",
       "order": 2,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "performance"],
-      "related": ["performance-aggregations", "performance-reads"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "performance"
+      ],
+      "related": [
+        "performance-aggregations",
+        "performance-reads"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2229,12 +3410,23 @@
       "title": "Memory consumption",
       "description": "Separate operator state, accounted budgets and sampled process memory.",
       "category": "performance",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/performance/memory",
       "order": 8,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "performance"],
-      "related": ["performance-aggregations", "performance-joins"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "performance"
+      ],
+      "related": [
+        "performance-aggregations",
+        "performance-joins"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2249,12 +3441,23 @@
       "title": "Benchmark methodology",
       "description": "Publish comparable evidence with explicit measurement boundaries.",
       "category": "performance",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/performance/methodology",
       "order": 10,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "performance"],
-      "related": ["performance-aggregations", "performance-joins"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "performance"
+      ],
+      "related": [
+        "performance-aggregations",
+        "performance-joins"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2269,12 +3472,23 @@
       "title": "Performance",
       "description": "Navigate Duraxis performance documentation.",
       "category": "performance",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/performance",
       "order": 11,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "performance"],
-      "related": ["performance-aggregations", "performance-joins"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "performance"
+      ],
+      "related": [
+        "performance-aggregations",
+        "performance-joins"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2289,12 +3503,23 @@
       "title": "Read performance",
       "description": "Measure point, indexed and relational access separately.",
       "category": "performance",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/performance/reads",
       "order": 3,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "performance"],
-      "related": ["performance-aggregations", "performance-joins"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "performance"
+      ],
+      "related": [
+        "performance-aggregations",
+        "performance-joins"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2309,12 +3534,23 @@
       "title": "Storage operation efficiency",
       "description": "Use measured object work instead of inferred cloud cost.",
       "category": "performance",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/performance/storage-efficiency",
       "order": 9,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "performance"],
-      "related": ["performance-aggregations", "performance-joins"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "performance"
+      ],
+      "related": [
+        "performance-aggregations",
+        "performance-joins"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2329,12 +3565,23 @@
       "title": "Write performance",
       "description": "Preserve validation and atomic publication when comparing write paths.",
       "category": "performance",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/performance/writes",
       "order": 4,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "performance"],
-      "related": ["performance-aggregations", "performance-joins"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "performance"
+      ],
+      "related": [
+        "performance-aggregations",
+        "performance-joins"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2349,12 +3596,23 @@
       "title": "Design philosophy",
       "description": "Make persistence decisions explicit, composable and inspectable.",
       "category": "product",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/product/design-philosophy",
       "order": 3,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "product"],
-      "related": ["product-overview", "product-why-duraxis"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "product"
+      ],
+      "related": [
+        "product-overview",
+        "product-why-duraxis"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "product",
@@ -2369,12 +3627,23 @@
       "title": "One persistence ecosystem",
       "description": "Connect development, execution and operations through focused packages.",
       "category": "product",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/product/ecosystem",
       "order": 6,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "product"],
-      "related": ["product-overview", "product-why-duraxis"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "product"
+      ],
+      "related": [
+        "product-overview",
+        "product-why-duraxis"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "product",
@@ -2389,12 +3658,23 @@
       "title": "Framework capabilities",
       "description": "Use an integrated transactional engine, query layer and application tooling.",
       "category": "product",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/product/features",
       "order": 4,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "product"],
-      "related": ["product-overview", "product-why-duraxis"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "product"
+      ],
+      "related": [
+        "product-overview",
+        "product-why-duraxis"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "product",
@@ -2409,12 +3689,23 @@
       "title": "Frequently asked questions",
       "description": "Answers for evaluating and adopting Duraxis.",
       "category": "product",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/product/frequently-asked-questions",
       "order": 7,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "product"],
-      "related": ["product-overview", "product-why-duraxis"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "product"
+      ],
+      "related": [
+        "product-overview",
+        "product-why-duraxis"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "product",
@@ -2429,12 +3720,23 @@
       "title": "Duraxis: Embedded Database Framework",
       "description": "Bring transactional persistence into your TypeScript application.",
       "category": "product",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/product/overview",
       "order": 1,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "product"],
-      "related": ["product-why-duraxis", "product-design-philosophy"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "product"
+      ],
+      "related": [
+        "product-why-duraxis",
+        "product-design-philosophy"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "product",
@@ -2449,12 +3751,23 @@
       "title": "Product",
       "description": "Navigate Duraxis product documentation.",
       "category": "product",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/product",
       "order": 8,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "product"],
-      "related": ["product-overview", "product-why-duraxis"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "product"
+      ],
+      "related": [
+        "product-overview",
+        "product-why-duraxis"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "product",
@@ -2469,12 +3782,23 @@
       "title": "Application scenarios",
       "description": "Match persistence architecture to the application you are building.",
       "category": "product",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/product/use-cases",
       "order": 5,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "product"],
-      "related": ["product-overview", "product-why-duraxis"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "product"
+      ],
+      "related": [
+        "product-overview",
+        "product-why-duraxis"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "product",
@@ -2489,12 +3813,23 @@
       "title": "Why Duraxis",
       "description": "Keep database execution close to application code while choosing how data is stored.",
       "category": "product",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/product/why-duraxis",
       "order": 2,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "product"],
-      "related": ["product-overview", "product-design-philosophy"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "product"
+      ],
+      "related": [
+        "product-overview",
+        "product-design-philosophy"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "product",
@@ -2509,19 +3844,37 @@
       "title": "Native aggregation",
       "description": "Compute grouped results without loading hydrated entities.",
       "category": "queries",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/queries/aggregations",
       "order": 8,
-      "packages": ["@duraxis/core", "@duraxis/orm"],
-      "keywords": ["duraxis", "queries"],
-      "related": ["queries-introduction", "queries-query-builder"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/orm"
+      ],
+      "keywords": [
+        "duraxis",
+        "queries"
+      ],
+      "related": [
+        "queries-introduction",
+        "queries-query-builder"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "queries",
-      "prerequisites": ["queries-introduction", "queries-filtering"],
-      "nextSteps": ["queries-streaming", "queries-optimization"]
+      "prerequisites": [
+        "queries-introduction",
+        "queries-filtering"
+      ],
+      "nextSteps": [
+        "queries-streaming",
+        "queries-optimization"
+      ]
     },
     {
       "path": "docs/queries/batch-operations.md",
@@ -2529,12 +3882,24 @@
       "title": "Batch operations",
       "description": "Process selected updates with bounded admission and explicit commit boundaries.",
       "category": "queries",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/queries/batch-operations",
       "order": 10,
-      "packages": ["@duraxis/core", "@duraxis/orm"],
-      "keywords": ["duraxis", "queries"],
-      "related": ["queries-introduction", "queries-query-builder"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/orm"
+      ],
+      "keywords": [
+        "duraxis",
+        "queries"
+      ],
+      "related": [
+        "queries-introduction",
+        "queries-query-builder"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2549,12 +3914,24 @@
       "title": "Filtering",
       "description": "Describe selective predicates with validated field types.",
       "category": "queries",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/queries/filtering",
       "order": 3,
-      "packages": ["@duraxis/core", "@duraxis/orm"],
-      "keywords": ["duraxis", "queries"],
-      "related": ["queries-introduction", "queries-query-builder"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/orm"
+      ],
+      "keywords": [
+        "duraxis",
+        "queries"
+      ],
+      "related": [
+        "queries-introduction",
+        "queries-query-builder"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2569,12 +3946,24 @@
       "title": "Native queries",
       "description": "Filter, join and aggregate on one consistent execution context.",
       "category": "queries",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/queries/introduction",
       "order": 1,
-      "packages": ["@duraxis/core", "@duraxis/orm"],
-      "keywords": ["duraxis", "queries"],
-      "related": ["queries-query-builder", "queries-filtering"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/orm"
+      ],
+      "keywords": [
+        "duraxis",
+        "queries"
+      ],
+      "related": [
+        "queries-query-builder",
+        "queries-filtering"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2589,12 +3978,24 @@
       "title": "Native joins",
       "description": "Read relationships and relational combinations inside one snapshot.",
       "category": "queries",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/queries/joins",
       "order": 7,
-      "packages": ["@duraxis/core", "@duraxis/orm"],
-      "keywords": ["duraxis", "queries"],
-      "related": ["queries-introduction", "queries-query-builder"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/orm"
+      ],
+      "keywords": [
+        "duraxis",
+        "queries"
+      ],
+      "related": [
+        "queries-introduction",
+        "queries-query-builder"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2609,12 +4010,24 @@
       "title": "Query optimization",
       "description": "Use evidence to reduce document access and retained state.",
       "category": "queries",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/queries/optimization",
       "order": 11,
-      "packages": ["@duraxis/core", "@duraxis/orm"],
-      "keywords": ["duraxis", "queries"],
-      "related": ["queries-introduction", "queries-query-builder"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/orm"
+      ],
+      "keywords": [
+        "duraxis",
+        "queries"
+      ],
+      "related": [
+        "queries-introduction",
+        "queries-query-builder"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2629,12 +4042,24 @@
       "title": "Cursor pagination",
       "description": "Page entity queries while binding continuation to a consistent query.",
       "category": "queries",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/queries/pagination",
       "order": 5,
-      "packages": ["@duraxis/core", "@duraxis/orm"],
-      "keywords": ["duraxis", "queries"],
-      "related": ["queries-introduction", "queries-query-builder"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/orm"
+      ],
+      "keywords": [
+        "duraxis",
+        "queries"
+      ],
+      "related": [
+        "queries-introduction",
+        "queries-query-builder"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2649,12 +4074,24 @@
       "title": "Typed projections",
       "description": "Choose entity fields or independently aliased relational records.",
       "category": "queries",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/queries/projections",
       "order": 6,
-      "packages": ["@duraxis/core", "@duraxis/orm"],
-      "keywords": ["duraxis", "queries"],
-      "related": ["queries-introduction", "queries-query-builder"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/orm"
+      ],
+      "keywords": [
+        "duraxis",
+        "queries"
+      ],
+      "related": [
+        "queries-introduction",
+        "queries-query-builder"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2669,12 +4106,24 @@
       "title": "Query Builder",
       "description": "Compose typed queries without mutable shared builder state.",
       "category": "queries",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/queries/query-builder",
       "order": 2,
-      "packages": ["@duraxis/core", "@duraxis/orm"],
-      "keywords": ["duraxis", "queries"],
-      "related": ["queries-introduction", "queries-filtering"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/orm"
+      ],
+      "keywords": [
+        "duraxis",
+        "queries"
+      ],
+      "related": [
+        "queries-introduction",
+        "queries-filtering"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2689,12 +4138,23 @@
       "title": "Queries",
       "description": "Navigate Duraxis queries documentation.",
       "category": "queries",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/queries",
       "order": 12,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "queries"],
-      "related": ["queries-introduction", "queries-query-builder"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "queries"
+      ],
+      "related": [
+        "queries-introduction",
+        "queries-query-builder"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2709,12 +4169,24 @@
       "title": "Sorting",
       "description": "Order entity fields and relational output aliases explicitly.",
       "category": "queries",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/queries/sorting",
       "order": 4,
-      "packages": ["@duraxis/core", "@duraxis/orm"],
-      "keywords": ["duraxis", "queries"],
-      "related": ["queries-introduction", "queries-query-builder"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/orm"
+      ],
+      "keywords": [
+        "duraxis",
+        "queries"
+      ],
+      "related": [
+        "queries-introduction",
+        "queries-query-builder"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2729,12 +4201,24 @@
       "title": "Streaming results",
       "description": "Consume native rows incrementally and close iterators deterministically.",
       "category": "queries",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/queries/streaming",
       "order": 9,
-      "packages": ["@duraxis/core", "@duraxis/orm"],
-      "keywords": ["duraxis", "queries"],
-      "related": ["queries-introduction", "queries-query-builder"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/orm"
+      ],
+      "keywords": [
+        "duraxis",
+        "queries"
+      ],
+      "related": [
+        "queries-introduction",
+        "queries-query-builder"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -2749,12 +4233,25 @@
       "title": "Duraxis documentation",
       "description": "Choose an adoption path, learn the engine and operate your persistence.",
       "category": "getting-started",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs",
       "order": 0,
-      "packages": ["@duraxis/core", "@duraxis/orm", "@duraxis/nestjs"],
-      "keywords": ["duraxis", "documentation"],
-      "related": ["getting-started-introduction", "product-overview"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/orm",
+        "@duraxis/nestjs"
+      ],
+      "keywords": [
+        "duraxis",
+        "documentation"
+      ],
+      "related": [
+        "getting-started-introduction",
+        "product-overview"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "tutorial",
@@ -2769,12 +4266,23 @@
       "title": "@duraxis/cli API reference",
       "description": "Public exports, options and return types for @duraxis/cli.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/cli-api",
       "order": 24,
-      "packages": ["@duraxis/cli"],
-      "keywords": ["api", "cli"],
-      "related": ["reference-errors", "reference-compatibility"],
+      "packages": [
+        "@duraxis/cli"
+      ],
+      "keywords": [
+        "api",
+        "cli"
+      ],
+      "related": [
+        "reference-errors",
+        "reference-compatibility"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -2789,12 +4297,23 @@
       "title": "Compatibility and release status",
       "description": "Select compatible independently versioned packages and storage formats.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/compatibility",
       "order": 1,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "reference"],
-      "related": ["reference-errors", "reference-metadata"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "reference"
+      ],
+      "related": [
+        "reference-errors",
+        "reference-metadata"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -2809,12 +4328,23 @@
       "title": "@duraxis/core API reference",
       "description": "Public exports, options and return types for @duraxis/core.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/core-api",
       "order": 20,
-      "packages": ["@duraxis/core"],
-      "keywords": ["api", "core"],
-      "related": ["reference-errors", "reference-compatibility"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "api",
+        "core"
+      ],
+      "related": [
+        "reference-errors",
+        "reference-compatibility"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -2829,12 +4359,23 @@
       "title": "core detailed contracts",
       "description": "Detailed preserved API and operational contracts for @duraxis/core.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/core-details",
       "order": 4,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "reference"],
-      "related": ["reference-compatibility", "reference-errors"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "reference"
+      ],
+      "related": [
+        "reference-compatibility",
+        "reference-errors"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -2849,12 +4390,23 @@
       "title": "storage-disk detailed contracts",
       "description": "Detailed preserved API and operational contracts for @duraxis/storage-disk.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/disk-details",
       "order": 6,
-      "packages": ["@duraxis/storage-disk"],
-      "keywords": ["duraxis", "reference"],
-      "related": ["reference-compatibility", "reference-errors"],
+      "packages": [
+        "@duraxis/storage-disk"
+      ],
+      "keywords": [
+        "duraxis",
+        "reference"
+      ],
+      "related": [
+        "reference-compatibility",
+        "reference-errors"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -2869,12 +4421,23 @@
       "title": "Application error reference",
       "description": "Map explicit failures to deliberate application recovery.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/errors",
       "order": 2,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "reference"],
-      "related": ["reference-compatibility", "reference-metadata"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "reference"
+      ],
+      "related": [
+        "reference-compatibility",
+        "reference-metadata"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -2889,12 +4452,23 @@
       "title": "Portable content metadata",
       "description": "Keep website content reproducible without coupling to a renderer.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/metadata",
       "order": 3,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "reference"],
-      "related": ["reference-compatibility", "reference-errors"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "reference"
+      ],
+      "related": [
+        "reference-compatibility",
+        "reference-errors"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -2909,12 +4483,23 @@
       "title": "@duraxis/migrations API reference",
       "description": "Public exports, options and return types for @duraxis/migrations.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/migrations-api",
       "order": 23,
-      "packages": ["@duraxis/migrations"],
-      "keywords": ["api", "migrations"],
-      "related": ["reference-errors", "reference-compatibility"],
+      "packages": [
+        "@duraxis/migrations"
+      ],
+      "keywords": [
+        "api",
+        "migrations"
+      ],
+      "related": [
+        "reference-errors",
+        "reference-compatibility"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -2929,12 +4514,23 @@
       "title": "migrations detailed contracts",
       "description": "Detailed preserved API and operational contracts for @duraxis/migrations.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/migrations-details",
       "order": 5,
-      "packages": ["@duraxis/migrations"],
-      "keywords": ["duraxis", "reference"],
-      "related": ["reference-compatibility", "reference-errors"],
+      "packages": [
+        "@duraxis/migrations"
+      ],
+      "keywords": [
+        "duraxis",
+        "reference"
+      ],
+      "related": [
+        "reference-compatibility",
+        "reference-errors"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -2949,12 +4545,23 @@
       "title": "@duraxis/nestjs API reference",
       "description": "Public exports, options and return types for @duraxis/nestjs.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/nestjs-api",
       "order": 22,
-      "packages": ["@duraxis/nestjs"],
-      "keywords": ["api", "nestjs"],
-      "related": ["reference-errors", "reference-compatibility"],
+      "packages": [
+        "@duraxis/nestjs"
+      ],
+      "keywords": [
+        "api",
+        "nestjs"
+      ],
+      "related": [
+        "reference-errors",
+        "reference-compatibility"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -2969,12 +4576,23 @@
       "title": "@duraxis/orm API reference",
       "description": "Public exports, options and return types for @duraxis/orm.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/orm-api",
       "order": 21,
-      "packages": ["@duraxis/orm"],
-      "keywords": ["api", "orm"],
-      "related": ["reference-errors", "reference-compatibility"],
+      "packages": [
+        "@duraxis/orm"
+      ],
+      "keywords": [
+        "api",
+        "orm"
+      ],
+      "related": [
+        "reference-errors",
+        "reference-compatibility"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -2989,12 +4607,23 @@
       "title": "Reference",
       "description": "Navigate Duraxis reference documentation.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference",
       "order": 8,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "reference"],
-      "related": ["reference-compatibility", "reference-errors"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "reference"
+      ],
+      "related": [
+        "reference-compatibility",
+        "reference-errors"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -3009,12 +4638,23 @@
       "title": "storage-s3 detailed contracts",
       "description": "Detailed preserved API and operational contracts for @duraxis/storage-s3.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/s3-details",
       "order": 7,
-      "packages": ["@duraxis/storage-s3"],
-      "keywords": ["duraxis", "reference"],
-      "related": ["reference-compatibility", "reference-errors"],
+      "packages": [
+        "@duraxis/storage-s3"
+      ],
+      "keywords": [
+        "duraxis",
+        "reference"
+      ],
+      "related": [
+        "reference-compatibility",
+        "reference-errors"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -3029,11 +4669,18 @@
       "title": "Stability and General Availability",
       "description": "Stability and General Availability and supported public compatibility contracts.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/stability",
       "order": 0,
       "packages": [],
-      "keywords": ["duraxis", "stable", "release"],
+      "keywords": [
+        "duraxis",
+        "stable",
+        "release"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3049,12 +4696,23 @@
       "title": "@duraxis/storage API reference",
       "description": "Public exports, options and return types for @duraxis/storage.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/storage-api",
       "order": 25,
-      "packages": ["@duraxis/storage"],
-      "keywords": ["api", "storage"],
-      "related": ["reference-errors", "reference-compatibility"],
+      "packages": [
+        "@duraxis/storage"
+      ],
+      "keywords": [
+        "api",
+        "storage"
+      ],
+      "related": [
+        "reference-errors",
+        "reference-compatibility"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -3069,12 +4727,23 @@
       "title": "@duraxis/storage-disk API reference",
       "description": "Public exports, options and return types for @duraxis/storage-disk.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/storage-disk-api",
       "order": 27,
-      "packages": ["@duraxis/storage-disk"],
-      "keywords": ["api", "storage-disk"],
-      "related": ["reference-errors", "reference-compatibility"],
+      "packages": [
+        "@duraxis/storage-disk"
+      ],
+      "keywords": [
+        "api",
+        "storage-disk"
+      ],
+      "related": [
+        "reference-errors",
+        "reference-compatibility"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -3089,12 +4758,23 @@
       "title": "@duraxis/storage-memory API reference",
       "description": "Public exports, options and return types for @duraxis/storage-memory.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/storage-memory-api",
       "order": 26,
-      "packages": ["@duraxis/storage-memory"],
-      "keywords": ["api", "storage-memory"],
-      "related": ["reference-errors", "reference-compatibility"],
+      "packages": [
+        "@duraxis/storage-memory"
+      ],
+      "keywords": [
+        "api",
+        "storage-memory"
+      ],
+      "related": [
+        "reference-errors",
+        "reference-compatibility"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -3109,12 +4789,23 @@
       "title": "@duraxis/storage-s3 API reference",
       "description": "Public exports, options and return types for @duraxis/storage-s3.",
       "category": "reference",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/reference/storage-s3-api",
       "order": 28,
-      "packages": ["@duraxis/storage-s3"],
-      "keywords": ["api", "storage-s3"],
-      "related": ["reference-errors", "reference-compatibility"],
+      "packages": [
+        "@duraxis/storage-s3"
+      ],
+      "keywords": [
+        "api",
+        "storage-s3"
+      ],
+      "related": [
+        "reference-errors",
+        "reference-compatibility"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "api-reference",
@@ -3129,19 +4820,35 @@
       "title": "Amazon S3 Storage",
       "description": "Use shared object persistence with conditional publication and explicit permissions.",
       "category": "storage",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/storage/amazon-s3",
       "order": 4,
-      "packages": ["@duraxis/core", "@duraxis/storage-s3"],
-      "keywords": ["duraxis", "storage"],
-      "related": ["storage-introduction", "storage-memory"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/storage-s3"
+      ],
+      "keywords": [
+        "duraxis",
+        "storage"
+      ],
+      "related": [
+        "storage-introduction",
+        "storage-memory"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "storage",
-      "prerequisites": ["storage-introduction"],
-      "nextSteps": ["guides-s3-deployment"]
+      "prerequisites": [
+        "storage-introduction"
+      ],
+      "nextSteps": [
+        "guides-s3-deployment"
+      ]
     },
     {
       "path": "docs/storage/choosing-a-driver.md",
@@ -3149,12 +4856,24 @@
       "title": "Choose a storage driver",
       "description": "Select ownership, persistence and operations to fit the deployment.",
       "category": "storage",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/storage/choosing-a-driver",
       "order": 6,
-      "packages": ["@duraxis/core", "@duraxis/storage"],
-      "keywords": ["duraxis", "storage"],
-      "related": ["storage-introduction", "storage-memory"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/storage"
+      ],
+      "keywords": [
+        "duraxis",
+        "storage"
+      ],
+      "related": [
+        "storage-introduction",
+        "storage-memory"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -3169,12 +4888,24 @@
       "title": "Custom Storage Drivers",
       "description": "Integrate existing object storage while preserving engine consistency.",
       "category": "storage",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/storage/custom-drivers",
       "order": 5,
-      "packages": ["@duraxis/core", "@duraxis/storage"],
-      "keywords": ["duraxis", "storage"],
-      "related": ["storage-introduction", "storage-memory"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/storage"
+      ],
+      "keywords": [
+        "duraxis",
+        "storage"
+      ],
+      "related": [
+        "storage-introduction",
+        "storage-memory"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -3189,12 +4920,24 @@
       "title": "Disk Storage",
       "description": "Persist self-contained applications with exclusive local database ownership.",
       "category": "storage",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/storage/disk",
       "order": 3,
-      "packages": ["@duraxis/core", "@duraxis/storage-disk"],
-      "keywords": ["duraxis", "storage"],
-      "related": ["storage-introduction", "storage-memory"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/storage-disk"
+      ],
+      "keywords": [
+        "duraxis",
+        "storage"
+      ],
+      "related": [
+        "storage-introduction",
+        "storage-memory"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -3209,12 +4952,24 @@
       "title": "Pluggable storage",
       "description": "Choose physical persistence independently of the application API.",
       "category": "storage",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/storage/introduction",
       "order": 1,
-      "packages": ["@duraxis/core", "@duraxis/storage"],
-      "keywords": ["duraxis", "storage"],
-      "related": ["storage-memory", "storage-disk"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/storage"
+      ],
+      "keywords": [
+        "duraxis",
+        "storage"
+      ],
+      "related": [
+        "storage-memory",
+        "storage-disk"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -3229,12 +4984,24 @@
       "title": "Memory Storage",
       "description": "Run isolated, deterministic application tests without persistent infrastructure.",
       "category": "storage",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/storage/memory",
       "order": 2,
-      "packages": ["@duraxis/core", "@duraxis/storage-memory"],
-      "keywords": ["duraxis", "storage"],
-      "related": ["storage-introduction", "storage-disk"],
+      "packages": [
+        "@duraxis/core",
+        "@duraxis/storage-memory"
+      ],
+      "keywords": [
+        "duraxis",
+        "storage"
+      ],
+      "related": [
+        "storage-introduction",
+        "storage-disk"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -3249,12 +5016,23 @@
       "title": "Storage",
       "description": "Navigate Duraxis storage documentation.",
       "category": "storage",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/storage",
       "order": 7,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "storage"],
-      "related": ["storage-introduction", "storage-memory"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "storage"
+      ],
+      "related": [
+        "storage-introduction",
+        "storage-memory"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -3269,12 +5047,23 @@
       "title": "Distributed ownership",
       "description": "Coordinate cooperating object-storage writers through one conditional control head.",
       "category": "transactions",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/transactions/distributed-concurrency",
       "order": 6,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "transactions"],
-      "related": ["transactions-introduction", "transactions-transaction-context"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "transactions"
+      ],
+      "related": [
+        "transactions-introduction",
+        "transactions-transaction-context"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -3289,12 +5078,23 @@
       "title": "Transaction errors",
       "description": "Choose recovery actions from observed outcomes.",
       "category": "transactions",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/transactions/error-handling",
       "order": 7,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "transactions"],
-      "related": ["transactions-introduction", "transactions-transaction-context"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "transactions"
+      ],
+      "related": [
+        "transactions-introduction",
+        "transactions-transaction-context"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -3309,19 +5109,33 @@
       "title": "Transactions",
       "description": "Publish related database changes as one visible state.",
       "category": "transactions",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/transactions/introduction",
       "order": 1,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "transactions"],
-      "related": ["transactions-transaction-context", "transactions-isolation"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "transactions"
+      ],
+      "related": [
+        "transactions-transaction-context",
+        "transactions-isolation"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "transactions",
       "prerequisites": [],
-      "nextSteps": ["transactions-transaction-context", "transactions-isolation"]
+      "nextSteps": [
+        "transactions-transaction-context",
+        "transactions-isolation"
+      ]
     },
     {
       "path": "docs/transactions/isolation.md",
@@ -3329,19 +5143,35 @@
       "title": "Snapshots and isolation",
       "description": "Read a coherent committed generation plus your own pending writes.",
       "category": "transactions",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/transactions/isolation",
       "order": 3,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "transactions"],
-      "related": ["transactions-introduction", "transactions-transaction-context"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "transactions"
+      ],
+      "related": [
+        "transactions-introduction",
+        "transactions-transaction-context"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "transactions",
-      "prerequisites": ["transactions-introduction"],
-      "nextSteps": ["transactions-optimistic-concurrency", "transactions-pessimistic-concurrency"]
+      "prerequisites": [
+        "transactions-introduction"
+      ],
+      "nextSteps": [
+        "transactions-optimistic-concurrency",
+        "transactions-pessimistic-concurrency"
+      ]
     },
     {
       "path": "docs/transactions/optimistic-concurrency.md",
@@ -3349,12 +5179,23 @@
       "title": "Optimistic concurrency",
       "description": "Allow independent updates while validating observed dependencies.",
       "category": "transactions",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/transactions/optimistic-concurrency",
       "order": 4,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "transactions"],
-      "related": ["transactions-introduction", "transactions-transaction-context"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "transactions"
+      ],
+      "related": [
+        "transactions-introduction",
+        "transactions-transaction-context"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -3369,19 +5210,36 @@
       "title": "Pessimistic writes",
       "description": "Protect record identities before using them in guarded updates.",
       "category": "transactions",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/transactions/pessimistic-concurrency",
       "order": 5,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "transactions"],
-      "related": ["transactions-introduction", "transactions-transaction-context"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "transactions"
+      ],
+      "related": [
+        "transactions-introduction",
+        "transactions-transaction-context"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "transactions",
-      "prerequisites": ["transactions-introduction", "transactions-isolation"],
-      "nextSteps": ["transactions-distributed-concurrency", "transactions-error-handling"]
+      "prerequisites": [
+        "transactions-introduction",
+        "transactions-isolation"
+      ],
+      "nextSteps": [
+        "transactions-distributed-concurrency",
+        "transactions-error-handling"
+      ]
     },
     {
       "path": "docs/transactions/README.md",
@@ -3389,12 +5247,23 @@
       "title": "Transactions",
       "description": "Navigate Duraxis transactions documentation.",
       "category": "transactions",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/transactions",
       "order": 8,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "transactions"],
-      "related": ["transactions-introduction", "transactions-transaction-context"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "transactions"
+      ],
+      "related": [
+        "transactions-introduction",
+        "transactions-transaction-context"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
@@ -3409,19 +5278,34 @@
       "title": "Transaction context",
       "description": "Use repositories and iterators within the physical transaction that owns them.",
       "category": "transactions",
-      "audience": ["developers", "architects"],
+      "audience": [
+        "developers",
+        "architects"
+      ],
       "slug": "/docs/transactions/transaction-context",
       "order": 2,
-      "packages": ["@duraxis/core"],
-      "keywords": ["duraxis", "transactions"],
-      "related": ["transactions-introduction", "transactions-isolation"],
+      "packages": [
+        "@duraxis/core"
+      ],
+      "keywords": [
+        "duraxis",
+        "transactions"
+      ],
+      "related": [
+        "transactions-introduction",
+        "transactions-isolation"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "concept",
       "visibility": "public",
       "navigationGroup": "transactions",
-      "prerequisites": ["transactions-introduction"],
-      "nextSteps": ["transactions-isolation"]
+      "prerequisites": [
+        "transactions-introduction"
+      ],
+      "nextSteps": [
+        "transactions-isolation"
+      ]
     },
     {
       "path": "website-context/architecture-page.md",
@@ -3429,11 +5313,18 @@
       "title": "Architecture",
       "description": "One engine, explicit storage choices, coherent transactions.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/architecture",
       "order": 9,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3449,11 +5340,18 @@
       "title": "Semantic asset requirements",
       "description": "Define what an asset communicates without prescribing its appearance.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/website-context/asset-requirements",
       "order": 16,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3469,11 +5367,18 @@
       "title": "Editorial voice",
       "description": "Confident, technical and useful at every level.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/website-context/brand-voice",
       "order": 3,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3489,11 +5394,18 @@
       "title": "Documentation",
       "description": "Choose a working path into Duraxis.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/documentation",
       "order": 11,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3509,11 +5421,18 @@
       "title": "Framework ecosystem",
       "description": "Connect your application lifecycle without assembling separate persistence engines.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/ecosystem",
       "order": 12,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3529,11 +5448,18 @@
       "title": "Frequently asked questions",
       "description": "Clear answers before choosing a persistence architecture.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/faq",
       "order": 14,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3549,12 +5475,20 @@
       "title": "Verified feature catalog",
       "description": "Human-readable view of the structured capability source.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/website-context/feature-catalog",
       "order": 30,
       "packages": [],
-      "keywords": ["capabilities"],
-      "related": ["product-features"],
+      "keywords": [
+        "capabilities"
+      ],
+      "related": [
+        "product-features"
+      ],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
       "documentType": "website-internal",
@@ -3569,11 +5503,18 @@
       "title": "Homepage editorial content",
       "description": "Publishable semantic sections backed by implemented capabilities.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/",
       "order": 15,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3589,11 +5530,18 @@
       "title": "Cross-repository content contract",
       "description": "Consume pinned Markdown and JSON during the website build.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/website-context/integration-contract",
       "order": 17,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3609,11 +5557,18 @@
       "title": "Approved messaging",
       "description": "Reuse public copy with its evidence and scope.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/website-context/messaging",
       "order": 7,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3629,11 +5584,18 @@
       "title": "Performance evidence",
       "description": "Measure avoided work and retain the conditions of the measurement.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/performance",
       "order": 10,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3649,11 +5611,18 @@
       "title": "Product identity",
       "description": "One framework identity across every adoption path.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/website-context/product-identity",
       "order": 2,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3669,11 +5638,18 @@
       "title": "Product overview",
       "description": "Own the persistence architecture that serves your application.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/product",
       "order": 4,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3689,11 +5665,18 @@
       "title": "Website content handoff",
       "description": "Consume verified product information without re-analyzing the engine.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/website-context/index",
       "order": 1,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3709,11 +5692,18 @@
       "title": "Developer audiences",
       "description": "Help each reader find the appropriate entry point.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/website-context/target-audiences",
       "order": 6,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3729,11 +5719,18 @@
       "title": "Technical differentiators",
       "description": "Explain the engineering behind application control.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/website-context/technical-differentiators",
       "order": 8,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3749,11 +5746,18 @@
       "title": "Application use cases",
       "description": "Use the persistence model that matches your service.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/use-cases",
       "order": 13,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",
@@ -3769,11 +5773,18 @@
       "title": "Value propositions",
       "description": "Connect developer outcomes to verified mechanisms.",
       "category": "website",
-      "audience": ["developers", "architects", "content-maintainers"],
+      "audience": [
+        "developers",
+        "architects",
+        "content-maintainers"
+      ],
       "slug": "/website-context/value-propositions",
       "order": 5,
       "packages": [],
-      "keywords": ["duraxis", "product-content"],
+      "keywords": [
+        "duraxis",
+        "product-content"
+      ],
       "related": [],
       "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
       "status": "current",

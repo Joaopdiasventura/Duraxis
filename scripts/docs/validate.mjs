@@ -250,7 +250,8 @@ export function validateStability(data, packageRecords, schema, catalog) {
     data.experimentalCapabilities.some(
       (c) =>
         c.id === "s3-multi-runtime" &&
-        c.optIn === 'ownership: "shared"' &&
+        c.qualification ===
+          "Concurrent shared writers remain experimental; shared ownership is the default." &&
         c.maturity === "experimental",
     ),
   );

@@ -12,7 +12,7 @@ in-place takeover. Administrative offline recovery can release a verified stable
 without changing its prefix. Never delete, expire, manually edit or restore a `runtime` claim to force another owner.
 The [stability contract](../reference/stability.md) defines the supported operating model.
 
-For ordinary hot reload, `ownership: "shared"` admits compatible runtimes through a persistent
+For ordinary hot reload, default shared ownership admits compatible runtimes through a persistent
 shared marker and requires no administrative recovery after process termination. This command
 does not release shared markers or recover abandoned transaction locks. To transition an existing
 exclusive namespace, stop its runtime and gracefully release ownership, or complete this offline
@@ -40,7 +40,7 @@ responsibility. Memory, Disk and unsupported drivers cannot use this protocol. T
 mandatory S3 dependency. Dry-run accepts an optional expected version but rejects mutation
 confirmation flags. Status and dry-run send no mutations.
 
-The CLI requires a directly inspectable factory such as `driver: context => new S3StorageDriver(options)`
+The CLI requires a directly inspectable factory explicitly configured with `ownership: "exclusive"`, such as `driver: () => new S3StorageDriver({ bucket: "application-data", ownership: "exclusive" })`
 imported from `@duraxis/storage-s3`. Unresolved/custom factory shapes fail before invocation because
 they could acquire a different driver's ownership. Use an explicit reviewed central configuration
 with the original bucket/prefix if the application's factory cannot be inspected.

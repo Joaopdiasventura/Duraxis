@@ -6,12 +6,12 @@
 
 # NestJS integration
 
-For S3 hot reload, configure the driver with `ownership: "shared"` in either `forRoot()` or
-`forRootAsync()`. Standard `yarn start:dev` / `nest start --watch` needs no additional restart
+S3 defaults to shared ownership in either `forRoot()` or `forRootAsync()`. Standard
+`yarn start:dev` / `nest start --watch` needs no additional restart
 command or framework-specific ownership option:
 
 ```ts
-driver: () => new S3StorageDriver({ bucket: "catlas", ownership: "shared" }),
+driver: () => new S3StorageDriver({ bucket: "catlas" }),
 ```
 
 Keep `withDuraxisBootstrap()`, `app.enableShutdownHooks()` and owned-storage cleanup enabled.

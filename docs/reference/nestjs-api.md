@@ -41,9 +41,7 @@ Application API. [Declaration](../../packages/nestjs/src/duraxis.module.ts).
 ```ts
 class DuraxisModule {
   static forRoot(options: DuraxisRootModuleOptions | DuraxisConfiguration): DynamicModule;
-  static forRootAsync<TArguments extends readonly unknown[]>(
-    options: DuraxisModuleAsyncOptions<TArguments>,
-  ): DynamicModule;
+  static forRootAsync<TArguments extends readonly unknown[]>(options: DuraxisModuleAsyncOptions<TArguments>): DynamicModule;
   static forFeature(entities: readonly EntityClass[], connectionName?: string): DynamicModule;
 }
 ```
@@ -53,17 +51,10 @@ class DuraxisModule {
 Engine/extension or supporting type. [Declaration](../../packages/nestjs/src/duraxis.interfaces.ts).
 
 ```ts
-export interface DuraxisModuleAsyncOptions<
-  TArguments extends readonly unknown[] = readonly unknown[],
-> extends Pick<ModuleMetadata, "imports"> {
-  readonly name?: string;
-  readonly inject?: InjectTokens<TArguments>;
-  readonly useFactory: (
-    ...arguments_: TArguments
-  ) =>
-    | DuraxisModuleOptions
-    | DuraxisConnectionOptions
-    | Promise<DuraxisModuleOptions | DuraxisConnectionOptions>;
+export interface DuraxisModuleAsyncOptions<TArguments extends readonly unknown[] = readonly unknown[]> extends Pick<ModuleMetadata, "imports"> {
+    readonly name?: string;
+    readonly inject?: InjectTokens<TArguments>;
+    readonly useFactory: (...arguments_: TArguments) => DuraxisModuleOptions | DuraxisConnectionOptions | Promise<DuraxisModuleOptions | DuraxisConnectionOptions>;
 }
 ```
 
@@ -73,12 +64,12 @@ Engine/extension or supporting type. [Declaration](../../packages/nestjs/src/dur
 
 ```ts
 export interface DuraxisModuleOptions {
-  readonly driver: StorageDriver | DuraxisDriverFactory;
-  readonly entities?: readonly EntityClass[];
-  readonly autoLoadEntities?: boolean;
-  readonly database?: Omit<DuraxisDatabaseOptions, "storage">;
-  readonly schema?: DuraxisOrmOptions["schema"];
-  readonly closeStorage?: boolean;
+    readonly driver: StorageDriver | DuraxisDriverFactory;
+    readonly entities?: readonly EntityClass[];
+    readonly autoLoadEntities?: boolean;
+    readonly database?: Omit<DuraxisDatabaseOptions, "storage">;
+    readonly schema?: DuraxisOrmOptions["schema"];
+    readonly closeStorage?: boolean;
 }
 ```
 
@@ -98,7 +89,7 @@ Engine/extension or supporting type. [Declaration](../../packages/nestjs/src/dur
 
 ```ts
 export interface DuraxisRootModuleOptions extends DuraxisModuleOptions {
-  readonly name?: string;
+    readonly name?: string;
 }
 ```
 
@@ -141,10 +132,7 @@ function getDuraxisOrmToken(connectionName?: string): symbol;
 Engine/extension or supporting type. [Declaration](../../packages/nestjs/src/duraxis.tokens.ts).
 
 ```ts
-function getDuraxisRepositoryToken<TEntity extends object>(
-  entity: EntityClass<TEntity>,
-  connectionName?: string,
-): symbol;
+function getDuraxisRepositoryToken<TEntity extends object>(entity: EntityClass<TEntity>, connectionName?: string): symbol;
 ```
 
 ## getDuraxisTransactionManagerToken
@@ -176,10 +164,7 @@ function InjectDuraxisOrm(connectionName?: string): ParameterDecorator & Propert
 Application API. [Declaration](../../packages/nestjs/src/duraxis.decorators.ts).
 
 ```ts
-function InjectDuraxisRepository<TEntity extends object>(
-  entity: EntityClass<TEntity>,
-  connectionName?: string,
-): ParameterDecorator & PropertyDecorator;
+function InjectDuraxisRepository<TEntity extends object>(entity: EntityClass<TEntity>, connectionName?: string): ParameterDecorator & PropertyDecorator;
 ```
 
 ## InjectDuraxisTransactionManager
@@ -187,9 +172,7 @@ function InjectDuraxisRepository<TEntity extends object>(
 Engine/extension or supporting type. [Declaration](../../packages/nestjs/src/duraxis.decorators.ts).
 
 ```ts
-function InjectDuraxisTransactionManager(
-  connectionName?: string,
-): ParameterDecorator & PropertyDecorator;
+function InjectDuraxisTransactionManager(connectionName?: string): ParameterDecorator & PropertyDecorator;
 ```
 
 ## NestedTransactionNotSupportedError
@@ -236,18 +219,18 @@ Engine/extension or supporting type. [Declaration](../../packages/nestjs/src/tra
 
 ```ts
 export interface TransactionalOptions {
-  readonly concurrency?: TransactionConcurrency;
-  readonly lockTimeout?: number;
-  readonly snapshotAdvancement?: boolean;
-  readonly recoveryClockSkewMs?: number;
-  readonly onLocked?: "wait" | "nowait";
-  readonly propagation?: TransactionPropagation;
-  readonly isolation?: TransactionIsolation;
-  readonly readOnly?: boolean;
-  readonly timeout?: number;
-  readonly rollbackFor?: readonly ErrorConstructor[];
-  readonly noRollbackFor?: readonly ErrorConstructor[];
-  readonly connectionName?: string;
+    readonly concurrency?: TransactionConcurrency;
+    readonly lockTimeout?: number;
+    readonly snapshotAdvancement?: boolean;
+    readonly recoveryClockSkewMs?: number;
+    readonly onLocked?: "wait" | "nowait";
+    readonly propagation?: TransactionPropagation;
+    readonly isolation?: TransactionIsolation;
+    readonly readOnly?: boolean;
+    readonly timeout?: number;
+    readonly rollbackFor?: readonly ErrorConstructor[];
+    readonly noRollbackFor?: readonly ErrorConstructor[];
+    readonly connectionName?: string;
 }
 ```
 
@@ -280,11 +263,7 @@ class TransactionContextManager {
   #storage: AsyncLocalStorage<ReadonlyMap<object, TransactionExecutionContext>>;
   transactionIds(): readonly string[];
   current(connectionIdentity: object): TransactionExecutionContext | undefined;
-  run<TResult>(
-    connectionIdentity: object,
-    context: TransactionExecutionContext,
-    callback: () => Promise<TResult>,
-  ): Promise<TResult>;
+  run<TResult>(connectionIdentity: object, context: TransactionExecutionContext, callback: () => Promise<TResult>): Promise<TResult>;
   suspend<TResult>(connectionIdentity: object, callback: () => Promise<TResult>): Promise<TResult>;
 }
 ```
@@ -295,8 +274,8 @@ Engine/extension or supporting type. [Declaration](../../packages/nestjs/src/tra
 
 ```ts
 export enum TransactionIsolation {
-  DEFAULT = "DEFAULT",
-  SNAPSHOT = "SNAPSHOT",
+    DEFAULT = "DEFAULT",
+    SNAPSHOT = "SNAPSHOT"
 }
 ```
 
@@ -312,26 +291,14 @@ class TransactionManager {
   #activePhysicalTransactions: number;
   #shutdown: Promise<void>;
   #shutdownWaiters: Set<() => void>;
-  constructor(
-    connectionName: string,
-    connection: DuraxisNestConnection,
-    orm: DuraxisORM,
-    contexts: TransactionContextManager,
-  );
+  constructor(connectionName: string, connection: DuraxisNestConnection, orm: DuraxisORM, contexts: TransactionContextManager);
   get ormProxy(): DuraxisORM;
   getRepository<TEntity extends object>(entity: EntityClass<TEntity>): Repository<TEntity>;
   currentContext(): TransactionExecutionContext | undefined;
   currentStatus(): TransactionStatus | null;
   setRollbackOnly(): void;
-  execute<TResult>(
-    options: TransactionalOptions,
-    methodName: string,
-    invocation: () => unknown,
-  ): Promise<TResult>;
-  resolveRepository<TEntity extends object>(
-    entity: EntityClass<TEntity>,
-    baseRepository: Repository<TEntity>,
-  ): Repository<TEntity>;
+  execute<TResult>(options: TransactionalOptions, methodName: string, invocation: () => unknown): Promise<TResult>;
+  resolveRepository<TEntity extends object>(entity: EntityClass<TEntity>, baseRepository: Repository<TEntity>): Repository<TEntity>;
   assertWriteAllowed(operation: string): void;
   assertCapturedContext(captured: TransactionExecutionContext | undefined): void;
   track(value: PromiseLike<unknown>): Promise<unknown>;
@@ -366,13 +333,13 @@ Engine/extension or supporting type. [Declaration](../../packages/nestjs/src/tra
 
 ```ts
 export enum TransactionPropagation {
-  REQUIRED = "REQUIRED",
-  REQUIRES_NEW = "REQUIRES_NEW",
-  SUPPORTS = "SUPPORTS",
-  MANDATORY = "MANDATORY",
-  NOT_SUPPORTED = "NOT_SUPPORTED",
-  NEVER = "NEVER",
-  NESTED = "NESTED",
+    REQUIRED = "REQUIRED",
+    REQUIRES_NEW = "REQUIRES_NEW",
+    SUPPORTS = "SUPPORTS",
+    MANDATORY = "MANDATORY",
+    NOT_SUPPORTED = "NOT_SUPPORTED",
+    NEVER = "NEVER",
+    NESTED = "NESTED"
 }
 ```
 
@@ -392,11 +359,11 @@ Engine/extension or supporting type. [Declaration](../../packages/nestjs/src/tra
 
 ```ts
 export interface TransactionStatus {
-  readonly connectionName: string;
-  readonly active: boolean;
-  readonly newTransaction: boolean;
-  readonly readOnly: boolean;
-  readonly rollbackOnly: boolean;
+    readonly connectionName: string;
+    readonly active: boolean;
+    readonly newTransaction: boolean;
+    readonly readOnly: boolean;
+    readonly rollbackOnly: boolean;
 }
 ```
 
@@ -452,14 +419,9 @@ class UnsupportedTransactionTimeoutError extends DuraxisNestError {
 
 ## withDuraxisBootstrap
 
-Wrap create, init and listen, using `abortOnError: false`. Ready connections close concurrently
-on failure, independently of slower initializations. Late providers reuse connection cleanup;
-original errors and cleanup failures are preserved. Concurrent scopes are isolated and release
-settled initialization references. The wrapper does not replace unrelated provider cleanup or
-guarantee graceful termination after a forced kill.
-
 Engine/extension or supporting type. [Declaration](../../packages/nestjs/src/duraxis.bootstrap.ts).
 
 ```ts
 function withDuraxisBootstrap<T>(callback: () => Promise<T>): Promise<T>;
 ```
+

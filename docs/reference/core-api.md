@@ -14,10 +14,10 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface AccessCandidate {
-  readonly access: PhysicalAccess;
-  readonly rulePriority: number;
-  readonly constrainedFields: number;
-  readonly reason: string;
+    readonly access: PhysicalAccess;
+    readonly rulePriority: number;
+    readonly constrainedFields: number;
+    readonly reason: string;
 }
 ```
 
@@ -26,58 +26,50 @@ export interface AccessCandidate {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/model/query.ts).
 
 ```ts
-export type AccessPath =
-  | {
-      readonly type: "primary-multi-lookup";
-      readonly collection: string;
-      readonly ids: readonly PrimaryKeyValue[];
-    }
-  | {
-      readonly type: "primary-range-scan";
-      readonly collection: string;
-      readonly range: LogicalIndexRange;
-    }
-  | {
-      readonly type: "secondary-multi-lookup";
-      readonly collection: string;
-      readonly index: string;
-      readonly prefix: readonly IndexScalar[];
-      readonly values: readonly IndexScalar[];
-    }
-  | {
-      readonly type: "collection-scan";
-      readonly collection: string;
-      readonly direction?: IndexOrder;
-    }
-  | {
-      readonly type: "primary-lookup";
-      readonly collection: string;
-      readonly id: PrimaryKeyValue;
-    }
-  | {
-      readonly type: "unique-index-lookup";
-      readonly collection: string;
-      readonly index: string;
-      readonly values: readonly IndexScalar[];
-    }
-  | {
-      readonly type: "secondary-index-scan";
-      readonly collection: string;
-      readonly index: string;
-      readonly direction?: IndexOrder;
-    }
-  | {
-      readonly type: "secondary-index-range-scan";
-      readonly collection: string;
-      readonly index: string;
-      readonly prefix?: readonly IndexScalar[];
-      readonly range?: LogicalIndexRange;
-      readonly gt?: readonly IndexScalar[];
-      readonly gte?: readonly IndexScalar[];
-      readonly lt?: readonly IndexScalar[];
-      readonly lte?: readonly IndexScalar[];
-      readonly direction?: IndexOrder;
-    };
+export type AccessPath = {
+    readonly type: "primary-multi-lookup";
+    readonly collection: string;
+    readonly ids: readonly PrimaryKeyValue[];
+} | {
+    readonly type: "primary-range-scan";
+    readonly collection: string;
+    readonly range: LogicalIndexRange;
+} | {
+    readonly type: "secondary-multi-lookup";
+    readonly collection: string;
+    readonly index: string;
+    readonly prefix: readonly IndexScalar[];
+    readonly values: readonly IndexScalar[];
+} | {
+    readonly type: "collection-scan";
+    readonly collection: string;
+    readonly direction?: IndexOrder;
+} | {
+    readonly type: "primary-lookup";
+    readonly collection: string;
+    readonly id: PrimaryKeyValue;
+} | {
+    readonly type: "unique-index-lookup";
+    readonly collection: string;
+    readonly index: string;
+    readonly values: readonly IndexScalar[];
+} | {
+    readonly type: "secondary-index-scan";
+    readonly collection: string;
+    readonly index: string;
+    readonly direction?: IndexOrder;
+} | {
+    readonly type: "secondary-index-range-scan";
+    readonly collection: string;
+    readonly index: string;
+    readonly prefix?: readonly IndexScalar[];
+    readonly range?: LogicalIndexRange;
+    readonly gt?: readonly IndexScalar[];
+    readonly gte?: readonly IndexScalar[];
+    readonly lt?: readonly IndexScalar[];
+    readonly lte?: readonly IndexScalar[];
+    readonly direction?: IndexOrder;
+};
 ```
 
 ## AccessPathEnumerator
@@ -87,11 +79,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 ```ts
 class AccessPathEnumerator {
   constructor(analyzer?: PredicateAnalyzer);
-  enumerate(
-    query: LogicalQuery,
-    schema: CollectionDefinition,
-    predicate?: QueryPredicate | undefined,
-  ): readonly AccessCandidate[];
+  enumerate(query: LogicalQuery, schema: CollectionDefinition, predicate?: QueryPredicate | undefined): readonly AccessCandidate[];
 }
 ```
 
@@ -117,7 +105,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface AggregateQuery extends LogicalQuery {
-  readonly relational: RelationalSelection;
+    readonly relational: RelationalSelection;
 }
 ```
 
@@ -127,16 +115,16 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface AnalyzeOptions {
-  readonly persist?: boolean;
-  readonly mode?: "full" | "sample";
-  readonly maxDurationMs?: number;
-  readonly maxStorageRequests?: number;
-  readonly maxWorkingBytes?: number;
-  readonly seed?: number;
-  readonly maxRecords?: number;
-  readonly maxBytes?: number;
-  readonly maxDistinctValues?: number;
-  readonly signal?: AbortSignal;
+    readonly persist?: boolean;
+    readonly mode?: "full" | "sample";
+    readonly maxDurationMs?: number;
+    readonly maxStorageRequests?: number;
+    readonly maxWorkingBytes?: number;
+    readonly seed?: number;
+    readonly maxRecords?: number;
+    readonly maxBytes?: number;
+    readonly maxDistinctValues?: number;
+    readonly signal?: AbortSignal;
 }
 ```
 
@@ -175,12 +163,12 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/mutat
 
 ```ts
 export interface BatchMutationOptions extends MutationOptions {
-  /** Atomic by default. Chunked mode commits independently in input order.
-   * Duplicate targets across chunks are applied again; counts are summed per chunk.
-   * Core transactions accept only atomic execution.
-   */
-  readonly mode?: "atomic" | "chunked";
-  readonly batchSize?: number;
+    /** Atomic by default. Chunked mode commits independently in input order.
+     * Duplicate targets across chunks are applied again; counts are summed per chunk.
+     * Core transactions accept only atomic execution.
+     */
+    readonly mode?: "atomic" | "chunked";
+    readonly batchSize?: number;
 }
 ```
 
@@ -189,16 +177,14 @@ export interface BatchMutationOptions extends MutationOptions {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/indexes/bptree/bptree-node.ts).
 
 ```ts
-export type BatchOperation =
-  | {
-      readonly type: "put";
-      readonly key: Uint8Array;
-      readonly value: Uint8Array;
-    }
-  | {
-      readonly type: "delete";
-      readonly key: Uint8Array;
-    };
+export type BatchOperation = {
+    readonly type: "put";
+    readonly key: Uint8Array;
+    readonly value: Uint8Array;
+} | {
+    readonly type: "delete";
+    readonly key: Uint8Array;
+};
 ```
 
 ## BatchUpdate
@@ -207,7 +193,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/mutat
 
 ```ts
 export type BatchUpdate = RecordSelector & {
-  readonly changes: DocumentRecord;
+    readonly changes: DocumentRecord;
 };
 ```
 
@@ -219,18 +205,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 class BPlusTree {
   constructor(nodes: BPlusTreeNodeIO, options?: BPlusTreeOptions);
   get(root: NodeId | null, key: Uint8Array, metrics?: ScanMetrics): Promise<Uint8Array | null>;
-  sampleLeaf(
-    root: NodeId | null,
-    lower: Uint8Array,
-    upper: Uint8Array | undefined,
-    random: () => number,
-    options?: Pick<ScanOptions, "signal" | "metrics">,
-  ): Promise<{ entries: readonly IndexEntry[]; probability: number }>;
-  scanMany(
-    root: NodeId | null,
-    ranges: readonly Pick<ScanOptions, "gte" | "lt" | "lte">[],
-    options?: Pick<ScanOptions, "signal" | "metrics">,
-  ): AsyncIterable<IndexEntry>;
+  sampleLeaf(root: NodeId | null, lower: Uint8Array, upper: Uint8Array | undefined, random: () => number, options?: Pick<ScanOptions, "signal" | "metrics">): Promise<{ entries: readonly IndexEntry[]; probability: number; }>;
+  scanMany(root: NodeId | null, ranges: readonly Pick<ScanOptions, "gte" | "lt" | "lte">[], options?: Pick<ScanOptions, "signal" | "metrics">): AsyncIterable<IndexEntry>;
   put(root: NodeId | null, key: Uint8Array, value: Uint8Array): Promise<NodeId>;
   delete(root: NodeId | null, key: Uint8Array): Promise<NodeId | null>;
   batch(root: NodeId | null, operations: readonly BatchOperation[]): Promise<NodeId | null>;
@@ -244,17 +220,12 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 
 ```ts
 class BPlusTreeNodeCache implements BPlusTreeNodeIO {
-  constructor(
-    source: BPlusTreeNodeIO,
-    capacity?: number,
-    maxBytes?: number,
-    resources?: ResourceScope,
-  );
+  constructor(source: BPlusTreeNodeIO, capacity?: number, maxBytes?: number, resources?: ResourceScope);
   read(ref: NodeId, options?: StorageReadOptions): Promise<BPlusTreeNode>;
   write(node: BPlusTreeNode): Promise<NodeId>;
   clear(): void;
   dispose(): void;
-  getMetrics(): { readonly hits: number; readonly misses: number; readonly bytes: number };
+  getMetrics(): { readonly hits: number; readonly misses: number; readonly bytes: number; };
 }
 ```
 
@@ -264,9 +235,9 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 
 ```ts
 export interface BPlusTreeNodeIO {
-  readonly resources?: ResourceScope;
-  read(ref: NodeId, options?: StorageReadOptions): Promise<BPlusTreeNode>;
-  write(node: BPlusTreeNode): Promise<NodeId>;
+    readonly resources?: ResourceScope;
+    read(ref: NodeId, options?: StorageReadOptions): Promise<BPlusTreeNode>;
+    write(node: BPlusTreeNode): Promise<NodeId>;
 }
 ```
 
@@ -290,8 +261,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 
 ```ts
 export interface BPlusTreeOptions {
-  readonly maxKeys?: number;
-  readonly maxNodeBytes?: number;
+    readonly maxKeys?: number;
+    readonly maxNodeBytes?: number;
 }
 ```
 
@@ -301,12 +272,12 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 
 ```ts
 export interface BPlusTreeValidationResult {
-  readonly valid: boolean;
-  readonly height: number;
-  readonly nodeCount: number;
-  readonly leafCount: number;
-  readonly entryCount: number;
-  readonly errors: readonly string[];
+    readonly valid: boolean;
+    readonly height: number;
+    readonly nodeCount: number;
+    readonly leafCount: number;
+    readonly entryCount: number;
+    readonly errors: readonly string[];
 }
 ```
 
@@ -317,11 +288,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 ```ts
 class BPlusTreeValidator {
   constructor(nodes: BPlusTreeNodeIO, maxKeys?: number, maxNodeBytes?: number);
-  validate(
-    root: NodeId | null,
-    options?: TraversalOptions,
-    resources?: ResourceScope | undefined,
-  ): Promise<BPlusTreeValidationResult>;
+  validate(root: NodeId | null, options?: TraversalOptions, resources?: ResourceScope | undefined): Promise<BPlusTreeValidationResult>;
   reachableNodes(root: NodeId | null, options?: TraversalOptions): Promise<ReadonlySet<NodeId>>;
 }
 ```
@@ -332,11 +299,11 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface CandidateDiagnostic {
-  readonly id: string;
-  readonly access: PhysicalAccess["type"];
-  readonly index?: string;
-  readonly cost?: PlanCost;
-  readonly rejected?: string;
+    readonly id: string;
+    readonly access: PhysicalAccess["type"];
+    readonly index?: string;
+    readonly cost?: PlanCost;
+    readonly rejected?: string;
 }
 ```
 
@@ -345,11 +312,7 @@ export interface CandidateDiagnostic {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/generation/generated-value.ts).
 
 ```ts
-function captureDocumentInput(
-  input: Readonly<Record<string, unknown>>,
-  resources: ResourceScope,
-  limits: Readonly<ResourceLimits>,
-): { document: Record<string, unknown>; release(): void };
+function captureDocumentInput(input: Readonly<Record<string, unknown>>, resources: ResourceScope, limits: Readonly<ResourceLimits>): { document: Record<string, unknown>; release(): void; };
 ```
 
 ## cloneDefaultValue
@@ -374,11 +337,11 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/catal
 
 ```ts
 export interface CollectionDefinition {
-  readonly name: string;
-  readonly fields?: Readonly<Record<string, FieldDefinition>>;
-  readonly allowAdditionalFields?: boolean;
-  readonly indexes: readonly SecondaryIndexDefinition[];
-  readonly foreignKeys?: readonly ForeignKeyDefinition[];
+    readonly name: string;
+    readonly fields?: Readonly<Record<string, FieldDefinition>>;
+    readonly allowAdditionalFields?: boolean;
+    readonly indexes: readonly SecondaryIndexDefinition[];
+    readonly foreignKeys?: readonly ForeignKeyDefinition[];
 }
 ```
 
@@ -388,8 +351,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/datab
 
 ```ts
 export interface CollectionRow {
-  readonly id: PrimaryKeyValue;
-  readonly document: DocumentRecord;
+    readonly id: PrimaryKeyValue;
+    readonly document: DocumentRecord;
 }
 ```
 
@@ -411,25 +374,25 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface CollectionStatistics {
-  readonly samplingStopped?: string;
-  readonly analyzedGeneration?: string;
-  readonly distributionRecordCount?: number;
-  readonly recordCountLowerBound?: number;
-  readonly recordCountUpperBound?: number;
-  readonly analyzedAt?: number;
-  readonly recordCountExact?: boolean;
-  readonly mutationCount?: number;
-  readonly revision?: number;
-  readonly collection: string;
-  readonly schemaSignature: string;
-  readonly generation: string;
-  readonly recordCount: number;
-  readonly totalRecordBytes: number;
-  readonly averageRecordBytes: number;
-  readonly sampleSize: number;
-  readonly confidence: number;
-  readonly fields: readonly FieldStatistics[];
-  readonly indexes: readonly IndexStatistics[];
+    readonly samplingStopped?: string;
+    readonly analyzedGeneration?: string;
+    readonly distributionRecordCount?: number;
+    readonly recordCountLowerBound?: number;
+    readonly recordCountUpperBound?: number;
+    readonly analyzedAt?: number;
+    readonly recordCountExact?: boolean;
+    readonly mutationCount?: number;
+    readonly revision?: number;
+    readonly collection: string;
+    readonly schemaSignature: string;
+    readonly generation: string;
+    readonly recordCount: number;
+    readonly totalRecordBytes: number;
+    readonly averageRecordBytes: number;
+    readonly sampleSize: number;
+    readonly confidence: number;
+    readonly fields: readonly FieldStatistics[];
+    readonly indexes: readonly IndexStatistics[];
 }
 ```
 
@@ -473,12 +436,7 @@ function compareIndexScalars(a: IndexScalar, b: IndexScalar): number;
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/executor/predicate.ts).
 
 ```ts
-function compareRows(
-  schema: CollectionDefinition,
-  orders: readonly QueryOrder[],
-  a: QueryRow,
-  b: QueryRow,
-): number;
+function compareRows(schema: CollectionDefinition, orders: readonly QueryOrder[], a: QueryRow, b: QueryRow): number;
 ```
 
 ## ComparisonOperator
@@ -494,10 +452,7 @@ export type ComparisonOperator = "eq" | "ne" | "gt" | "gte" | "lt" | "lte";
 Engine/extension or supporting type. [Declaration](../../packages/core/src/indexes/index-key.ts).
 
 ```ts
-function compositePrefixBounds(
-  values: readonly IndexScalar[],
-  orders?: readonly IndexOrder[],
-): EncodedIndexBounds;
+function compositePrefixBounds(values: readonly IndexScalar[], orders?: readonly IndexOrder[]): EncodedIndexBounds;
 ```
 
 ## ConcurrencyMetrics
@@ -506,27 +461,27 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/concu
 
 ```ts
 export interface ConcurrencyMetrics {
-  activeLocks: number;
-  acquiredLocks: number;
-  releasedLocks: number;
-  contendedLocks: number;
-  lockWaitMs: number;
-  lockHoldMs: number;
-  lockTimeouts: number;
-  activeLeases: number;
-  leaseRenewals: number;
-  leaseRevocations: number;
-  fencingRejections: number;
-  deadlockPreventions: number;
-  controlCasConflicts: number;
-  recordConflicts: number;
-  predicateConflicts: number;
-  rebaseAttempts: number;
-  successfulRebases: number;
-  snapshotAdvancements: number;
-  rejectedSnapshotAdvancements: number;
-  unknownControlOutcomes: number;
-  unknownCommitOutcomes: number;
+    activeLocks: number;
+    acquiredLocks: number;
+    releasedLocks: number;
+    contendedLocks: number;
+    lockWaitMs: number;
+    lockHoldMs: number;
+    lockTimeouts: number;
+    activeLeases: number;
+    leaseRenewals: number;
+    leaseRevocations: number;
+    fencingRejections: number;
+    deadlockPreventions: number;
+    controlCasConflicts: number;
+    recordConflicts: number;
+    predicateConflicts: number;
+    rebaseAttempts: number;
+    successfulRebases: number;
+    snapshotAdvancements: number;
+    rejectedSnapshotAdvancements: number;
+    unknownControlOutcomes: number;
+    unknownCommitOutcomes: number;
 }
 ```
 
@@ -562,9 +517,9 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface CursorKeyring {
-  readonly activeKeyId: string;
-  readonly keys: Readonly<Record<string, Uint8Array>>;
-  readonly ttlMs?: number;
+    readonly activeKeyId: string;
+    readonly keys: Readonly<Record<string, Uint8Array>>;
+    readonly ttlMs?: number;
 }
 ```
 
@@ -573,7 +528,9 @@ export interface CursorKeyring {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/concurrency/record-lock-manager.ts).
 
 ```ts
-class DeadlockPreventionError extends Error {}
+class DeadlockPreventionError extends Error {
+
+}
 ```
 
 ## decodeDocument
@@ -597,14 +554,7 @@ function decodePrimaryIdentity(encoded: string): PrimaryKeyValue;
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/model/cursor.ts).
 
 ```ts
-function decodeQueryCursor(
-  cursor: string,
-  generation: string,
-  schema: CollectionDefinition,
-  query: LogicalQuery,
-  keys: CursorKeyring,
-  namespace?: string,
-): { readonly values: readonly (IndexScalar | undefined)[]; readonly id: PrimaryKeyValue };
+function decodeQueryCursor(cursor: string, generation: string, schema: CollectionDefinition, query: LogicalQuery, keys: CursorKeyring, namespace?: string): { readonly values: readonly (IndexScalar | undefined)[]; readonly id: PrimaryKeyValue; };
 ```
 
 ## DEFAULT_RESOURCE_LIMITS
@@ -620,14 +570,12 @@ const DEFAULT_RESOURCE_LIMITS: Readonly<ResourceLimits>;
 Engine/extension or supporting type. [Declaration](../../packages/core/src/generation/generated-value.ts).
 
 ```ts
-export type DefaultExpression =
-  | {
-      readonly kind: "now";
-    }
-  | {
-      readonly kind: "uuid";
-      readonly version: 4 | 7;
-    };
+export type DefaultExpression = {
+    readonly kind: "now";
+} | {
+    readonly kind: "uuid";
+    readonly version: 4 | 7;
+};
 ```
 
 ## DefaultValue
@@ -680,8 +628,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/trans
 
 ```ts
 export interface DocumentWriteResult {
-  readonly id: PrimaryKeyValue;
-  readonly document: DocumentRecord;
+    readonly id: PrimaryKeyValue;
+    readonly document: DocumentRecord;
 }
 ```
 
@@ -709,27 +657,23 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/confi
 
 ```ts
 export interface DuraxisConnectionOptions {
-  readonly name?: string;
-  readonly driver:
-    StorageDriver | ((context: DuraxisDriverContext) => StorageDriver | Promise<StorageDriver>);
-  readonly location?: string | URL;
-  readonly baseDirectory?: string;
-  readonly database?: Omit<DuraxisDatabaseOptions, "storage">;
-  readonly cursorKeyEnv?: string;
-  readonly closeStorage?: boolean;
-  readonly entities?:
-    readonly ConfigEntity[] | (() => readonly ConfigEntity[] | Promise<readonly ConfigEntity[]>);
-  readonly autoLoadEntities?: boolean | EntityDiscoveryOptions;
-  readonly schema?: {
-    readonly mode: "create" | "validate" | "validate-managed";
-  };
-  readonly migrations?:
-    | boolean
-    | {
+    readonly name?: string;
+    readonly driver: StorageDriver | ((context: DuraxisDriverContext) => StorageDriver | Promise<StorageDriver>);
+    readonly location?: string | URL;
+    readonly baseDirectory?: string;
+    readonly database?: Omit<DuraxisDatabaseOptions, "storage">;
+    readonly cursorKeyEnv?: string;
+    readonly closeStorage?: boolean;
+    readonly entities?: readonly ConfigEntity[] | (() => readonly ConfigEntity[] | Promise<readonly ConfigEntity[]>);
+    readonly autoLoadEntities?: boolean | EntityDiscoveryOptions;
+    readonly schema?: {
+        readonly mode: "create" | "validate" | "validate-managed";
+    };
+    readonly migrations?: boolean | {
         readonly directory?: string;
         readonly snapshots?: string;
         readonly format?: "ts" | "js" | "mts" | "mjs";
-      };
+    };
 }
 ```
 
@@ -739,8 +683,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/confi
 
 ```ts
 export interface DuraxisConnectionsOptions {
-  readonly defaultConnection?: string;
-  readonly connections: Readonly<Record<string, DuraxisConnectionOptions>>;
+    readonly defaultConnection?: string;
+    readonly connections: Readonly<Record<string, DuraxisConnectionOptions>>;
 }
 ```
 
@@ -754,21 +698,10 @@ class DuraxisDatabase {
   resources: ResourceScope;
   constructor(options: DuraxisDatabaseOptions);
   get namespace(): string;
-  static forTenant(
-    options: Omit<DuraxisDatabaseOptions, "namespace" | "accessScope"> & {
-      readonly tenant: string;
-      readonly currentTenant: () => string | undefined;
-    },
-  ): DuraxisDatabase;
-  transaction<T>(
-    callback: (tx: Transaction) => Promise<T> | T,
-    options?: LockOptions & { concurrency?: TransactionConcurrency },
-  ): Promise<T>;
+  static forTenant(options: Omit<DuraxisDatabaseOptions, "namespace" | "accessScope"> & { readonly tenant: string; readonly currentTenant: () => string | undefined; }): DuraxisDatabase;
+  transaction<T>(callback: (tx: Transaction) => Promise<T> | T, options?: LockOptions & { concurrency?: TransactionConcurrency; }): Promise<T>;
   resolveCommitOutcome(id: string): Promise<"COMMITTED" | "NOT_COMMITTED" | "UNKNOWN">;
-  transactionOnce<T>(
-    operationId: string,
-    callback: (tx: Transaction) => Promise<T> | T,
-  ): Promise<{ readonly applied: boolean; readonly transactionId: string; readonly result?: T }>;
+  transactionOnce<T>(operationId: string, callback: (tx: Transaction) => Promise<T> | T): Promise<{ readonly applied: boolean; readonly transactionId: string; readonly result?: T; }>;
   snapshot<T>(callback: (reader: SnapshotReader) => Promise<T> | T): Promise<T>;
   defineCollection(schema: CollectionDefinition): Promise<void>;
   defineCollections(schemas: readonly CollectionDefinition[]): Promise<void>;
@@ -776,101 +709,35 @@ class DuraxisDatabase {
   addIndex(collection: string, index: SecondaryIndexDefinition): Promise<void>;
   removeIndex(collection: string, indexName: string): Promise<void>;
   query(query: LogicalQuery, options?: QueryExecutorOptions): AsyncIterable<QueryRow>;
-  query(
-    query: LogicalQuery,
-    source: QueryOperator,
-    options?: QueryExecutorOptions,
-  ): AsyncIterable<QueryRow>;
-  query(
-    query: LogicalQuery,
-    sourceOrOptions?: QueryOperator | QueryExecutorOptions,
-    explicitOptions?: QueryExecutorOptions,
-  ): AsyncIterable<QueryRow>;
+  query(query: LogicalQuery, source: QueryOperator, options?: QueryExecutorOptions): AsyncIterable<QueryRow>;
+  query(query: LogicalQuery, sourceOrOptions?: QueryOperator | QueryExecutorOptions, explicitOptions?: QueryExecutorOptions): AsyncIterable<QueryRow>;
   aggregate(query: AggregateQuery, options?: QueryExecutorOptions): AsyncIterable<RelationalRow>;
-  aggregateAll(
-    query: AggregateQuery,
-    options?: QueryExecutorOptions,
-  ): Promise<readonly RelationalRow[]>;
+  aggregateAll(query: AggregateQuery, options?: QueryExecutorOptions): Promise<readonly RelationalRow[]>;
   queryPage(query: LogicalQuery, options?: QueryExecutorOptions): Promise<QueryPage>;
-  queryPage(
-    query: LogicalQuery,
-    source: QueryOperator,
-    options?: QueryExecutorOptions,
-  ): Promise<QueryPage>;
-  queryPage(
-    query: LogicalQuery,
-    sourceOrOptions?: QueryOperator | QueryExecutorOptions,
-    explicitOptions?: QueryExecutorOptions,
-  ): Promise<QueryPage>;
+  queryPage(query: LogicalQuery, source: QueryOperator, options?: QueryExecutorOptions): Promise<QueryPage>;
+  queryPage(query: LogicalQuery, sourceOrOptions?: QueryOperator | QueryExecutorOptions, explicitOptions?: QueryExecutorOptions): Promise<QueryPage>;
   queryAll(query: LogicalQuery, options?: QueryExecutorOptions): Promise<readonly QueryRow[]>;
-  createMaterializationBudget<T>(): { add(value: T): void; close(): void };
+  createMaterializationBudget<T>(): { add(value: T): void; close(): void; };
   explain(query: LogicalQuery): Promise<ExplainResult>;
   setQueryStatistics(statistics: CollectionStatistics): void;
-  convertRecords(
-    collection: string,
-    options?: {
-      readonly after?: PrimaryKeyValue;
-      readonly maxRecords?: number;
-      readonly maxBytes?: number;
-      readonly signal?: AbortSignal;
-    },
-  ): Promise<{
-    readonly converted: number;
-    readonly bytes: number;
-    readonly continuation: PrimaryKeyValue | null;
-  }>;
+  convertRecords(collection: string, options?: { readonly after?: PrimaryKeyValue; readonly maxRecords?: number; readonly maxBytes?: number; readonly signal?: AbortSignal; }): Promise<{ readonly converted: number; readonly bytes: number; readonly continuation: PrimaryKeyValue | null; }>;
   analyze(collection: string, options?: AnalyzeOptions): Promise<CollectionStatistics>;
-  getOptimizerMaintenanceStatus(): Readonly<{
-    queuedCollections: number;
-    analyzingCollections: number;
-    persistencePending: boolean;
-    lastFailure: string;
-  }>;
-  executePlan(
-    query: AggregateQuery,
-    plan: PhysicalPlan,
-    options?: QueryExecutorOptions,
-  ): AsyncIterable<RelationalRow>;
-  executePlan(
-    query: LogicalQuery,
-    plan: PhysicalPlan,
-    options?: QueryExecutorOptions,
-  ): AsyncIterable<QueryRow>;
-  executePlan(
-    query: LogicalQuery,
-    plan: PhysicalPlan,
-    options?: QueryExecutorOptions,
-  ): AsyncIterable<QueryRow | RelationalRow>;
+  getOptimizerMaintenanceStatus(): Readonly<{ queuedCollections: number; analyzingCollections: number; persistencePending: boolean; lastFailure: string; }>;
+  executePlan(query: AggregateQuery, plan: PhysicalPlan, options?: QueryExecutorOptions): AsyncIterable<RelationalRow>;
+  executePlan(query: LogicalQuery, plan: PhysicalPlan, options?: QueryExecutorOptions): AsyncIterable<QueryRow>;
+  executePlan(query: LogicalQuery, plan: PhysicalPlan, options?: QueryExecutorOptions): AsyncIterable<QueryRow | RelationalRow>;
   getDocument(collection: string, id: PrimaryKeyValue): Promise<DocumentRecord | null>;
-  findByIndex(
-    collection: string,
-    indexName: string,
-    value: IndexScalar | readonly IndexScalar[],
-    limit?: number,
-  ): Promise<CollectionRow[]>;
+  findByIndex(collection: string, indexName: string, value: IndexScalar | readonly IndexScalar[], limit?: number): Promise<CollectionRow[]>;
   scanCollection(collection: string, limit?: number): Promise<CollectionRow[]>;
-  cleanupOwnership(options?: Parameters<RecordLockManager["cleanup"]>[0]): Promise<{
-    removedLocks: number;
-    removedLeases: number;
-    nextLock?: string;
-    nextLease?: string;
-  }>;
-  getCommitStatus(
-    transactionId: string,
-    options?: TraversalOptions,
-  ): Promise<import("packages/core/src/recovery/recovery-manager").CommitStatus>;
+  cleanupOwnership(options?: Parameters<RecordLockManager["cleanup"]>[0]): Promise<{ removedLocks: number; removedLeases: number; nextLock?: string; nextLease?: string; }>;
+  getCommitStatus(transactionId: string, options?: TraversalOptions): Promise<import("C:/Users/Jo\u00E3oVentura/projects/duraxis/packages/core/src/recovery/recovery-manager").CommitStatus>;
   verifyHistory(options?: TraversalOptions): Promise<number>;
   verifyHistoryPage(options?: HistoryPageOptions): Promise<HistoryPage>;
   checkpointHistory(): Promise<string>;
-  verifyIntegrity(
-    options?: TraversalOptions,
-  ): Promise<{ objects: number; nodes: number; indexes: number; commits: number }>;
-  collectGarbage(
-    storage: StorageDriver,
-    options?: GarbageCollectionOptions,
-  ): Promise<GarbageCollectionReport>;
+  verifyIntegrity(options?: TraversalOptions): Promise<{ objects: number; nodes: number; indexes: number; commits: number; }>;
+  collectGarbage(storage: StorageDriver, options?: GarbageCollectionOptions): Promise<GarbageCollectionReport>;
   getMetrics(): DuraxisMetrics;
-  close(options?: { readonly closeStorage?: boolean; readonly timeoutMs?: number }): Promise<void>;
+  close(options?: { readonly closeStorage?: boolean; readonly timeoutMs?: number; }): Promise<void>;
 }
 ```
 
@@ -880,21 +747,21 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/datab
 
 ```ts
 export interface DuraxisDatabaseOptions {
-  /** Explicitly admits segmented records; existing JSON records remain readable. */
-  readonly recordFormat?: "json" | "segmented";
-  readonly optimizer?: OptimizerOptions;
-  readonly transactions?: LockOptions & {
-    concurrency?: TransactionConcurrency;
-  };
-  readonly storage: StorageDriver;
-  readonly clock?: () => Date;
-  readonly namespace?: string;
-  readonly resources?: Partial<ResourceLimits>;
-  readonly cursorEncryption?: CursorKeyring;
-  readonly accessScope?: {
-    readonly tenant: string;
-    readonly currentTenant: () => string | undefined;
-  };
+    /** Explicitly admits segmented records; existing JSON records remain readable. */
+    readonly recordFormat?: "json" | "segmented";
+    readonly optimizer?: OptimizerOptions;
+    readonly transactions?: LockOptions & {
+        concurrency?: TransactionConcurrency;
+    };
+    readonly storage: StorageDriver;
+    readonly clock?: () => Date;
+    readonly namespace?: string;
+    readonly resources?: Partial<ResourceLimits>;
+    readonly cursorEncryption?: CursorKeyring;
+    readonly accessScope?: {
+        readonly tenant: string;
+        readonly currentTenant: () => string | undefined;
+    };
 }
 ```
 
@@ -912,10 +779,10 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/confi
 
 ```ts
 export interface DuraxisDriverContext {
-  readonly root: string;
-  readonly directory: string;
-  readonly env: Readonly<Record<string, string | undefined>>;
-  readonly resolvePath: (path: string) => string;
+    readonly root: string;
+    readonly directory: string;
+    readonly env: Readonly<Record<string, string | undefined>>;
+    readonly resolvePath: (path: string) => string;
 }
 ```
 
@@ -925,22 +792,22 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/datab
 
 ```ts
 export interface DuraxisMetrics {
-  readonly statisticsRefreshes: number;
-  readonly statisticsRefreshFailures: number;
-  readonly statisticsMaintenanceMs: number;
-  readonly mutations: Readonly<MutationMetrics>;
-  readonly concurrency: Readonly<ConcurrencyMetrics>;
-  readonly transactionsStarted: number;
-  readonly transactionsCommitted: number;
-  readonly transactionConflicts: number;
-  readonly commitOutcomesUnknown: number;
-  readonly commitDurationMs: number;
-  readonly queries: number;
-  readonly queryDurationMs: number;
-  readonly garbageCollections: number;
-  readonly garbageCollectionDurationMs: number;
-  readonly resources: ReturnType<ResourceScope["metrics"]>;
-  readonly storage?: ReturnType<NonNullable<StorageDriver["getMetrics"]>>;
+    readonly statisticsRefreshes: number;
+    readonly statisticsRefreshFailures: number;
+    readonly statisticsMaintenanceMs: number;
+    readonly mutations: Readonly<MutationMetrics>;
+    readonly concurrency: Readonly<ConcurrencyMetrics>;
+    readonly transactionsStarted: number;
+    readonly transactionsCommitted: number;
+    readonly transactionConflicts: number;
+    readonly commitOutcomesUnknown: number;
+    readonly commitDurationMs: number;
+    readonly queries: number;
+    readonly queryDurationMs: number;
+    readonly garbageCollections: number;
+    readonly garbageCollectionDurationMs: number;
+    readonly resources: ReturnType<ResourceScope["metrics"]>;
+    readonly storage?: ReturnType<NonNullable<StorageDriver["getMetrics"]>>;
 }
 ```
 
@@ -969,10 +836,10 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 
 ```ts
 export interface EncodedIndexBounds {
-  readonly gt?: Uint8Array;
-  readonly gte?: Uint8Array;
-  readonly lt?: Uint8Array;
-  readonly lte?: Uint8Array;
+    readonly gt?: Uint8Array;
+    readonly gte?: Uint8Array;
+    readonly lt?: Uint8Array;
+    readonly lte?: Uint8Array;
 }
 ```
 
@@ -997,14 +864,7 @@ function encodeIdentifier(id: PrimaryKeyValue): Uint8Array;
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/model/cursor.ts).
 
 ```ts
-function encodeQueryCursor(
-  generation: string,
-  schema: CollectionDefinition,
-  query: LogicalQuery,
-  row: QueryRow,
-  keys: CursorKeyring,
-  namespace?: string,
-): string;
+function encodeQueryCursor(generation: string, schema: CollectionDefinition, query: LogicalQuery, row: QueryRow, keys: CursorKeyring, namespace?: string): string;
 ```
 
 ## encodeScalar
@@ -1020,11 +880,7 @@ function encodeScalar(value: IndexScalar, order?: IndexOrder): Uint8Array;
 Engine/extension or supporting type. [Declaration](../../packages/core/src/indexes/index-key.ts).
 
 ```ts
-function encodeSecondaryKey(
-  value: IndexScalar | readonly IndexScalar[],
-  id?: PrimaryKeyValue,
-  orders?: readonly IndexOrder[],
-): Uint8Array;
+function encodeSecondaryKey(value: IndexScalar | readonly IndexScalar[], id?: PrimaryKeyValue, orders?: readonly IndexOrder[]): Uint8Array;
 ```
 
 ## EntityDiscoveryOptions
@@ -1033,8 +889,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/confi
 
 ```ts
 export interface EntityDiscoveryOptions {
-  readonly directories?: readonly string[];
-  readonly allowEmpty?: boolean;
+    readonly directories?: readonly string[];
+    readonly allowEmpty?: boolean;
 }
 ```
 
@@ -1043,12 +899,7 @@ export interface EntityDiscoveryOptions {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/resources/resource-manager.ts).
 
 ```ts
-function estimateBytes(
-  value: unknown,
-  maximum?: number,
-  maxDepth?: number,
-  inspect?: (value: unknown, depth: number) => void,
-): number;
+function estimateBytes(value: unknown, maximum?: number, maxDepth?: number, inspect?: (value: unknown, depth: number) => void): number;
 ```
 
 ## estimatePlanCost
@@ -1056,23 +907,7 @@ function estimateBytes(
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/cost-model.ts).
 
 ```ts
-function estimatePlanCost(
-  plan: PhysicalPlan,
-  query: LogicalQuery,
-  statistics: CollectionStatistics,
-  schema: CollectionDefinition,
-  profile: StorageCostProfile,
-  objective: OptimizationObjective,
-  materialization?: MaterializationEstimate,
-  joins?: {
-    readonly requests: number;
-    readonly bytes: number;
-    readonly rows: number;
-    readonly cpu: number;
-    readonly memory: number;
-    readonly details?: readonly JoinCostEstimate[];
-  },
-): PlanCost;
+function estimatePlanCost(plan: PhysicalPlan, query: LogicalQuery, statistics: CollectionStatistics, schema: CollectionDefinition, profile: StorageCostProfile, objective: OptimizationObjective, materialization?: MaterializationEstimate, joins?: { readonly requests: number; readonly bytes: number; readonly rows: number; readonly cpu: number; readonly memory: number; readonly details?: readonly JoinCostEstimate[]; }): PlanCost;
 ```
 
 ## estimateSelectivity
@@ -1080,10 +915,7 @@ function estimatePlanCost(
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/statistics/selectivity-estimator.ts).
 
 ```ts
-function estimateSelectivity(
-  predicate: QueryPredicate | undefined,
-  statistics: CollectionStatistics,
-): SelectivityEstimate;
+function estimateSelectivity(predicate: QueryPredicate | undefined, statistics: CollectionStatistics): SelectivityEstimate;
 ```
 
 ## evaluatePredicate
@@ -1091,12 +923,7 @@ function estimateSelectivity(
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/executor/predicate.ts).
 
 ```ts
-function evaluatePredicate(
-  schema: CollectionDefinition,
-  document: DocumentRecord,
-  predicate: QueryPredicate,
-  id?: PrimaryKeyValue,
-): boolean;
+function evaluatePredicate(schema: CollectionDefinition, document: DocumentRecord, predicate: QueryPredicate, id?: PrimaryKeyValue): boolean;
 ```
 
 ## ExecutionOperatorDescription
@@ -1105,10 +932,10 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface ExecutionOperatorDescription {
-  readonly operator: string;
-  readonly collection?: string;
-  readonly alias?: string;
-  readonly input?: ExecutionOperatorDescription;
+    readonly operator: string;
+    readonly collection?: string;
+    readonly alias?: string;
+    readonly input?: ExecutionOperatorDescription;
 }
 ```
 
@@ -1117,11 +944,7 @@ export interface ExecutionOperatorDescription {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/mutations/mutation-explain.ts).
 
 ```ts
-function explainMutationPlan(
-  plan: PhysicalPlan,
-  operation: "update" | "delete",
-  pessimistic?: boolean,
-): MutationExplainResult;
+function explainMutationPlan(plan: PhysicalPlan, operation: "update" | "delete", pessimistic?: boolean): MutationExplainResult;
 ```
 
 ## explainPhysicalPlan
@@ -1138,23 +961,23 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface ExplainResult {
-  readonly planningDurationMs?: number;
-  readonly optimizer?: OptimizerDiagnostics;
-  readonly distinctStrategy?: PhysicalPlan["distinctStrategy"];
-  readonly aggregationStrategy?: PhysicalPlan["aggregationStrategy"];
-  readonly indexOnly?: boolean;
-  readonly documentFetchRequired?: boolean;
-  readonly requiredFields?: readonly string[];
-  readonly groupingOrder?: readonly string[];
-  readonly boundaryOptimization?: "min" | "max";
-  readonly topK?: boolean;
-  readonly lateMaterialization?: boolean;
-  readonly operatorTree: ExecutionOperatorDescription;
-  readonly materialization: readonly string[];
-  readonly plan: PhysicalPlan;
-  readonly selectedIndexes: readonly string[];
-  readonly operators: readonly string[];
-  readonly residualFilter: QueryPredicate | null;
+    readonly planningDurationMs?: number;
+    readonly optimizer?: OptimizerDiagnostics;
+    readonly distinctStrategy?: PhysicalPlan["distinctStrategy"];
+    readonly aggregationStrategy?: PhysicalPlan["aggregationStrategy"];
+    readonly indexOnly?: boolean;
+    readonly documentFetchRequired?: boolean;
+    readonly requiredFields?: readonly string[];
+    readonly groupingOrder?: readonly string[];
+    readonly boundaryOptimization?: "min" | "max";
+    readonly topK?: boolean;
+    readonly lateMaterialization?: boolean;
+    readonly operatorTree: ExecutionOperatorDescription;
+    readonly materialization: readonly string[];
+    readonly plan: PhysicalPlan;
+    readonly selectedIndexes: readonly string[];
+    readonly operators: readonly string[];
+    readonly residualFilter: QueryPredicate | null;
 }
 ```
 
@@ -1164,15 +987,15 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface FieldConstraint {
-  readonly field: string;
-  readonly hasEquality: boolean;
-  readonly equality?: IndexScalar;
-  readonly in?: readonly IndexScalar[];
-  readonly gt?: IndexScalar;
-  readonly gte?: IndexScalar;
-  readonly lt?: IndexScalar;
-  readonly lte?: IndexScalar;
-  readonly predicates: readonly QueryPredicate[];
+    readonly field: string;
+    readonly hasEquality: boolean;
+    readonly equality?: IndexScalar;
+    readonly in?: readonly IndexScalar[];
+    readonly gt?: IndexScalar;
+    readonly gte?: IndexScalar;
+    readonly lt?: IndexScalar;
+    readonly lte?: IndexScalar;
+    readonly predicates: readonly QueryPredicate[];
 }
 ```
 
@@ -1190,7 +1013,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/catal
 
 ```ts
 export interface FieldDefinition extends GenerationRule {
-  readonly unique?: boolean;
+    readonly unique?: boolean;
 }
 ```
 
@@ -1200,16 +1023,16 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface FieldStatistics {
-  readonly field: string;
-  readonly averageBytes: number;
-  readonly nullFraction: number;
-  readonly missingFraction: number;
-  readonly distinctValues: number;
-  readonly distinctValuesExact: boolean;
-  readonly valueCounts: readonly {
-    readonly value: IndexScalar;
-    readonly count: number;
-  }[];
+    readonly field: string;
+    readonly averageBytes: number;
+    readonly nullFraction: number;
+    readonly missingFraction: number;
+    readonly distinctValues: number;
+    readonly distinctValuesExact: boolean;
+    readonly valueCounts: readonly {
+        readonly value: IndexScalar;
+        readonly count: number;
+    }[];
 }
 ```
 
@@ -1229,12 +1052,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 class Filter implements QueryOperator {
   name: "Filter";
   ordering: any;
-  constructor(
-    input: QueryOperator,
-    predicate: QueryPredicate,
-    collection: string,
-    schemaOverride?: CollectionDefinition,
-  );
+  constructor(input: QueryOperator, predicate: QueryPredicate, collection: string, schemaOverride?: CollectionDefinition);
   execute(context: QueryContext): AsyncIterable<QueryRow>;
 }
 ```
@@ -1245,13 +1063,13 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/catal
 
 ```ts
 export interface ForeignKeyDefinition {
-  readonly name: string;
-  readonly field: string;
-  readonly references: {
-    readonly collection: string;
-    readonly field: "$id";
-  };
-  readonly onDelete: ReferentialAction;
+    readonly name: string;
+    readonly field: string;
+    readonly references: {
+        readonly collection: string;
+        readonly field: "$id";
+    };
+    readonly onDelete: ReferentialAction;
 }
 ```
 
@@ -1264,20 +1082,8 @@ class ForeignKeyManager {
   #primary: PrimaryIndex;
   #secondary: SecondaryIndexManager;
   constructor(storage: StorageDriver, keys?: StorageKeyManager, nodes?: BPlusTreeNodeIO);
-  prepare(
-    snapshot: Snapshot,
-    sourceWrites: ReadonlyMap<string, PendingWrite>,
-    sourceCatalog: ReadonlyMap<string, CollectionDefinition>,
-    targetWrites?: Map<string, PendingWrite>,
-    clock?: () => Date,
-    options?: ForeignKeyPreparationOptions,
-  ): Promise<Map<string, PendingWrite>>;
-  validateReferences(
-    snapshot: Snapshot,
-    writes: ReadonlyMap<string, PendingWrite>,
-    schema: CollectionDefinition,
-    document: DocumentRecord,
-  ): Promise<void>;
+  prepare(snapshot: Snapshot, sourceWrites: ReadonlyMap<string, PendingWrite>, sourceCatalog: ReadonlyMap<string, CollectionDefinition>, targetWrites?: Map<string, PendingWrite>, clock?: () => Date, options?: ForeignKeyPreparationOptions): Promise<Map<string, PendingWrite>>;
+  validateReferences(snapshot: Snapshot, writes: ReadonlyMap<string, PendingWrite>, schema: CollectionDefinition, document: DocumentRecord): Promise<void>;
 }
 ```
 
@@ -1297,14 +1103,14 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/gc/ga
 
 ```ts
 export interface GarbageCollectionOptions extends TraversalOptions {
-  readonly dryRun?: boolean;
-  readonly exclusiveMaintenance?: boolean;
-  readonly olderThanMs?: number;
-  readonly batchSize?: number;
-  readonly signal?: AbortSignal;
-  readonly continueOnError?: boolean;
-  readonly maxMarkBytes?: number;
-  readonly maxReferences?: number;
+    readonly dryRun?: boolean;
+    readonly exclusiveMaintenance?: boolean;
+    readonly olderThanMs?: number;
+    readonly batchSize?: number;
+    readonly signal?: AbortSignal;
+    readonly continueOnError?: boolean;
+    readonly maxMarkBytes?: number;
+    readonly maxReferences?: number;
 }
 ```
 
@@ -1314,16 +1120,16 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/gc/ga
 
 ```ts
 export interface GarbageCollectionReport {
-  readonly scanned: number;
-  readonly nodesScanned: number;
-  readonly reachable: number;
-  readonly candidates: number;
-  readonly deleted: number;
-  readonly failed: number;
-  readonly commitsScanned: number;
-  readonly durationMs: number;
-  readonly dryRun: boolean;
-  readonly physicalInventory: boolean;
+    readonly scanned: number;
+    readonly nodesScanned: number;
+    readonly reachable: number;
+    readonly candidates: number;
+    readonly deleted: number;
+    readonly failed: number;
+    readonly commitsScanned: number;
+    readonly durationMs: number;
+    readonly dryRun: boolean;
+    readonly physicalInventory: boolean;
 }
 ```
 
@@ -1333,13 +1139,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/gc/ga
 
 ```ts
 class GarbageCollector {
-  constructor(
-    storage: StorageDriver,
-    keys: StorageKeyManager,
-    activeSnapshots: () => readonly Snapshot[],
-    scanner?: ReachabilityScanner | undefined,
-    resourceParent?: ResourceScope,
-  );
+  constructor(storage: StorageDriver, keys: StorageKeyManager, activeSnapshots: () => readonly Snapshot[], scanner?: ReachabilityScanner | undefined, resourceParent?: ResourceScope);
   collect(options?: GarbageCollectionOptions): Promise<GarbageCollectionReport>;
 }
 ```
@@ -1358,9 +1158,9 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/recov
 
 ```ts
 export interface HistoryPage {
-  readonly checked: number;
-  readonly next: string | null;
-  readonly head: string | null;
+    readonly checked: number;
+    readonly next: string | null;
+    readonly head: string | null;
 }
 ```
 
@@ -1370,8 +1170,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/recov
 
 ```ts
 export interface HistoryPageOptions extends TraversalOptions {
-  readonly pageSize?: number;
-  readonly start?: string | null;
+    readonly pageSize?: number;
+    readonly start?: string | null;
 }
 ```
 
@@ -1380,12 +1180,7 @@ export interface HistoryPageOptions extends TraversalOptions {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
 
 ```ts
-function indexedValue(
-  document: DocumentRecord,
-  field: string,
-  definition?: FieldDefinition,
-  id?: PrimaryKeyValue,
-): IndexScalar | undefined;
+function indexedValue(document: DocumentRecord, field: string, definition?: FieldDefinition, id?: PrimaryKeyValue): IndexScalar | undefined;
 ```
 
 ## IndexEntry
@@ -1394,8 +1189,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 
 ```ts
 export interface IndexEntry {
-  readonly key: Uint8Array;
-  readonly value: Uint8Array;
+    readonly key: Uint8Array;
+    readonly value: Uint8Array;
 }
 ```
 
@@ -1405,8 +1200,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/catal
 
 ```ts
 export interface IndexFieldDefinition {
-  readonly field: string;
-  readonly order: IndexOrder;
+    readonly field: string;
+    readonly order: IndexOrder;
 }
 ```
 
@@ -1432,8 +1227,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 
 ```ts
 export interface IndexKeyPart {
-  readonly value: IndexScalar;
-  readonly order?: IndexOrder;
+    readonly value: IndexScalar;
+    readonly order?: IndexOrder;
 }
 ```
 
@@ -1450,13 +1245,7 @@ export type IndexOrder = "ASC" | "DESC";
 Engine/extension or supporting type. [Declaration](../../packages/core/src/indexes/index-key.ts).
 
 ```ts
-function indexRangeBounds(options: {
-  readonly gt?: readonly IndexScalar[];
-  readonly gte?: readonly IndexScalar[];
-  readonly lt?: readonly IndexScalar[];
-  readonly lte?: readonly IndexScalar[];
-  readonly orders?: readonly IndexOrder[];
-}): EncodedIndexBounds;
+function indexRangeBounds(options: { readonly gt?: readonly IndexScalar[]; readonly gte?: readonly IndexScalar[]; readonly lt?: readonly IndexScalar[]; readonly lte?: readonly IndexScalar[]; readonly orders?: readonly IndexOrder[]; }): EncodedIndexBounds;
 ```
 
 ## IndexRequiredError
@@ -1465,12 +1254,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 class IndexRequiredError extends Error {
-  constructor(
-    collection: string,
-    reason: string,
-    operation?: string,
-    predicateFields?: readonly string[],
-  );
+  constructor(collection: string, reason: string, operation?: string, predicateFields?: readonly string[]);
 }
 ```
 
@@ -1488,11 +1272,11 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface IndexStatistics {
-  readonly index: string;
-  readonly entryCount: number;
-  readonly distinctPrefixes: readonly number[];
-  readonly distinctPrefixesExact: readonly boolean[];
-  readonly averageEntryBytes: number;
+    readonly index: string;
+    readonly entryCount: number;
+    readonly distinctPrefixes: readonly number[];
+    readonly distinctPrefixesExact: readonly boolean[];
+    readonly averageEntryBytes: number;
 }
 ```
 
@@ -1541,13 +1325,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 class JoinedRoots implements QueryOperator {
   name: "JoinedRoots";
   ordering: any;
-  constructor(
-    input: QueryOperator,
-    collection: string,
-    orders?: readonly QueryOrder[],
-    retainMatches?: boolean,
-    schemaOverride?: CollectionDefinition,
-  );
+  constructor(input: QueryOperator, collection: string, orders?: readonly QueryOrder[], retainMatches?: boolean, schemaOverride?: CollectionDefinition);
   execute(context: QueryContext): AsyncIterable<QueryRow>;
 }
 ```
@@ -1557,15 +1335,9 @@ class JoinedRoots implements QueryOperator {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/generation/generated-value.ts).
 
 ```ts
-export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | {
-      [key: string]: JsonValue;
-    };
+export type JsonValue = string | number | boolean | null | JsonValue[] | {
+    [key: string]: JsonValue;
+};
 ```
 
 ## Limit
@@ -1587,13 +1359,13 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/concu
 
 ```ts
 export interface LockOptions {
-  mode?: "pessimistic_write";
-  onLocked?: "wait" | "nowait" | "skip_locked";
-  timeout?: number;
-  signal?: AbortSignal;
-  snapshotAdvancement?: boolean;
-  recoveryClockSkewMs?: number | false;
-  ancestorTransactionIds?: readonly string[];
+    mode?: "pessimistic_write";
+    onLocked?: "wait" | "nowait" | "skip_locked";
+    timeout?: number;
+    signal?: AbortSignal;
+    snapshotAdvancement?: boolean;
+    recoveryClockSkewMs?: number | false;
+    ancestorTransactionIds?: readonly string[];
 }
 ```
 
@@ -1602,7 +1374,9 @@ export interface LockOptions {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/concurrency/record-lock-manager.ts).
 
 ```ts
-class LockOwnershipLostError extends Error {}
+class LockOwnershipLostError extends Error {
+
+}
 ```
 
 ## LockUnavailableError
@@ -1610,7 +1384,9 @@ class LockOwnershipLostError extends Error {}
 Engine/extension or supporting type. [Declaration](../../packages/core/src/concurrency/record-lock-manager.ts).
 
 ```ts
-class LockUnavailableError extends Error {}
+class LockUnavailableError extends Error {
+
+}
 ```
 
 ## LogicalIndexRange
@@ -1619,10 +1395,10 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface LogicalIndexRange {
-  readonly gt?: IndexScalar;
-  readonly gte?: IndexScalar;
-  readonly lt?: IndexScalar;
-  readonly lte?: IndexScalar;
+    readonly gt?: IndexScalar;
+    readonly gte?: IndexScalar;
+    readonly lt?: IndexScalar;
+    readonly lte?: IndexScalar;
 }
 ```
 
@@ -1632,15 +1408,15 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface LogicalJoin {
-  readonly type: "inner" | "left";
-  readonly source: string;
-  readonly alias: string;
-  readonly collection: string;
-  readonly keys: readonly {
+    readonly type: "inner" | "left";
     readonly source: string;
-    readonly target: string;
-  }[];
-  readonly on?: QueryPredicate;
+    readonly alias: string;
+    readonly collection: string;
+    readonly keys: readonly {
+        readonly source: string;
+        readonly target: string;
+    }[];
+    readonly on?: QueryPredicate;
 }
 ```
 
@@ -1650,20 +1426,20 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface LogicalQuery {
-  readonly relational?: RelationalSelection;
-  readonly alias?: string;
-  readonly joins?: readonly LogicalJoin[];
-  readonly joinBatchSize?: number;
-  readonly joinCacheEntries?: number;
-  readonly resultMode?: "rows" | "roots" | "root-ids";
-  readonly accessPolicy?: AccessPolicy;
-  readonly lock?: LockOptions;
-  readonly collection: string;
-  readonly where?: QueryPredicate;
-  readonly orderBy?: readonly QueryOrder[];
-  readonly projection?: readonly string[];
-  readonly limit?: number;
-  readonly cursor?: string;
+    readonly relational?: RelationalSelection;
+    readonly alias?: string;
+    readonly joins?: readonly LogicalJoin[];
+    readonly joinBatchSize?: number;
+    readonly joinCacheEntries?: number;
+    readonly resultMode?: "rows" | "roots" | "root-ids";
+    readonly accessPolicy?: AccessPolicy;
+    readonly lock?: LockOptions;
+    readonly collection: string;
+    readonly where?: QueryPredicate;
+    readonly orderBy?: readonly QueryOrder[];
+    readonly projection?: readonly string[];
+    readonly limit?: number;
+    readonly cursor?: string;
 }
 ```
 
@@ -1702,10 +1478,7 @@ export type MaterializationStrategy = MaterializationEstimate["strategy"];
 Engine/extension or supporting type. [Declaration](../../packages/core/src/resources/resource-manager.ts).
 
 ```ts
-function materialize<T>(
-  scope: ResourceScope,
-  limits: ResourceLimits,
-): { add(value: T): void; close(): void };
+function materialize<T>(scope: ResourceScope, limits: ResourceLimits): { add(value: T): void; close(): void; };
 ```
 
 ## MultipleRecordsFoundError
@@ -1724,14 +1497,14 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/mutat
 
 ```ts
 export interface MutationExplainResult extends ExplainResult {
-  readonly operation: "update" | "delete";
-  readonly collection: string;
-  readonly accessPolicy: "require-index";
-  readonly accessPath: string;
-  readonly fullCollectionScan: false;
-  readonly fullIndexScan: false;
-  readonly expectedLockStrategy: "optimistic-conflict-detection" | "record-ownership";
-  readonly limitations: readonly string[];
+    readonly operation: "update" | "delete";
+    readonly collection: string;
+    readonly accessPolicy: "require-index";
+    readonly accessPath: string;
+    readonly fullCollectionScan: false;
+    readonly fullIndexScan: false;
+    readonly expectedLockStrategy: "optimistic-conflict-detection" | "record-ownership";
+    readonly limitations: readonly string[];
 }
 ```
 
@@ -1741,23 +1514,23 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/mutat
 
 ```ts
 export interface MutationMetrics {
-  pendingWritesExamined: number;
-  primaryLookups: number;
-  secondaryIndexLookups: number;
-  updateOperations: number;
-  deleteOperations: number;
-  batchInputOperations: number;
-  matchedRecords: number;
-  modifiedRecords: number;
-  deletedRecords: number;
-  skippedRecords: number;
-  /** Documents inspected by statement selection; storage counters also cover protected reads and commits. */
-  documentsExamined: number;
-  indexEntriesExamined: number;
-  btreeNodesVisited: number;
-  storageReads: number;
-  rejectedUnindexedMutations: number;
-  durationMs: number;
+    pendingWritesExamined: number;
+    primaryLookups: number;
+    secondaryIndexLookups: number;
+    updateOperations: number;
+    deleteOperations: number;
+    batchInputOperations: number;
+    matchedRecords: number;
+    modifiedRecords: number;
+    deletedRecords: number;
+    skippedRecords: number;
+    /** Documents inspected by statement selection; storage counters also cover protected reads and commits. */
+    documentsExamined: number;
+    indexEntriesExamined: number;
+    btreeNodesVisited: number;
+    storageReads: number;
+    rejectedUnindexedMutations: number;
+    durationMs: number;
 }
 ```
 
@@ -1767,12 +1540,12 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/mutat
 
 ```ts
 export interface MutationOptions {
-  readonly signal?: AbortSignal;
-  /** Safety limit for the whole invocation; independent chunk counts are summed. */
-  readonly maxAffectedRows?: number;
-  /** Updates return post-write values; deletes return protected pre-delete values. */
-  readonly returning?: "none" | "ids" | "entities";
-  readonly lock?: LockOptions;
+    readonly signal?: AbortSignal;
+    /** Safety limit for the whole invocation; independent chunk counts are summed. */
+    readonly maxAffectedRows?: number;
+    /** Updates return post-write values; deletes return protected pre-delete values. */
+    readonly returning?: "none" | "ids" | "entities";
+    readonly lock?: LockOptions;
 }
 ```
 
@@ -1782,16 +1555,16 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/mutat
 
 ```ts
 export interface MutationResult {
-  readonly matchedCount: number;
-  readonly modifiedCount: number;
-  readonly deletedCount: number;
-  readonly skippedCount: number;
-  readonly missingCount: number;
-  readonly ids?: readonly PrimaryKeyValue[];
-  readonly entities?: readonly {
-    readonly id: PrimaryKeyValue;
-    readonly document: DocumentRecord;
-  }[];
+    readonly matchedCount: number;
+    readonly modifiedCount: number;
+    readonly deletedCount: number;
+    readonly skippedCount: number;
+    readonly missingCount: number;
+    readonly ids?: readonly PrimaryKeyValue[];
+    readonly entities?: readonly {
+        readonly id: PrimaryKeyValue;
+        readonly document: DocumentRecord;
+    }[];
 }
 ```
 
@@ -1808,10 +1581,7 @@ export type NodeId = string;
 Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
 
 ```ts
-function normalizeCollection(
-  schema: CollectionDefinition,
-  limits?: Readonly<ResourceLimits>,
-): CollectionDefinition;
+function normalizeCollection(schema: CollectionDefinition, limits?: Readonly<ResourceLimits>): CollectionDefinition;
 ```
 
 ## normalizeColumnValue
@@ -1819,11 +1589,7 @@ function normalizeCollection(
 Engine/extension or supporting type. [Declaration](../../packages/core/src/generation/generated-value.ts).
 
 ```ts
-function normalizeColumnValue(
-  rule: GenerationRule,
-  value: unknown,
-  limits?: Readonly<ResourceLimits>,
-): unknown;
+function normalizeColumnValue(rule: GenerationRule, value: unknown, limits?: Readonly<ResourceLimits>): unknown;
 ```
 
 ## normalizeDuraxisConnection
@@ -1831,33 +1597,7 @@ function normalizeColumnValue(
 Engine/extension or supporting type. [Declaration](../../packages/core/src/config.ts).
 
 ```ts
-function normalizeDuraxisConnection(options: DuraxisConnectionOptions): {
-  context: DuraxisDriverContext;
-  database: {
-    namespace?: string;
-    transactions?: import("packages/core/src/index").LockOptions & {
-      concurrency?: import("packages/core/src/index").TransactionConcurrency;
-    };
-    accessScope?: { readonly tenant: string; readonly currentTenant: () => string | undefined };
-    recordFormat?: "json" | "segmented";
-    optimizer?: import("packages/core/src/index").OptimizerOptions;
-    clock?: () => Date;
-    resources?: Partial<import("packages/core/src/index").ResourceLimits>;
-    cursorEncryption?: import("packages/core/src/index").CursorKeyring;
-  };
-  schema: { readonly mode: "create" | "validate" | "validate-managed" };
-  migrations: { directory: string; snapshots: string; format: "ts" | "js" | "mts" | "mjs" };
-  name?: string;
-  driver:
-    StorageDriver | ((context: DuraxisDriverContext) => StorageDriver | Promise<StorageDriver>);
-  location?: string | URL;
-  baseDirectory?: string;
-  cursorKeyEnv?: string;
-  closeStorage?: boolean;
-  entities?:
-    readonly ConfigEntity[] | (() => readonly ConfigEntity[] | Promise<readonly ConfigEntity[]>);
-  autoLoadEntities?: boolean | EntityDiscoveryOptions;
-};
+function normalizeDuraxisConnection(options: DuraxisConnectionOptions): { context: DuraxisDriverContext; database: { namespace?: string; transactions?: import("packages/core/src/index").LockOptions & { concurrency?: import("packages/core/src/index").TransactionConcurrency; }; accessScope?: { readonly tenant: string; readonly currentTenant: () => string | undefined; }; recordFormat?: "json" | "segmented"; optimizer?: import("packages/core/src/index").OptimizerOptions; clock?: () => Date; resources?: Partial<import("packages/core/src/index").ResourceLimits>; cursorEncryption?: import("packages/core/src/index").CursorKeyring; }; schema: { readonly mode: "create" | "validate" | "validate-managed"; }; migrations: { directory: string; snapshots: string; format: "ts" | "js" | "mts" | "mjs"; }; name?: string; driver: StorageDriver | ((context: DuraxisDriverContext) => StorageDriver | Promise<StorageDriver>); location?: string | URL; baseDirectory?: string; cursorKeyEnv?: string; closeStorage?: boolean; entities?: readonly ConfigEntity[] | (() => readonly ConfigEntity[] | Promise<readonly ConfigEntity[]>); autoLoadEntities?: boolean | EntityDiscoveryOptions; };
 ```
 
 ## OperationCancelledError
@@ -1876,8 +1616,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface OperatorOrdering {
-  readonly fields: readonly QueryOrder[];
-  readonly deterministic: boolean;
+    readonly fields: readonly QueryOrder[];
+    readonly deterministic: boolean;
 }
 ```
 
@@ -1886,8 +1626,7 @@ export interface OperatorOrdering {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/optimizer-options.ts).
 
 ```ts
-export type OptimizationObjective =
-  "balanced" | "latency" | "throughput" | "memory" | "monetary-cost";
+export type OptimizationObjective = "balanced" | "latency" | "throughput" | "memory" | "monetary-cost";
 ```
 
 ## OptimizerDiagnostics
@@ -1896,20 +1635,20 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface OptimizerDiagnostics {
-  readonly materializationEstimate?: MaterializationEstimate;
-  readonly requestedStrategy: OptimizerStrategy;
-  readonly effectiveStrategy: "rule-based" | "cost-based";
-  readonly objective: OptimizationObjective;
-  readonly statistics: "available" | "missing" | "stale" | "incompatible";
-  readonly statisticsConfidence: number;
-  readonly candidates: readonly CandidateDiagnostic[];
-  readonly selectedCandidate: string;
-  readonly shadowCandidate?: string;
-  readonly fallbackReason?: string;
-  readonly estimatedSavings?: number;
-  readonly planningWork: number;
-  readonly materialization: MaterializationStrategy;
-  readonly materializationReason: string;
+    readonly materializationEstimate?: MaterializationEstimate;
+    readonly requestedStrategy: OptimizerStrategy;
+    readonly effectiveStrategy: "rule-based" | "cost-based";
+    readonly objective: OptimizationObjective;
+    readonly statistics: "available" | "missing" | "stale" | "incompatible";
+    readonly statisticsConfidence: number;
+    readonly candidates: readonly CandidateDiagnostic[];
+    readonly selectedCandidate: string;
+    readonly shadowCandidate?: string;
+    readonly fallbackReason?: string;
+    readonly estimatedSavings?: number;
+    readonly planningWork: number;
+    readonly materialization: MaterializationStrategy;
+    readonly materializationReason: string;
 }
 ```
 
@@ -1919,31 +1658,31 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface OptimizerOptions {
-  readonly statistics?: {
-    readonly autoAnalyze?: boolean;
-    readonly persist?: boolean;
-    readonly sampleRecords?: number;
-    readonly maxBytes?: number;
-    readonly maxRequests?: number;
-    readonly maxDurationMs?: number;
-    readonly maxWorkingBytes?: number;
-    readonly maxAgeMs?: number;
-    readonly minRefreshIntervalMs?: number;
-    readonly mutationFraction?: number;
-  };
-  readonly strategy?: OptimizerStrategy;
-  readonly objective?: OptimizationObjective;
-  readonly storageProfile?: "auto" | "memory" | "disk" | "s3" | StorageCostProfile;
-  readonly minimumImprovement?: number;
-  readonly materialization?: {
-    readonly strategy?: "adaptive" | "full-document";
-    readonly maxRanges?: number;
-    readonly directoryCacheBytes?: number;
-  };
-  readonly maxCandidates?: number;
-  readonly maxPlanningWork?: number;
-  readonly maxPlanningBytes?: number;
-  readonly maxStatisticsBytes?: number;
+    readonly statistics?: {
+        readonly autoAnalyze?: boolean;
+        readonly persist?: boolean;
+        readonly sampleRecords?: number;
+        readonly maxBytes?: number;
+        readonly maxRequests?: number;
+        readonly maxDurationMs?: number;
+        readonly maxWorkingBytes?: number;
+        readonly maxAgeMs?: number;
+        readonly minRefreshIntervalMs?: number;
+        readonly mutationFraction?: number;
+    };
+    readonly strategy?: OptimizerStrategy;
+    readonly objective?: OptimizationObjective;
+    readonly storageProfile?: "auto" | "memory" | "disk" | "s3" | StorageCostProfile;
+    readonly minimumImprovement?: number;
+    readonly materialization?: {
+        readonly strategy?: "adaptive" | "full-document";
+        readonly maxRanges?: number;
+        readonly directoryCacheBytes?: number;
+    };
+    readonly maxCandidates?: number;
+    readonly maxPlanningWork?: number;
+    readonly maxPlanningBytes?: number;
+    readonly maxStatisticsBytes?: number;
 }
 ```
 
@@ -1960,7 +1699,7 @@ export type OptimizerStrategy = "rule-based" | "cost-based" | "shadow";
 Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
 
 ```ts
-function parseRecordKey(key: string): { collection: string; id: PrimaryKeyValue } | null;
+function parseRecordKey(key: string): { collection: string; id: PrimaryKeyValue; } | null;
 ```
 
 ## PhysicalAccess
@@ -1968,56 +1707,45 @@ function parseRecordKey(key: string): { collection: string; id: PrimaryKeyValue 
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/physical-plan.ts).
 
 ```ts
-export type PhysicalAccess =
-  | (AccessBase & {
-      readonly type: "collection-scan";
-    })
-  | (AccessBase & {
-      readonly type: "empty";
-    })
-  | (AccessBase & {
-      readonly type: "primary-multi-lookup";
-      readonly ids: readonly PrimaryKeyValue[];
-    })
-  | (AccessBase & {
-      readonly type: "primary-range-scan";
-      readonly range: LogicalIndexRange;
-    })
-  | (AccessBase & {
-      readonly type: "secondary-multi-lookup";
-      readonly index: string;
-      readonly prefix: readonly IndexScalar[];
-      readonly values: readonly IndexScalar[];
-    })
-  | (AccessBase & {
-      readonly type: "primary-lookup";
-      readonly id: PrimaryKeyValue;
-    })
-  | (AccessBase & {
-      readonly type: "unique-index-lookup";
-      readonly index: string;
-      readonly values: readonly IndexScalar[];
-    })
-  | (AccessBase & {
-      readonly type: "secondary-index-scan";
-      readonly index: string;
-      readonly direction: "ASC" | "DESC";
-    })
-  | (AccessBase & {
-      readonly type: "secondary-index-range-scan";
-      readonly index: string;
-      readonly prefix: readonly IndexScalar[];
-      readonly range?: LogicalIndexRange;
-      readonly direction: "ASC" | "DESC";
-    })
-  | (AccessBase & {
-      readonly type: "union";
-      readonly inputs: readonly PhysicalAccess[];
-    })
-  | (AccessBase & {
-      readonly type: "intersection";
-      readonly inputs: readonly PhysicalAccess[];
-    });
+export type PhysicalAccess = (AccessBase & {
+    readonly type: "collection-scan";
+}) | (AccessBase & {
+    readonly type: "empty";
+}) | (AccessBase & {
+    readonly type: "primary-multi-lookup";
+    readonly ids: readonly PrimaryKeyValue[];
+}) | (AccessBase & {
+    readonly type: "primary-range-scan";
+    readonly range: LogicalIndexRange;
+}) | (AccessBase & {
+    readonly type: "secondary-multi-lookup";
+    readonly index: string;
+    readonly prefix: readonly IndexScalar[];
+    readonly values: readonly IndexScalar[];
+}) | (AccessBase & {
+    readonly type: "primary-lookup";
+    readonly id: PrimaryKeyValue;
+}) | (AccessBase & {
+    readonly type: "unique-index-lookup";
+    readonly index: string;
+    readonly values: readonly IndexScalar[];
+}) | (AccessBase & {
+    readonly type: "secondary-index-scan";
+    readonly index: string;
+    readonly direction: "ASC" | "DESC";
+}) | (AccessBase & {
+    readonly type: "secondary-index-range-scan";
+    readonly index: string;
+    readonly prefix: readonly IndexScalar[];
+    readonly range?: LogicalIndexRange;
+    readonly direction: "ASC" | "DESC";
+}) | (AccessBase & {
+    readonly type: "union";
+    readonly inputs: readonly PhysicalAccess[];
+}) | (AccessBase & {
+    readonly type: "intersection";
+    readonly inputs: readonly PhysicalAccess[];
+});
 ```
 
 ## PhysicalJoin
@@ -2026,14 +1754,14 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface PhysicalJoin extends LogicalJoin {
-  readonly indexPredicate?: QueryPredicate;
-  readonly indexOnly?: boolean;
-  readonly scanFallback?: boolean;
-  readonly sourceCollection: string;
-  readonly strategy: "batched-index-join";
-  readonly index: string;
-  readonly batchSize: number;
-  readonly cacheEntries: number;
+    readonly indexPredicate?: QueryPredicate;
+    readonly indexOnly?: boolean;
+    readonly scanFallback?: boolean;
+    readonly sourceCollection: string;
+    readonly strategy: "batched-index-join";
+    readonly index: string;
+    readonly batchSize: number;
+    readonly cacheEntries: number;
 }
 ```
 
@@ -2043,30 +1771,30 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface PhysicalPlan {
-  readonly optimizer?: OptimizerDiagnostics;
-  readonly distinctStrategy?: "streaming" | "hash";
-  readonly requiredFields?: readonly string[];
-  readonly indexOnly?: boolean;
-  readonly aggregationStrategy?: "global" | "streaming" | "hash" | "projection";
-  readonly boundary?: "min" | "max";
-  readonly lateMaterialization?: boolean;
-  readonly relational?: RelationalSelection;
-  readonly resultMode?: "rows" | "roots" | "root-ids";
-  readonly alias?: string;
-  readonly joins?: readonly PhysicalJoin[];
-  readonly drivingPredicate?: QueryPredicate;
-  readonly format: 1;
-  readonly accessPolicy?: AccessPolicy;
-  readonly collection: string;
-  readonly access: PhysicalAccess;
-  readonly appliedPredicates: readonly QueryPredicate[];
-  readonly residualPredicate?: QueryPredicate;
-  readonly producedOrdering: readonly QueryOrder[];
-  readonly requiredOrdering: readonly QueryOrder[];
-  readonly requiresSort: boolean;
-  readonly limit?: number;
-  readonly projection?: readonly string[];
-  readonly metadata: Readonly<DocumentRecord>;
+    readonly optimizer?: OptimizerDiagnostics;
+    readonly distinctStrategy?: "streaming" | "hash";
+    readonly requiredFields?: readonly string[];
+    readonly indexOnly?: boolean;
+    readonly aggregationStrategy?: "global" | "streaming" | "hash" | "projection";
+    readonly boundary?: "min" | "max";
+    readonly lateMaterialization?: boolean;
+    readonly relational?: RelationalSelection;
+    readonly resultMode?: "rows" | "roots" | "root-ids";
+    readonly alias?: string;
+    readonly joins?: readonly PhysicalJoin[];
+    readonly drivingPredicate?: QueryPredicate;
+    readonly format: 1;
+    readonly accessPolicy?: AccessPolicy;
+    readonly collection: string;
+    readonly access: PhysicalAccess;
+    readonly appliedPredicates: readonly QueryPredicate[];
+    readonly residualPredicate?: QueryPredicate;
+    readonly producedOrdering: readonly QueryOrder[];
+    readonly requiredOrdering: readonly QueryOrder[];
+    readonly requiresSort: boolean;
+    readonly limit?: number;
+    readonly projection?: readonly string[];
+    readonly metadata: Readonly<DocumentRecord>;
 }
 ```
 
@@ -2086,19 +1814,19 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface PlanCost {
-  readonly joinEstimates?: readonly JoinCostEstimate[];
-  readonly estimatedRows: number;
-  readonly entriesExamined: number;
-  readonly storageRequests: number;
-  readonly physicalBytesRead: number;
-  readonly documentRetrievals: number;
-  readonly cpuWork: number;
-  readonly peakMemoryBytes: number;
-  readonly startupCost: number;
-  readonly totalCost: number;
-  readonly monetaryCostUsd?: number;
-  readonly confidence: number;
-  readonly materialization: MaterializationStrategy;
+    readonly joinEstimates?: readonly JoinCostEstimate[];
+    readonly estimatedRows: number;
+    readonly entriesExamined: number;
+    readonly storageRequests: number;
+    readonly physicalBytesRead: number;
+    readonly documentRetrievals: number;
+    readonly cpuWork: number;
+    readonly peakMemoryBytes: number;
+    readonly startupCost: number;
+    readonly totalCost: number;
+    readonly monetaryCostUsd?: number;
+    readonly confidence: number;
+    readonly materialization: MaterializationStrategy;
 }
 ```
 
@@ -2107,10 +1835,7 @@ export interface PlanCost {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/query-planner.ts).
 
 ```ts
-function planningContext(
-  query: LogicalQuery,
-  input: Omit<PlanningContext, "schemaSignature">,
-): PlanningContext;
+function planningContext(query: LogicalQuery, input: Omit<PlanningContext, "schemaSignature">): PlanningContext;
 ```
 
 ## PlanningContext
@@ -2119,19 +1844,19 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface PlanningContext {
-  readonly authenticatedRanges?: boolean;
-  readonly collectionStatistics?: ReadonlyMap<string, CollectionStatistics>;
-  readonly catalog: ReadonlyMap<string, CollectionDefinition>;
-  readonly generation: string;
-  readonly schemaSignature: string;
-  readonly statistics?: CollectionStatistics;
-  readonly options: ResolvedOptimizerOptions;
-  readonly limits: Readonly<ResourceLimits>;
-  readonly resources: ResourceScope;
-  readonly hasPendingWrites: boolean;
-  readonly hasSchemaChanges: boolean;
-  readonly protectedSelection: boolean;
-  readonly signal?: AbortSignal;
+    readonly authenticatedRanges?: boolean;
+    readonly collectionStatistics?: ReadonlyMap<string, CollectionStatistics>;
+    readonly catalog: ReadonlyMap<string, CollectionDefinition>;
+    readonly generation: string;
+    readonly schemaSignature: string;
+    readonly statistics?: CollectionStatistics;
+    readonly options: ResolvedOptimizerOptions;
+    readonly limits: Readonly<ResourceLimits>;
+    readonly resources: ResourceScope;
+    readonly hasPendingWrites: boolean;
+    readonly hasSchemaChanges: boolean;
+    readonly protectedSelection: boolean;
+    readonly signal?: AbortSignal;
 }
 ```
 
@@ -2141,9 +1866,9 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface PredicateAnalysis {
-  readonly unsatisfiable?: boolean;
-  readonly constraints: ReadonlyMap<string, FieldConstraint>;
-  readonly conjuncts: readonly QueryPredicate[];
+    readonly unsatisfiable?: boolean;
+    readonly constraints: ReadonlyMap<string, FieldConstraint>;
+    readonly conjuncts: readonly QueryPredicate[];
 }
 ```
 
@@ -2197,26 +1922,12 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 class PrimaryIndex {
   tree: BPlusTree;
   constructor(storage: StorageDriver, keys: StorageKeyManager, nodes?: BPlusTreeNodeIO);
-  getReference(
-    manifest: Manifest,
-    logicalKey: string,
-    metrics?: ScanMetrics,
-  ): Promise<string | null>;
+  getReference(manifest: Manifest, logicalKey: string, metrics?: ScanMetrics): Promise<string | null>;
   prepare(root: string | null, changes: ReadonlyMap<string, string | null>): Promise<string | null>;
-  readObject(
-    ref: string,
-    options?: { readonly maxBytes?: number; readonly document?: boolean },
-  ): Promise<Uint8Array>;
-  referencesMany(
-    manifest: Manifest,
-    logicalKeys: readonly string[],
-    options?: { signal?: AbortSignal; metrics?: ScanMetrics },
-  ): AsyncIterable<{ key: string; ref: string }>;
+  readObject(ref: string, options?: { readonly maxBytes?: number; readonly document?: boolean; }): Promise<Uint8Array>;
+  referencesMany(manifest: Manifest, logicalKeys: readonly string[], options?: { signal?: AbortSignal; metrics?: ScanMetrics; }): AsyncIterable<{ key: string; ref: string; }>;
   read(manifest: Manifest, logicalKey: string, metrics?: ScanMetrics): Promise<Uint8Array | null>;
-  scanReferences(
-    root: string | null,
-    options?: ScanOptions,
-  ): AsyncIterable<{ key: string; ref: string }>;
+  scanReferences(root: string | null, options?: ScanOptions): AsyncIterable<{ key: string; ref: string; }>;
 }
 ```
 
@@ -2319,79 +2030,27 @@ class QueryContext {
   metrics: QueryMetrics;
   get snapshot(): Snapshot;
   get catalog(): ReadonlyMap<string, CollectionDefinition>;
-  constructor(
-    storage: StorageDriver,
-    snapshot: Snapshot,
-    keys: StorageKeyManager,
-    options?: QueryContextOptions,
-  );
+  constructor(storage: StorageDriver, snapshot: Snapshot, keys: StorageKeyManager, options?: QueryContextOptions);
   get generation(): string;
   get signal(): AbortSignal;
   get isActive(): boolean;
   bindCancellation(close: () => Promise<unknown>): () => void;
-  scanCollection(
-    collection: string,
-    options?: {
-      readonly alias?: string;
-      readonly direction?: "ASC" | "DESC";
-      readonly limit?: number;
-      readonly signal?: AbortSignal;
-    },
-  ): AsyncIterable<QueryRow>;
+  scanCollection(collection: string, options?: { readonly alias?: string; readonly direction?: "ASC" | "DESC"; readonly limit?: number; readonly signal?: AbortSignal; }): AsyncIterable<QueryRow>;
   normalizeId(collection: string, id: PrimaryKeyValue): PrimaryKeyValue;
   scanPrimaryRange(collection: string, range: LogicalIndexRange): AsyncIterable<QueryRow>;
-  scanIndex(
-    collection: string,
-    index: string,
-    options?: SecondaryIndexScanOptions,
-  ): AsyncIterable<QueryRow>;
-  scanPrimaryKeys(
-    collection: string,
-    range?: LogicalIndexRange,
-    direction?: "ASC" | "DESC",
-  ): AsyncIterable<QueryRow>;
-  scanIndexOnly(
-    collection: string,
-    index: string,
-    options?: SecondaryIndexScanOptions,
-  ): AsyncIterable<QueryRow>;
+  scanIndex(collection: string, index: string, options?: SecondaryIndexScanOptions): AsyncIterable<QueryRow>;
+  scanPrimaryKeys(collection: string, range?: LogicalIndexRange, direction?: "ASC" | "DESC"): AsyncIterable<QueryRow>;
+  scanIndexOnly(collection: string, index: string, options?: SecondaryIndexScanOptions): AsyncIterable<QueryRow>;
   close(reason?: unknown, cleanup?: () => Promise<unknown>): void;
   cancel(reason?: unknown): void;
   assertActive(): void;
   setAnalysisBudget(requests: number, bytes: number, durationMs: number): void;
   get supportsAuthenticatedRanges(): boolean;
-  prepareMaterialization(
-    query: LogicalQuery,
-    materializer: RecordMaterializer,
-    statistics?: CollectionStatistics,
-    collections?: ReadonlyMap<string, CollectionStatistics>,
-  ): void;
-  sampleCollection(
-    collection: string,
-    count: number,
-    seed: number,
-  ): AsyncIterable<{ row?: QueryRow; weight: number }>;
-  getDocument(
-    collection: string,
-    id: PrimaryKeyValue,
-    alias?: string,
-  ): Promise<DocumentRecord | null>;
-  getDocumentsMany(
-    collection: string,
-    ids: readonly PrimaryKeyValue[],
-    keysOnly?: boolean,
-    available?: ReadonlyMap<string, DocumentRecord>,
-    alias?: string,
-  ): AsyncIterable<QueryRow>;
-  lookupMany(
-    collection: string,
-    indexName: string,
-    prefixes: readonly (readonly IndexScalar[])[],
-    indexOnly?: boolean,
-    scanFallback?: boolean,
-    indexPredicate?: QueryPredicate,
-    alias?: string,
-  ): AsyncIterable<QueryRow>;
+  prepareMaterialization(query: LogicalQuery, materializer: RecordMaterializer, statistics?: CollectionStatistics, collections?: ReadonlyMap<string, CollectionStatistics>): void;
+  sampleCollection(collection: string, count: number, seed: number): AsyncIterable<{ row?: QueryRow; weight: number; }>;
+  getDocument(collection: string, id: PrimaryKeyValue, alias?: string): Promise<DocumentRecord | null>;
+  getDocumentsMany(collection: string, ids: readonly PrimaryKeyValue[], keysOnly?: boolean, available?: ReadonlyMap<string, DocumentRecord>, alias?: string): AsyncIterable<QueryRow>;
+  lookupMany(collection: string, indexName: string, prefixes: readonly (readonly IndexScalar[])[], indexOnly?: boolean, scanFallback?: boolean, indexPredicate?: QueryPredicate, alias?: string): AsyncIterable<QueryRow>;
 }
 ```
 
@@ -2401,17 +2060,17 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface QueryContextOptions {
-  readonly accessPolicy?: AccessPolicy;
-  readonly assertAccess?: () => void;
-  readonly resources?: ResourceScope;
-  readonly limits?: ResourceLimits;
-  readonly writes?: ReadonlyMap<string, PendingWrite>;
-  readonly catalog?: ReadonlyMap<string, CollectionDefinition>;
-  readonly onIteratorStart?: () => void;
-  readonly onIteratorEnd?: () => void;
-  readonly onClose?: () => void;
-  readonly onPendingCleanup?: (promise: Promise<unknown>) => void;
-  readonly onCleanupFailure?: (error: unknown) => void;
+    readonly accessPolicy?: AccessPolicy;
+    readonly assertAccess?: () => void;
+    readonly resources?: ResourceScope;
+    readonly limits?: ResourceLimits;
+    readonly writes?: ReadonlyMap<string, PendingWrite>;
+    readonly catalog?: ReadonlyMap<string, CollectionDefinition>;
+    readonly onIteratorStart?: () => void;
+    readonly onIteratorEnd?: () => void;
+    readonly onClose?: () => void;
+    readonly onPendingCleanup?: (promise: Promise<unknown>) => void;
+    readonly onCleanupFailure?: (error: unknown) => void;
 }
 ```
 
@@ -2423,16 +2082,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 class QueryExecutor {
   constructor(options?: QueryExecutorOptions);
   access(path: AccessPath): QueryOperator;
-  execute(
-    context: QueryContext,
-    query: LogicalQuery,
-    source: QueryOperator,
-  ): AsyncIterable<QueryRow>;
-  aggregate(
-    context: QueryContext,
-    query: AggregateQuery,
-    source: QueryOperator,
-  ): AsyncIterable<RelationalRow>;
+  execute(context: QueryContext, query: LogicalQuery, source: QueryOperator): AsyncIterable<QueryRow>;
+  aggregate(context: QueryContext, query: AggregateQuery, source: QueryOperator): AsyncIterable<RelationalRow>;
   page(context: QueryContext, query: LogicalQuery, source: QueryOperator): Promise<QueryPage>;
 }
 ```
@@ -2443,12 +2094,12 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface QueryExecutorOptions {
-  readonly maxSortRowsInMemory?: number;
-  readonly sortSpill?: SortSpillStore;
-  readonly cursorEncryption?: CursorKeyring;
-  readonly cursorNamespace?: string;
-  readonly signal?: AbortSignal;
-  readonly onMetrics?: (metrics: Readonly<QueryMetrics>) => void;
+    readonly maxSortRowsInMemory?: number;
+    readonly sortSpill?: SortSpillStore;
+    readonly cursorEncryption?: CursorKeyring;
+    readonly cursorNamespace?: string;
+    readonly signal?: AbortSignal;
+    readonly onMetrics?: (metrics: Readonly<QueryMetrics>) => void;
 }
 ```
 
@@ -2468,44 +2119,44 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface QueryMetrics {
-  physicalStorageRequests: number;
-  outputRows: number;
-  estimatedRows?: number;
-  estimatedPhysicalBytesRead?: number;
-  estimatedStorageRequests?: number;
-  physicalBytesRead: number;
-  fullDocumentReads: number;
-  projectedDocumentReads: number;
-  directoryReads: number;
-  directoryCacheHits: number;
-  rangeRequests: number;
-  projectedPhysicalBytesRead: number;
-  coalescedBytes: number;
-  fieldsDecoded: number;
-  materializationFallbacks: number;
-  combinedMaterializations: number;
-  lastMaterializationReason: string;
-  planningDurationMs: number;
-  aggregateInputRows: number;
-  aggregateOutputRows: number;
-  groupsCreated: number;
-  indexOnlyExecutions: number;
-  storageBytes: number;
-  documentsRetrieved: number;
-  peakWorkingBytes: number;
-  lateMaterializationFetches: number;
-  pendingWritesExamined: number;
-  primaryLookups: number;
-  secondaryIndexLookups: number;
-  storageReads: number;
-  storageWrites: number;
-  nodesVisited: number;
-  entriesExamined: number;
-  recordsExamined: number;
-  recordsReturned: number;
-  cacheHits: number;
-  cacheMisses: number;
-  durationMs: number;
+    physicalStorageRequests: number;
+    outputRows: number;
+    estimatedRows?: number;
+    estimatedPhysicalBytesRead?: number;
+    estimatedStorageRequests?: number;
+    physicalBytesRead: number;
+    fullDocumentReads: number;
+    projectedDocumentReads: number;
+    directoryReads: number;
+    directoryCacheHits: number;
+    rangeRequests: number;
+    projectedPhysicalBytesRead: number;
+    coalescedBytes: number;
+    fieldsDecoded: number;
+    materializationFallbacks: number;
+    combinedMaterializations: number;
+    lastMaterializationReason: string;
+    planningDurationMs: number;
+    aggregateInputRows: number;
+    aggregateOutputRows: number;
+    groupsCreated: number;
+    indexOnlyExecutions: number;
+    storageBytes: number;
+    documentsRetrieved: number;
+    peakWorkingBytes: number;
+    lateMaterializationFetches: number;
+    pendingWritesExamined: number;
+    primaryLookups: number;
+    secondaryIndexLookups: number;
+    storageReads: number;
+    storageWrites: number;
+    nodesVisited: number;
+    entriesExamined: number;
+    recordsExamined: number;
+    recordsReturned: number;
+    cacheHits: number;
+    cacheMisses: number;
+    durationMs: number;
 }
 ```
 
@@ -2515,9 +2166,9 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface QueryOperator {
-  readonly name: string;
-  readonly ordering?: OperatorOrdering;
-  execute(context: QueryContext): AsyncIterable<QueryRow>;
+    readonly name: string;
+    readonly ordering?: OperatorOrdering;
+    execute(context: QueryContext): AsyncIterable<QueryRow>;
 }
 ```
 
@@ -2527,8 +2178,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface QueryOrder {
-  readonly field: string;
-  readonly direction: IndexOrder;
+    readonly field: string;
+    readonly direction: IndexOrder;
 }
 ```
 
@@ -2538,8 +2189,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface QueryPage {
-  readonly rows: readonly QueryRow[];
-  readonly nextCursor: string | null;
+    readonly rows: readonly QueryRow[];
+    readonly nextCursor: string | null;
 }
 ```
 
@@ -2549,7 +2200,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface QueryPlanner {
-  plan(query: LogicalQuery, context: PlanningContext): PhysicalPlan;
+    plan(query: LogicalQuery, context: PlanningContext): PhysicalPlan;
 }
 ```
 
@@ -2558,38 +2209,31 @@ export interface QueryPlanner {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/model/query.ts).
 
 ```ts
-export type QueryPredicate =
-  | {
-      readonly type: "comparison";
-      readonly field: string;
-      readonly operator: ComparisonOperator;
-      readonly value: IndexScalar;
-    }
-  | {
-      readonly type: "in";
-      readonly field: string;
-      readonly values: readonly IndexScalar[];
-    }
-  | {
-      readonly type: "isNull";
-      readonly field: string;
-    }
-  | {
-      readonly type: "isMissing";
-      readonly field: string;
-    }
-  | {
-      readonly type: "and";
-      readonly predicates: readonly QueryPredicate[];
-    }
-  | {
-      readonly type: "or";
-      readonly predicates: readonly QueryPredicate[];
-    }
-  | {
-      readonly type: "not";
-      readonly predicate: QueryPredicate;
-    };
+export type QueryPredicate = {
+    readonly type: "comparison";
+    readonly field: string;
+    readonly operator: ComparisonOperator;
+    readonly value: IndexScalar;
+} | {
+    readonly type: "in";
+    readonly field: string;
+    readonly values: readonly IndexScalar[];
+} | {
+    readonly type: "isNull";
+    readonly field: string;
+} | {
+    readonly type: "isMissing";
+    readonly field: string;
+} | {
+    readonly type: "and";
+    readonly predicates: readonly QueryPredicate[];
+} | {
+    readonly type: "or";
+    readonly predicates: readonly QueryPredicate[];
+} | {
+    readonly type: "not";
+    readonly predicate: QueryPredicate;
+};
 ```
 
 ## QueryRow
@@ -2598,10 +2242,10 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface QueryRow {
-  readonly id: PrimaryKeyValue;
-  readonly document: DocumentRecord;
-  readonly bindings?: Readonly<Record<string, QueryRow | null>>;
-  readonly matches?: readonly Readonly<Record<string, QueryRow | null>>[];
+    readonly id: PrimaryKeyValue;
+    readonly document: DocumentRecord;
+    readonly bindings?: Readonly<Record<string, QueryRow | null>>;
+    readonly matches?: readonly Readonly<Record<string, QueryRow | null>>[];
 }
 ```
 
@@ -2611,7 +2255,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/gc/re
 
 ```ts
 export interface ReachabilityScanner {
-  scan(snapshot: Snapshot, options?: ReachabilityOptions): Promise<ReadonlySet<string>>;
+    scan(snapshot: Snapshot, options?: ReachabilityOptions): Promise<ReadonlySet<string>>;
 }
 ```
 
@@ -2631,53 +2275,17 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/concu
 class RecordLockManager {
   tables: OwnershipTables;
   get pendingOwnership(): TransactionOwnership | undefined;
-  constructor(
-    storage: StorageDriver,
-    keys?: StorageKeyManager,
-    maxReadBytes?: number,
-    resources?: ResourceScope,
-    observe?: ConcurrencyObserver,
-  );
-  load(): Promise<{ head: AtomicControlHead; version: string | null }>;
-  publish(
-    head: AtomicControlHead,
-    version: string | null,
-    reconcile?: (head: AtomicControlHead) => Promise<boolean>,
-  ): Promise<{ head: AtomicControlHead; version: string } | null>;
-  acquire(
-    resource: string | null,
-    identity: TransactionOwnership | undefined,
-    options?: LockOptions,
-    transactionId?: string,
-    validateSchema?: boolean,
-  ): Promise<{ identity: TransactionOwnership; snapshot: Snapshot; resources: readonly string[] }>;
-  acquireBatch(
-    requested: readonly string[],
-    identity: TransactionOwnership | undefined,
-    options?: LockOptions,
-    transactionId?: string,
-    validateSchema?: boolean,
-  ): Promise<{ identity: TransactionOwnership; snapshot: Snapshot; resources: readonly string[] }>;
+  constructor(storage: StorageDriver, keys?: StorageKeyManager, maxReadBytes?: number, resources?: ResourceScope, observe?: ConcurrencyObserver);
+  load(): Promise<{ head: AtomicControlHead; version: string | null; }>;
+  publish(head: AtomicControlHead, version: string | null, reconcile?: (head: AtomicControlHead) => Promise<boolean>): Promise<{ head: AtomicControlHead; version: string; } | null>;
+  acquire(resource: string | null, identity: TransactionOwnership | undefined, options?: LockOptions, transactionId?: string, validateSchema?: boolean): Promise<{ identity: TransactionOwnership; snapshot: Snapshot; resources: readonly string[]; }>;
+  acquireBatch(requested: readonly string[], identity: TransactionOwnership | undefined, options?: LockOptions, transactionId?: string, validateSchema?: boolean): Promise<{ identity: TransactionOwnership; snapshot: Snapshot; resources: readonly string[]; }>;
   validate(head: AtomicControlHead, identity?: TransactionOwnership): Promise<void>;
-  checkWrite(
-    head: AtomicControlHead,
-    resource: string,
-    identity?: TransactionOwnership,
-  ): Promise<void>;
+  checkWrite(head: AtomicControlHead, resource: string, identity?: TransactionOwnership): Promise<void>;
   revoke(head: AtomicControlHead, identity: TransactionOwnership): Promise<AtomicControlHead>;
   renew(identity: TransactionOwnership): Promise<void>;
   rollback(identity: TransactionOwnership): Promise<void>;
-  cleanup(options?: {
-    limit?: number;
-    afterLock?: string;
-    afterLease?: string;
-    signal?: AbortSignal;
-  }): Promise<{
-    removedLocks: number;
-    removedLeases: number;
-    nextLock?: string;
-    nextLease?: string;
-  }>;
+  cleanup(options?: { limit?: number; afterLock?: string; afterLease?: string; signal?: AbortSignal; }): Promise<{ removedLocks: number; removedLeases: number; nextLock?: string; nextLease?: string; }>;
   dispose(): void;
 }
 ```
@@ -2687,15 +2295,13 @@ class RecordLockManager {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/mutations/mutation.types.ts).
 
 ```ts
-export type RecordSelector =
-  | {
-      readonly id: PrimaryKeyValue;
-      readonly where?: never;
-    }
-  | {
-      readonly where: QueryPredicate;
-      readonly id?: never;
-    };
+export type RecordSelector = {
+    readonly id: PrimaryKeyValue;
+    readonly where?: never;
+} | {
+    readonly where: QueryPredicate;
+    readonly id?: never;
+};
 ```
 
 ## RecoveryManager
@@ -2704,12 +2310,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/recov
 
 ```ts
 class RecoveryManager {
-  constructor(
-    storage: StorageDriver,
-    keys: StorageKeyManager,
-    resources?: ResourceScope,
-    sharedBudget?: TraversalBudget,
-  );
+  constructor(storage: StorageDriver, keys: StorageKeyManager, resources?: ResourceScope, sharedBudget?: TraversalBudget);
   getCommitStatus(transactionId: string, options?: TraversalOptions): Promise<CommitStatus>;
   verifyHistory(options?: TraversalOptions): Promise<number>;
   verifyHistoryPage(options?: HistoryPageOptions): Promise<HistoryPage>;
@@ -2762,18 +2363,16 @@ export type ReferentialAction = "RESTRICT" | "CASCADE" | "SET_NULL";
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/model/relational.ts).
 
 ```ts
-export type RelationalExpression =
-  | {
-      readonly type: "field";
-      readonly field: string;
-      readonly alias: string;
-    }
-  | {
-      readonly type: "aggregate";
-      readonly function: AggregateFunction;
-      readonly field: string;
-      readonly alias: string;
-    };
+export type RelationalExpression = {
+    readonly type: "field";
+    readonly field: string;
+    readonly alias: string;
+} | {
+    readonly type: "aggregate";
+    readonly function: AggregateFunction;
+    readonly field: string;
+    readonly alias: string;
+};
 ```
 
 ## RelationalRow
@@ -2790,10 +2389,10 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface RelationalSelection {
-  readonly select: readonly RelationalExpression[];
-  readonly groupBy?: readonly string[];
-  readonly having?: QueryPredicate;
-  readonly distinct?: boolean;
+    readonly select: readonly RelationalExpression[];
+    readonly groupBy?: readonly string[];
+    readonly having?: QueryPredicate;
+    readonly distinct?: boolean;
 }
 ```
 
@@ -2803,31 +2402,31 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface ResolvedOptimizerOptions {
-  readonly statistics: {
-    readonly autoAnalyze: boolean;
-    readonly persist: boolean;
-    readonly sampleRecords: number;
-    readonly maxBytes: number;
-    readonly maxRequests: number;
-    readonly maxDurationMs: number;
-    readonly maxWorkingBytes: number;
-    readonly maxAgeMs: number;
-    readonly minRefreshIntervalMs: number;
-    readonly mutationFraction: number;
-  };
-  readonly minimumImprovement: number;
-  readonly materialization: {
-    readonly strategy: "adaptive" | "full-document";
-    readonly maxRanges: number;
-    readonly directoryCacheBytes: number;
-  };
-  readonly strategy: OptimizerStrategy;
-  readonly objective: OptimizationObjective;
-  readonly storageProfile: Readonly<StorageCostProfile>;
-  readonly maxCandidates: number;
-  readonly maxPlanningWork: number;
-  readonly maxPlanningBytes: number;
-  readonly maxStatisticsBytes: number;
+    readonly statistics: {
+        readonly autoAnalyze: boolean;
+        readonly persist: boolean;
+        readonly sampleRecords: number;
+        readonly maxBytes: number;
+        readonly maxRequests: number;
+        readonly maxDurationMs: number;
+        readonly maxWorkingBytes: number;
+        readonly maxAgeMs: number;
+        readonly minRefreshIntervalMs: number;
+        readonly mutationFraction: number;
+    };
+    readonly minimumImprovement: number;
+    readonly materialization: {
+        readonly strategy: "adaptive" | "full-document";
+        readonly maxRanges: number;
+        readonly directoryCacheBytes: number;
+    };
+    readonly strategy: OptimizerStrategy;
+    readonly objective: OptimizationObjective;
+    readonly storageProfile: Readonly<StorageCostProfile>;
+    readonly maxCandidates: number;
+    readonly maxPlanningWork: number;
+    readonly maxPlanningBytes: number;
+    readonly maxStatisticsBytes: number;
 }
 ```
 
@@ -2836,10 +2435,7 @@ export interface ResolvedOptimizerOptions {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/optimizer-options.ts).
 
 ```ts
-function resolveOptimizerOptions(
-  options?: OptimizerOptions,
-  automatic?: "memory" | "disk" | "s3",
-): ResolvedOptimizerOptions;
+function resolveOptimizerOptions(options?: OptimizerOptions, automatic?: "memory" | "disk" | "s3"): ResolvedOptimizerOptions;
 ```
 
 ## Resource
@@ -2847,19 +2443,7 @@ function resolveOptimizerOptions(
 Engine/extension or supporting type. [Declaration](../../packages/core/src/resources/resource-manager.ts).
 
 ```ts
-export type Resource =
-  | "workingBytes"
-  | "writeBytes"
-  | "writes"
-  | "resultRows"
-  | "resultBytes"
-  | "transactions"
-  | "queries"
-  | "snapshots"
-  | "iterators"
-  | "pendingOperations"
-  | "queuedOperations"
-  | "spillBytes";
+export type Resource = "workingBytes" | "writeBytes" | "writes" | "resultRows" | "resultBytes" | "transactions" | "queries" | "snapshots" | "iterators" | "pendingOperations" | "queuedOperations" | "spillBytes";
 ```
 
 ## ResourceAmounts
@@ -2894,30 +2478,30 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/resou
 
 ```ts
 export interface ResourceLimits {
-  readonly maxTransactionLocks: number;
-  readonly maxSelectionCandidates: number;
-  readonly maxConcurrentTransactions: number;
-  readonly maxConcurrentQueries: number;
-  readonly maxOpenSnapshots: number;
-  readonly maxOpenIterators: number;
-  readonly maxPendingOperations: number;
-  readonly maxQueuedOperations: number;
-  readonly maxPendingWrites: number;
-  readonly maxPendingWriteBytes: number;
-  readonly maxResultRows: number;
-  readonly maxResultBytes: number;
-  readonly maxQueryWorkingBytes: number;
-  readonly maxTransactionWorkingBytes: number;
-  readonly maxDatabaseWorkingBytes: number;
-  readonly maxStorageReadBytes: number;
-  readonly maxDocumentBytes: number;
-  readonly maxDocumentDepth: number;
-  readonly maxPredicateDepth: number;
-  readonly maxPredicateNodes: number;
-  readonly maxTransactionDurationMs: number;
-  readonly maxQueryDurationMs: number;
-  readonly maxSnapshotLifetimeMs: number;
-  readonly maxSpillBytes: number;
+    readonly maxTransactionLocks: number;
+    readonly maxSelectionCandidates: number;
+    readonly maxConcurrentTransactions: number;
+    readonly maxConcurrentQueries: number;
+    readonly maxOpenSnapshots: number;
+    readonly maxOpenIterators: number;
+    readonly maxPendingOperations: number;
+    readonly maxQueuedOperations: number;
+    readonly maxPendingWrites: number;
+    readonly maxPendingWriteBytes: number;
+    readonly maxResultRows: number;
+    readonly maxResultBytes: number;
+    readonly maxQueryWorkingBytes: number;
+    readonly maxTransactionWorkingBytes: number;
+    readonly maxDatabaseWorkingBytes: number;
+    readonly maxStorageReadBytes: number;
+    readonly maxDocumentBytes: number;
+    readonly maxDocumentDepth: number;
+    readonly maxPredicateDepth: number;
+    readonly maxPredicateNodes: number;
+    readonly maxTransactionDurationMs: number;
+    readonly maxQueryDurationMs: number;
+    readonly maxSnapshotLifetimeMs: number;
+    readonly maxSpillBytes: number;
 }
 ```
 
@@ -2927,8 +2511,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/resou
 
 ```ts
 export interface ResourceReservation {
-  resize(amounts: ResourceAmounts): void;
-  release(): void;
+    resize(amounts: ResourceAmounts): void;
+    release(): void;
 }
 ```
 
@@ -2941,7 +2525,7 @@ class ResourceScope {
   constructor(limits: ResourceAmounts, parent?: ResourceScope);
   child(limits: ResourceAmounts): ResourceScope;
   reserve(initial: ResourceAmounts): ResourceReservation;
-  metrics(): { current: ResourceAmounts; highWater: ResourceAmounts };
+  metrics(): { current: ResourceAmounts; highWater: ResourceAmounts; };
   close(): void;
 }
 ```
@@ -2953,17 +2537,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 ```ts
 class RuleBasedPlanner {
   constructor(enumerator?: AccessPathEnumerator);
-  plan(
-    query: LogicalQuery,
-    catalog: ReadonlyMap<string, CollectionDefinition>,
-    limits?: { readonly maxPredicateDepth: number; readonly maxPredicateNodes: number },
-  ): PhysicalPlan;
-  planCandidate(
-    query: LogicalQuery,
-    catalog: ReadonlyMap<string, CollectionDefinition>,
-    candidate: AccessCandidate,
-    limits?: { readonly maxPredicateDepth: number; readonly maxPredicateNodes: number },
-  ): PhysicalPlan;
+  plan(query: LogicalQuery, catalog: ReadonlyMap<string, CollectionDefinition>, limits?: { readonly maxPredicateDepth: number; readonly maxPredicateNodes: number; }): PhysicalPlan;
+  planCandidate(query: LogicalQuery, catalog: ReadonlyMap<string, CollectionDefinition>, candidate: AccessCandidate, limits?: { readonly maxPredicateDepth: number; readonly maxPredicateNodes: number; }): PhysicalPlan;
 }
 ```
 
@@ -2973,8 +2548,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 
 ```ts
 export interface ScanMetrics {
-  nodesVisited: number;
-  entriesExamined: number;
+    nodesVisited: number;
+    entriesExamined: number;
 }
 ```
 
@@ -2984,14 +2559,14 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 
 ```ts
 export interface ScanOptions {
-  readonly gt?: Uint8Array;
-  readonly gte?: Uint8Array;
-  readonly lt?: Uint8Array;
-  readonly lte?: Uint8Array;
-  readonly limit?: number;
-  readonly direction?: "ASC" | "DESC";
-  readonly signal?: AbortSignal;
-  readonly metrics?: ScanMetrics;
+    readonly gt?: Uint8Array;
+    readonly gte?: Uint8Array;
+    readonly lt?: Uint8Array;
+    readonly lte?: Uint8Array;
+    readonly limit?: number;
+    readonly direction?: "ASC" | "DESC";
+    readonly signal?: AbortSignal;
+    readonly metrics?: ScanMetrics;
 }
 ```
 
@@ -3008,10 +2583,7 @@ const SCHEMA_TRANSFORMATION: typeof SCHEMA_TRANSFORMATION;
 Engine/extension or supporting type. [Declaration](../../packages/core/src/indexes/secondary/secondary-index-manager.ts).
 
 ```ts
-function secondaryIndexBounds(
-  index: SecondaryIndexDefinition,
-  options: SecondaryIndexScanOptions,
-): EncodedIndexBounds;
+function secondaryIndexBounds(index: SecondaryIndexDefinition, options: SecondaryIndexScanOptions): EncodedIndexBounds;
 ```
 
 ## SecondaryIndexDefinition
@@ -3020,10 +2592,10 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/catal
 
 ```ts
 export interface SecondaryIndexDefinition {
-  readonly name: string;
-  readonly unique: boolean;
-  readonly fields?: readonly IndexFieldDefinition[];
-  readonly field?: string;
+    readonly name: string;
+    readonly unique: boolean;
+    readonly fields?: readonly IndexFieldDefinition[];
+    readonly field?: string;
 }
 ```
 
@@ -3033,8 +2605,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 
 ```ts
 export interface SecondaryIndexEntry {
-  readonly id: PrimaryKeyValue;
-  readonly key: Uint8Array;
+    readonly id: PrimaryKeyValue;
+    readonly key: Uint8Array;
 }
 ```
 
@@ -3044,10 +2616,10 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 
 ```ts
 export interface SecondaryIndexLogicalRange {
-  readonly gt?: IndexScalar;
-  readonly gte?: IndexScalar;
-  readonly lt?: IndexScalar;
-  readonly lte?: IndexScalar;
+    readonly gt?: IndexScalar;
+    readonly gte?: IndexScalar;
+    readonly lt?: IndexScalar;
+    readonly lte?: IndexScalar;
 }
 ```
 
@@ -3058,33 +2630,10 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 ```ts
 class SecondaryIndexManager {
   constructor(storage: StorageDriver, keys: StorageKeyManager, nodes?: BPlusTreeNodeIO);
-  prepare(
-    previousManifest: Manifest,
-    nextPrimaryRoot: string | null,
-    writes: ReadonlyMap<string, PendingWrite>,
-    catalog: ReadonlyMap<string, CollectionDefinition>,
-    resources?: ResourceScope,
-  ): Promise<Map<string, string | null>>;
-  scanIds(
-    manifest: Manifest,
-    collection: string,
-    indexName: string,
-    options?: SecondaryIndexScanOptions,
-  ): AsyncIterable<SecondaryIndexEntry>;
-  lookupIds(
-    manifest: Manifest,
-    collection: string,
-    indexName: string,
-    value: IndexScalar | readonly IndexScalar[],
-    limit?: number,
-  ): Promise<PrimaryKeyValue[]>;
-  lookupMany(
-    manifest: Manifest,
-    collection: string,
-    indexName: string,
-    prefixes: readonly (readonly IndexScalar[])[],
-    options?: { signal?: AbortSignal; metrics?: ScanMetrics },
-  ): AsyncIterable<SecondaryIndexEntry>;
+  prepare(previousManifest: Manifest, nextPrimaryRoot: string | null, writes: ReadonlyMap<string, PendingWrite>, catalog: ReadonlyMap<string, CollectionDefinition>, resources?: ResourceScope): Promise<Map<string, string | null>>;
+  scanIds(manifest: Manifest, collection: string, indexName: string, options?: SecondaryIndexScanOptions): AsyncIterable<SecondaryIndexEntry>;
+  lookupIds(manifest: Manifest, collection: string, indexName: string, value: IndexScalar | readonly IndexScalar[], limit?: number): Promise<PrimaryKeyValue[]>;
+  lookupMany(manifest: Manifest, collection: string, indexName: string, prefixes: readonly (readonly IndexScalar[])[], options?: { signal?: AbortSignal; metrics?: ScanMetrics; }): AsyncIterable<SecondaryIndexEntry>;
 }
 ```
 
@@ -3096,13 +2645,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 class SecondaryIndexRangeScan implements QueryOperator {
   name: "SecondaryIndexRangeScan";
   ordering: OperatorOrdering;
-  constructor(
-    collection: string,
-    index: string,
-    range: SecondaryRange,
-    direction?: "ASC" | "DESC",
-    ordering?: OperatorOrdering,
-  );
+  constructor(collection: string, index: string, range: SecondaryRange, direction?: "ASC" | "DESC", ordering?: OperatorOrdering);
   execute(context: QueryContext): AsyncIterable<QueryRow>;
 }
 ```
@@ -3115,12 +2658,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 class SecondaryIndexScan implements QueryOperator {
   name: "SecondaryIndexScan";
   ordering: OperatorOrdering;
-  constructor(
-    collection: string,
-    index: string,
-    direction?: "ASC" | "DESC",
-    ordering?: OperatorOrdering,
-  );
+  constructor(collection: string, index: string, direction?: "ASC" | "DESC", ordering?: OperatorOrdering);
   execute(context: QueryContext): AsyncIterable<QueryRow>;
 }
 ```
@@ -3131,17 +2669,17 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 
 ```ts
 export interface SecondaryIndexScanOptions {
-  readonly eq?: IndexScalar | readonly IndexScalar[];
-  readonly prefix?: readonly IndexScalar[];
-  readonly range?: SecondaryIndexLogicalRange;
-  readonly gt?: readonly IndexScalar[];
-  readonly gte?: readonly IndexScalar[];
-  readonly lt?: readonly IndexScalar[];
-  readonly lte?: readonly IndexScalar[];
-  readonly direction?: "ASC" | "DESC";
-  readonly limit?: number;
-  readonly signal?: AbortSignal;
-  readonly metrics?: ScanMetrics;
+    readonly eq?: IndexScalar | readonly IndexScalar[];
+    readonly prefix?: readonly IndexScalar[];
+    readonly range?: SecondaryIndexLogicalRange;
+    readonly gt?: readonly IndexScalar[];
+    readonly gte?: readonly IndexScalar[];
+    readonly lt?: readonly IndexScalar[];
+    readonly lte?: readonly IndexScalar[];
+    readonly direction?: "ASC" | "DESC";
+    readonly limit?: number;
+    readonly signal?: AbortSignal;
+    readonly metrics?: ScanMetrics;
 }
 ```
 
@@ -3152,12 +2690,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 ```ts
 class SecondaryMultiLookup implements QueryOperator {
   name: "SecondaryMultiLookup";
-  constructor(
-    collection: string,
-    index: string,
-    prefix: readonly IndexScalar[],
-    values: readonly IndexScalar[],
-  );
+  constructor(collection: string, index: string, prefix: readonly IndexScalar[], values: readonly IndexScalar[]);
   execute(context: QueryContext): AsyncIterable<QueryRow>;
 }
 ```
@@ -3168,12 +2701,12 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface SecondaryRange {
-  readonly prefix?: readonly IndexScalar[];
-  readonly range?: SecondaryIndexLogicalRange;
-  readonly gt?: readonly IndexScalar[];
-  readonly gte?: readonly IndexScalar[];
-  readonly lt?: readonly IndexScalar[];
-  readonly lte?: readonly IndexScalar[];
+    readonly prefix?: readonly IndexScalar[];
+    readonly range?: SecondaryIndexLogicalRange;
+    readonly gt?: readonly IndexScalar[];
+    readonly gte?: readonly IndexScalar[];
+    readonly lt?: readonly IndexScalar[];
+    readonly lte?: readonly IndexScalar[];
 }
 ```
 
@@ -3182,10 +2715,7 @@ export interface SecondaryRange {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/config.ts).
 
 ```ts
-function selectDuraxisConnection(
-  config: DuraxisConfiguration,
-  name?: string,
-): DuraxisConnectionOptions;
+function selectDuraxisConnection(config: DuraxisConfiguration, name?: string): DuraxisConnectionOptions;
 ```
 
 ## SnapshotReader
@@ -3194,7 +2724,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/snaps
 
 ```ts
 export interface SnapshotReader {
-  get(key: string): Promise<Uint8Array | null>;
+    get(key: string): Promise<Uint8Array | null>;
 }
 ```
 
@@ -3206,13 +2736,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 class Sort implements QueryOperator {
   name: "Sort";
   ordering: OperatorOrdering;
-  constructor(
-    input: QueryOperator,
-    collection: string,
-    orders: readonly QueryOrder[],
-    options?: { readonly maxRowsInMemory?: number; readonly spill?: SortSpillStore },
-    schemaOverride?: CollectionDefinition,
-  );
+  constructor(input: QueryOperator, collection: string, orders: readonly QueryOrder[], options?: { readonly maxRowsInMemory?: number; readonly spill?: SortSpillStore; }, schemaOverride?: CollectionDefinition);
   execute(context: QueryContext): AsyncIterable<QueryRow>;
 }
 ```
@@ -3223,9 +2747,9 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface SortSpillStore {
-  write(rows: readonly QueryRow[] | AsyncIterable<QueryRow>): Promise<string>;
-  read(handle: string): AsyncIterable<QueryRow>;
-  delete(handle: string): Promise<void>;
+    write(rows: readonly QueryRow[] | AsyncIterable<QueryRow>): Promise<string>;
+    read(handle: string): AsyncIterable<QueryRow>;
+    delete(handle: string): Promise<void>;
 }
 ```
 
@@ -3249,9 +2773,7 @@ class StatisticsCatalog {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/optimizer-options.ts).
 
 ```ts
-const STORAGE_COST_PROFILES: Readonly<
-  Record<"memory" | "disk" | "s3", Readonly<StorageCostProfile>>
->;
+const STORAGE_COST_PROFILES: Readonly<Record<"memory" | "disk" | "s3", Readonly<StorageCostProfile>>>;
 ```
 
 ## StorageCostProfile
@@ -3260,18 +2782,18 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface StorageCostProfile {
-  readonly readEnvelopeBytes?: number;
-  readonly requestCost: number;
-  readonly sequentialReadCost: number;
-  readonly randomReadCost: number;
-  readonly readByteCost: number;
-  readonly cpuUnitCost: number;
-  readonly effectiveReadConcurrency: number;
-  readonly pageBytes: number;
-  readonly entriesPerPage: number;
-  readonly requestPriceUsd?: number;
-  readonly transferPricePerGbUsd?: number;
-  readonly monetaryUnitUsd?: number;
+    readonly readEnvelopeBytes?: number;
+    readonly requestCost: number;
+    readonly sequentialReadCost: number;
+    readonly randomReadCost: number;
+    readonly readByteCost: number;
+    readonly cpuUnitCost: number;
+    readonly effectiveReadConcurrency: number;
+    readonly pageBytes: number;
+    readonly entriesPerPage: number;
+    readonly requestPriceUsd?: number;
+    readonly transferPricePerGbUsd?: number;
+    readonly monetaryUnitUsd?: number;
 }
 ```
 
@@ -3289,40 +2811,7 @@ class Transaction {
   signal: AbortSignal;
   resources: ResourceScope;
   limits: Readonly<ResourceLimits>;
-  constructor(
-    storage: StorageDriver,
-    snapshot: Snapshot,
-    keys?: StorageKeyManager,
-    cursorKeyring?: CursorKeyring,
-    parentResources?: ResourceScope,
-    limits?: ResourceLimits,
-    operationSignal?: AbortSignal,
-    onPublication?: () => void,
-    assertAccessScope?: () => void,
-    runtimeHooks?: {
-      readonly queryPlanning?: QueryPlanningService;
-      readonly requestStatistics?: (collection: string) => void;
-      readonly observeMutation?: (metric: keyof MutationMetrics, amount: number) => void;
-      readonly observeConcurrency?: ConcurrencyObserver;
-      readonly onPublicationRejected?: () => void;
-      readonly onLock?: (
-        collection: string,
-        ids: readonly PrimaryKeyValue[],
-        options: LockOptions,
-      ) => Promise<{
-        identity: TransactionOwnership;
-        snapshot: Snapshot;
-        ids: readonly PrimaryKeyValue[];
-      }>;
-      readonly concurrency?: TransactionConcurrency;
-      readonly transactionId?: string;
-      readonly ownership?: TransactionOwnership;
-      readonly cursorEncryption?: CursorKeyring;
-      readonly clock?: () => Date;
-      readonly onPendingCleanup?: (promise: Promise<unknown>) => void;
-      readonly onCleanupFailure?: (error: unknown) => void;
-    },
-  );
+  constructor(storage: StorageDriver, snapshot: Snapshot, keys?: StorageKeyManager, cursorKeyring?: CursorKeyring, parentResources?: ResourceScope, limits?: ResourceLimits, operationSignal?: AbortSignal, onPublication?: () => void, assertAccessScope?: () => void, runtimeHooks?: { readonly queryPlanning?: QueryPlanningService; readonly requestStatistics?: (collection: string) => void; readonly observeMutation?: (metric: keyof MutationMetrics, amount: number) => void; readonly observeConcurrency?: ConcurrencyObserver; readonly onPublicationRejected?: () => void; readonly onLock?: (collection: string, ids: readonly PrimaryKeyValue[], options: LockOptions) => Promise<{ identity: TransactionOwnership; snapshot: Snapshot; ids: readonly PrimaryKeyValue[]; }>; readonly concurrency?: TransactionConcurrency; readonly transactionId?: string; readonly ownership?: TransactionOwnership; readonly cursorEncryption?: CursorKeyring; readonly clock?: () => Date; readonly onPendingCleanup?: (promise: Promise<unknown>) => void; readonly onCleanupFailure?: (error: unknown) => void; });
   get expectedStorageVersion(): string | null;
   get hasChanges(): boolean;
   get state(): TransactionState;
@@ -3341,127 +2830,36 @@ class Transaction {
   addIndex(collection: string, index: SecondaryIndexDefinition): void;
   removeIndex(collection: string, indexName: string): void;
   getDocument(collection: string, id: PrimaryKeyValue): Promise<DocumentRecord | null>;
-  static selectProtected(
-    input: LogicalQuery,
-    queryOptions: QueryExecutorOptions,
-    page: boolean,
-    runtime: {
-      options: LockOptions;
-      limits: ResourceLimits;
-      signal: AbortSignal;
-      discover: (query: LogicalQuery, options: QueryExecutorOptions) => AsyncIterable<QueryRow>;
-      acquire: (collection: string, id: PrimaryKeyValue, options: LockOptions) => Promise<void>;
-      acquireBatch?: (
-        collection: string,
-        ids: readonly PrimaryKeyValue[],
-        options: LockOptions,
-      ) => Promise<readonly PrimaryKeyValue[]>;
-      initialize: (options: LockOptions) => Promise<void>;
-      active: () => Transaction;
-      resource: (collection: string, id: PrimaryKeyValue) => string;
-      owns: (collection: string, id: PrimaryKeyValue) => boolean;
-    },
-  ): Promise<QueryPage>;
+  static selectProtected(input: LogicalQuery, queryOptions: QueryExecutorOptions, page: boolean, runtime: { options: LockOptions; limits: ResourceLimits; signal: AbortSignal; discover: (query: LogicalQuery, options: QueryExecutorOptions) => AsyncIterable<QueryRow>; acquire: (collection: string, id: PrimaryKeyValue, options: LockOptions) => Promise<void>; acquireBatch?: (collection: string, ids: readonly PrimaryKeyValue[], options: LockOptions) => Promise<readonly PrimaryKeyValue[]>; initialize: (options: LockOptions) => Promise<void>; active: () => Transaction; resource: (collection: string, id: PrimaryKeyValue) => string; owns: (collection: string, id: PrimaryKeyValue) => boolean; }): Promise<QueryPage>;
   lockRecord(collection: string, id: PrimaryKeyValue, options?: LockOptions): Promise<void>;
   createQueryContext(accessPolicy?: AccessPolicy, observePredicate?: boolean): QueryContext;
   query(query: LogicalQuery, options?: QueryExecutorOptions): AsyncIterable<QueryRow>;
-  query(
-    query: LogicalQuery,
-    source: QueryOperator,
-    options?: QueryExecutorOptions,
-  ): AsyncIterable<QueryRow>;
-  query(
-    query: LogicalQuery,
-    sourceOrOptions?: QueryOperator | QueryExecutorOptions,
-    explicitOptions?: QueryExecutorOptions,
-  ): AsyncIterable<QueryRow>;
+  query(query: LogicalQuery, source: QueryOperator, options?: QueryExecutorOptions): AsyncIterable<QueryRow>;
+  query(query: LogicalQuery, sourceOrOptions?: QueryOperator | QueryExecutorOptions, explicitOptions?: QueryExecutorOptions): AsyncIterable<QueryRow>;
   explain(query: LogicalQuery): Promise<ExplainResult>;
   aggregate(query: AggregateQuery, options?: QueryExecutorOptions): AsyncIterable<RelationalRow>;
-  aggregateAll(
-    query: AggregateQuery,
-    options?: QueryExecutorOptions,
-  ): Promise<readonly RelationalRow[]>;
+  aggregateAll(query: AggregateQuery, options?: QueryExecutorOptions): Promise<readonly RelationalRow[]>;
   queryPage(query: LogicalQuery, options?: QueryExecutorOptions): Promise<QueryPage>;
-  queryPage(
-    query: LogicalQuery,
-    source: QueryOperator,
-    options?: QueryExecutorOptions,
-  ): Promise<QueryPage>;
-  queryPage(
-    query: LogicalQuery,
-    sourceOrOptions?: QueryOperator | QueryExecutorOptions,
-    explicitOptions?: QueryExecutorOptions,
-  ): Promise<QueryPage>;
-  explainMutation(
-    collection: string,
-    predicate: QueryPredicate,
-    operation?: "update" | "delete",
-    lock?: LockOptions,
-  ): import("packages/core/src/mutations/mutation-explain").MutationExplainResult;
-  updateOne(
-    collection: string,
-    predicate: QueryPredicate,
-    changes: DocumentRecord,
-    options?: MutationOptions,
-  ): Promise<MutationResult>;
-  updateMany(
-    collection: string,
-    predicate: QueryPredicate,
-    changes: DocumentRecord,
-    options?: MutationOptions,
-  ): Promise<MutationResult>;
-  deleteOne(
-    collection: string,
-    predicate: QueryPredicate,
-    options?: MutationOptions,
-  ): Promise<MutationResult>;
-  deleteMany(
-    collection: string,
-    predicate: QueryPredicate,
-    options?: MutationOptions,
-  ): Promise<MutationResult>;
-  updateBatch(
-    collection: string,
-    operations: BatchInput<BatchUpdate>,
-    options?: BatchMutationOptions,
-  ): Promise<MutationResult>;
-  deleteBatch(
-    collection: string,
-    operations: BatchInput<BatchDelete>,
-    options?: BatchMutationOptions,
-  ): Promise<MutationResult>;
-  updateByIds(
-    collection: string,
-    ids: BatchInput<PrimaryKeyValue>,
-    changes: DocumentRecord,
-    options?: BatchMutationOptions,
-  ): Promise<MutationResult>;
-  deleteByIds(
-    collection: string,
-    ids: BatchInput<PrimaryKeyValue>,
-    options?: BatchMutationOptions,
-  ): Promise<MutationResult>;
+  queryPage(query: LogicalQuery, source: QueryOperator, options?: QueryExecutorOptions): Promise<QueryPage>;
+  queryPage(query: LogicalQuery, sourceOrOptions?: QueryOperator | QueryExecutorOptions, explicitOptions?: QueryExecutorOptions): Promise<QueryPage>;
+  explainMutation(collection: string, predicate: QueryPredicate, operation?: "update" | "delete", lock?: LockOptions): import("C:/Users/Jo\u00E3oVentura/projects/duraxis/packages/core/src/mutations/mutation-explain").MutationExplainResult;
+  updateOne(collection: string, predicate: QueryPredicate, changes: DocumentRecord, options?: MutationOptions): Promise<MutationResult>;
+  updateMany(collection: string, predicate: QueryPredicate, changes: DocumentRecord, options?: MutationOptions): Promise<MutationResult>;
+  deleteOne(collection: string, predicate: QueryPredicate, options?: MutationOptions): Promise<MutationResult>;
+  deleteMany(collection: string, predicate: QueryPredicate, options?: MutationOptions): Promise<MutationResult>;
+  updateBatch(collection: string, operations: BatchInput<BatchUpdate>, options?: BatchMutationOptions): Promise<MutationResult>;
+  deleteBatch(collection: string, operations: BatchInput<BatchDelete>, options?: BatchMutationOptions): Promise<MutationResult>;
+  updateByIds(collection: string, ids: BatchInput<PrimaryKeyValue>, changes: DocumentRecord, options?: BatchMutationOptions): Promise<MutationResult>;
+  deleteByIds(collection: string, ids: BatchInput<PrimaryKeyValue>, options?: BatchMutationOptions): Promise<MutationResult>;
   insertDocument(collection: string, data: DocumentRecord): Promise<DocumentWriteResult>;
-  updateDocument(
-    collection: string,
-    id: PrimaryKeyValue,
-    changes: DocumentRecord,
-  ): Promise<DocumentWriteResult>;
+  updateDocument(collection: string, id: PrimaryKeyValue, changes: DocumentRecord): Promise<DocumentWriteResult>;
   upsertDocument(collection: string, data: DocumentRecord): Promise<DocumentWriteResult>;
   deleteDocument(collection: string, id: PrimaryKeyValue): Promise<void>;
-  [SCHEMA_TRANSFORMATION](
-    collection: string,
-    id: PrimaryKeyValue,
-    document: DocumentRecord,
-  ): Promise<void>;
+  [SCHEMA_TRANSFORMATION](collection: string, id: PrimaryKeyValue, document: DocumentRecord): Promise<void>;
   prepareSequencesForCommit(): Promise<void>;
   captureTimestamp(): Date;
   get dataGeneration(): string;
-  validateRebase(
-    snapshot: Snapshot,
-    advance?: boolean,
-    additionalKey?: string | readonly string[],
-  ): Promise<void>;
+  validateRebase(snapshot: Snapshot, advance?: boolean, additionalKey?: string | readonly string[]): Promise<void>;
   recordConcurrencyEvent(metric: keyof ConcurrencyMetrics, amount?: number): void;
   drainLocks(): Promise<void>;
   prepareForCommit(): PreparedTransaction;
@@ -3472,7 +2870,7 @@ class Transaction {
   abort(): void;
   rejectPublication(retry?: boolean): void;
   close(): void;
-  createMaterializationBudget<T>(): { add(value: T): void; close(): void };
+  createMaterializationBudget<T>(): { add(value: T): void; close(): void; };
 }
 ```
 
@@ -3482,8 +2880,8 @@ Application API. [Declaration](../../packages/core/src/concurrency/record-lock-m
 
 ```ts
 export enum TransactionConcurrency {
-  OPTIMISTIC = "optimistic",
-  PESSIMISTIC_WRITE = "pessimistic_write",
+    OPTIMISTIC = "optimistic",
+    PESSIMISTIC_WRITE = "pessimistic_write"
 }
 ```
 
@@ -3502,15 +2900,7 @@ class TransactionConflictError extends Error {
 Engine/extension or supporting type. [Declaration](../../packages/core/src/transactions/transaction.ts).
 
 ```ts
-export type TransactionState =
-  | "INITIALIZED"
-  | "ACQUIRING_LOCK"
-  | "ACTIVE"
-  | "PREPARING"
-  | "COMMITTING"
-  | "COMMITTED"
-  | "ABORTED"
-  | "UNKNOWN";
+export type TransactionState = "INITIALIZED" | "ACQUIRING_LOCK" | "ACTIVE" | "PREPARING" | "COMMITTING" | "COMMITTED" | "ABORTED" | "UNKNOWN";
 ```
 
 ## TransactionStateError
@@ -3529,15 +2919,15 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/resou
 
 ```ts
 export interface TraversalOptions {
-  readonly maxReferences?: number;
-  readonly maxReads?: number;
-  readonly maxReadBytes?: number;
-  readonly maxWorkingBytes?: number;
-  readonly maxObjectBytes?: number;
-  readonly maxDurationMs?: number;
-  readonly maxDepth?: number;
-  readonly maxErrors?: number;
-  readonly signal?: AbortSignal;
+    readonly maxReferences?: number;
+    readonly maxReads?: number;
+    readonly maxReadBytes?: number;
+    readonly maxWorkingBytes?: number;
+    readonly maxObjectBytes?: number;
+    readonly maxDurationMs?: number;
+    readonly maxDepth?: number;
+    readonly maxErrors?: number;
+    readonly signal?: AbortSignal;
 }
 ```
 
@@ -3612,11 +3002,7 @@ function validateConnectionName(name: string): string;
 Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
 
 ```ts
-function validateDocument(
-  schema: CollectionDefinition,
-  document: DocumentRecord,
-  limits?: Readonly<ResourceLimits>,
-): DocumentRecord;
+function validateDocument(schema: CollectionDefinition, document: DocumentRecord, limits?: Readonly<ResourceLimits>): DocumentRecord;
 ```
 
 ## validateGenerationRule
@@ -3632,10 +3018,7 @@ function validateGenerationRule(rule: GenerationRule, limits?: Readonly<Resource
 Engine/extension or supporting type. [Declaration](../../packages/core/src/generation/generated-value.ts).
 
 ```ts
-function validateJsonValue(
-  value: unknown,
-  limits?: Readonly<ResourceLimits>,
-): asserts value is JsonValue;
+function validateJsonValue(value: unknown, limits?: Readonly<ResourceLimits>): asserts value is JsonValue;
 ```
 
 ## validateQuery
@@ -3643,27 +3026,14 @@ function validateJsonValue(
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/validation/query-validator.ts).
 
 ```ts
-function validateQuery(
-  query: LogicalQuery,
-  catalog: ReadonlyMap<string, CollectionDefinition>,
-  limits?: { readonly maxPredicateDepth: number; readonly maxPredicateNodes: number },
-): CollectionDefinition;
+function validateQuery(query: LogicalQuery, catalog: ReadonlyMap<string, CollectionDefinition>, limits?: { readonly maxPredicateDepth: number; readonly maxPredicateNodes: number; }): CollectionDefinition;
 ```
 
 ## verifyOfflineRecovery
 
-Read-only administrative verification walks incremental inventory where supported and verifies
-every discovered database namespace, data/index integrity, history and durable outcomes. It neither
-acquires nor releases ownership. The caller must establish offline isolation and quiescence and
-await complete verification; resource limits and cancellation fail closed. JSON and segmented
-records retain their existing decoding and integrity checks.
-
 Engine/extension or supporting type. [Declaration](../../packages/core/src/recovery/offline-recovery.ts).
 
 ```ts
-function verifyOfflineRecovery(
-  storage: StorageDriver,
-  options?: Omit<DuraxisDatabaseOptions, "storage">,
-  signal?: AbortSignal,
-): Promise<void>;
+function verifyOfflineRecovery(storage: StorageDriver, options?: Omit<DuraxisDatabaseOptions, "storage">, signal?: AbortSignal): Promise<void>;
 ```
+
