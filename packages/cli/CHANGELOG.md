@@ -2,6 +2,12 @@
 
 Entries below preserve historical release notes, including initial-publication assessments. Current maturity and maintenance are governed by the [stability contract](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/reference/stability.md) and [release policy](https://github.com/Joaopdiasventura/Duraxis/blob/main/docs/contributing/release-policy.md).
 
+## 1.0.6
+
+### Patch Changes
+
+- 8ccba77: Enforce SemVer prerelease tuple matching and exclusive upper bounds in CLI dependency range checks so breaking prereleases do not match caret, tilde, or partial ranges.
+
 ## 1.0.5
 
 ### Patch Changes
