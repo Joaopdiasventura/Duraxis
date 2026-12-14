@@ -21,7 +21,6 @@ export interface OwnershipLease extends OwnershipLock {
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const sequence = /^[1-9][0-9]{0,77}$/;
-
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
@@ -70,30 +69,6 @@ function validate(value: unknown, lease: boolean): asserts value is OwnershipLoc
       !["active", "revoked"].includes(record.state as string))
   )
     throw new Error("Invalid transaction lease");
-}
-
-function encodeOwnership(value: OwnershipLock | OwnershipLease, lease: boolean): Uint8Array {
-  return encoder.encode(
-    JSON.stringify({
-      ...value,
-      identity: lease ? "duraxis.stable.lease" : "duraxis.stable.lock",
-      format: 1,
-    }),
-  );
-}
-
-function decodeOwnership(bytes: Uint8Array, lease: boolean): unknown {
-  const { identity, format, ...value } = JSON.parse(decoder.decode(bytes));
-
-  if (
-    !identity ||
-    !format ||
-    format !== 1 ||
-    identity !== (lease ? "duraxis.stable.lease" : "duraxis.stable.lock")
-  )
-    throw new Error("Unsupported ownership record format");
-
-  return value;
 }
 
 export class OwnershipTables {
@@ -151,7 +126,7 @@ export class OwnershipTables {
   }
 
   private root(root: string | null): void {
-    if (root !== null) this.keys.validateIndexNodeKey(root);
+    if (root !== null) this.keys.physical.references.validateIndexNodeKey(root);
   }
 
   public async lock(root: string | null, resource: string): Promise<OwnershipLock | null> {
@@ -162,7 +137,7 @@ export class OwnershipTables {
     if (!bytes) return null;
     if (bytes.byteLength > 1024) throw new Error("Oversized lock entry");
 
-    const result: unknown = decodeOwnership(bytes, false);
+    const result: unknown = this.keys.physical.metadata.decodeOwnership(bytes, false);
 
     validate(result, false);
 
@@ -177,7 +152,7 @@ export class OwnershipTables {
 
     if (bytes.byteLength > 1024) throw new Error("Oversized lease entry");
 
-    const result: unknown = decodeOwnership(bytes, true);
+    const result: unknown = this.keys.physical.metadata.decodeOwnership(bytes, true);
 
     validate(result, true);
 
@@ -196,7 +171,11 @@ export class OwnershipTables {
     validate(value, false);
 
     return this.tree.batch(root, [
-      { type: "put", key: this.key(resource, false), value: encodeOwnership(value, false) },
+      {
+        type: "put",
+        key: this.key(resource, false),
+        value: this.keys.physical.metadata.encodeOwnership(value, false),
+      },
     ]);
   }
 
@@ -209,7 +188,7 @@ export class OwnershipTables {
       {
         type: "put",
         key: this.key(value.ownerId, true),
-        value: encodeOwnership(value, true),
+        value: this.keys.physical.metadata.encodeOwnership(value, true),
       },
     ]);
   }
@@ -223,7 +202,7 @@ export class OwnershipTables {
 
     validate(value, false);
 
-    const bytes = encodeOwnership(value, false);
+    const bytes = this.keys.physical.metadata.encodeOwnership(value, false);
 
     return this.tree.batch(
       root,
@@ -244,7 +223,7 @@ export class OwnershipTables {
         return {
           type: "put",
           key: this.key(value.ownerId, true),
-          value: encodeOwnership(value, true),
+          value: this.keys.physical.metadata.encodeOwnership(value, true),
         };
       }),
     );
@@ -259,7 +238,7 @@ export class OwnershipTables {
       if (++count > 10000) throw new Error("Ownership maintenance scan limit exceeded");
       if (entry.value.byteLength > 1024) throw new Error("Oversized lease entry");
 
-      const value: unknown = decodeOwnership(entry.value, true);
+      const value: unknown = this.keys.physical.metadata.decodeOwnership(entry.value, true);
 
       validate(value, true);
 
@@ -296,7 +275,7 @@ export class OwnershipTables {
 
       this.key(key, lease);
 
-      const value: unknown = decodeOwnership(entry.value, lease);
+      const value: unknown = this.keys.physical.metadata.decodeOwnership(entry.value, lease);
 
       validate(value, lease);
 

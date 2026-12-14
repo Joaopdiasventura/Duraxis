@@ -1,3 +1,4 @@
+import type { RecordStorageStrategy } from "../physical/physical-storage-strategy.js";
 import {
   ResourceExhaustedError,
   estimateBytes,
@@ -17,7 +18,6 @@ import { prefixSuccessor } from "../indexes/index-key.js";
 import type { StorageDriver } from "@duraxis/storage";
 import {
   RECORD_PREFIX,
-  decodeDocument,
   encodeDocument,
   fieldDefinition,
   indexFields,
@@ -58,6 +58,7 @@ interface IncomingForeignKey {
 
 export class ForeignKeyManager {
   readonly #primary: PrimaryIndex;
+  readonly #records: RecordStorageStrategy;
   readonly #secondary: SecondaryIndexManager;
 
   public constructor(
@@ -65,6 +66,7 @@ export class ForeignKeyManager {
     keys = new StorageKeyManager(),
     nodes?: BPlusTreeNodeIO,
   ) {
+    this.#records = keys.physical.records;
     this.#primary = new PrimaryIndex(storage, keys, nodes);
     this.#secondary = new SecondaryIndexManager(storage, keys, nodes);
   }
@@ -201,7 +203,7 @@ export class ForeignKeyManager {
       if (!schema)
         throw new InvalidForeignKeyDefinitionError(`Unknown collection: ${parsed.collection}`);
 
-      const document = decodeDocument(operation.data);
+      const document = this.#records.decode(operation.data);
 
       await this.validateReferences(snapshot, writes, schema, document);
     }
@@ -379,7 +381,7 @@ export class ForeignKeyManager {
           const parsed = parseRecordKey(entry.key)!;
 
           if (
-            decodeDocument(await this.#primary.readObject(entry.ref, { document: true }))[
+            this.#records.decode(await this.#primary.readObject(entry.ref, { document: true }))[
               relation.foreignKey.field
             ] === (parentId instanceof Date ? parentId.toISOString() : parentId)
           )
@@ -394,7 +396,7 @@ export class ForeignKeyManager {
 
         if (operation.type == "delete") result.delete(primaryIdentity(parsed.id));
         else if (
-          decodeDocument(operation.data)[relation.foreignKey.field] ===
+          this.#records.decode(operation.data)[relation.foreignKey.field] ===
           (parentId instanceof Date ? parentId.toISOString() : parentId)
         )
           remember(parsed.id);
@@ -425,9 +427,9 @@ export class ForeignKeyManager {
     const key = recordKey(collection, id);
     const pending = writes.get(key);
 
-    if (pending) return pending.type == "delete" ? null : decodeDocument(pending.data);
+    if (pending) return pending.type == "delete" ? null : this.#records.decode(pending.data);
 
     const stored = await this.#primary.read(snapshot.manifest, key);
-    return stored == null ? null : decodeDocument(stored);
+    return stored == null ? null : this.#records.decode(stored);
   }
 }

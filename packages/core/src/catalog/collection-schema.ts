@@ -1,5 +1,5 @@
 import { types } from "node:util";
-import { isSegmentedRecord, decodeSegmentedRecord } from "./segmented-record.js";
+import { decodeClassicDocument } from "../physical/classic-record-storage.js";
 import { serializeJson } from "../resources/json-serialization.js";
 import {
   DEFAULT_RESOURCE_LIMITS,
@@ -599,14 +599,7 @@ export function measureDocumentEncoding(
 }
 
 export function decodeDocument(bytes: Uint8Array, maxBytes = Infinity): DocumentRecord {
-  if (isSegmentedRecord(bytes)) return decodeSegmentedRecord(bytes, maxBytes);
-  if (bytes.byteLength > maxBytes) throw new ResourceExhaustedError("documentBytes", maxBytes);
-  const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-
-  if (!parsed || typeof parsed != "object" || Array.isArray(parsed))
-    throw new Error("Invalid stored document");
-
-  return parsed as DocumentRecord;
+  return decodeClassicDocument(bytes, maxBytes);
 }
 
 export function indexedValue(

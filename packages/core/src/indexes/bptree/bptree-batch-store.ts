@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 
 import type { BPlusTreeNode, BPlusTreeNodeIO, NodeId } from "./bptree-node.js";
 
-import { encodeNode } from "./bptree-codec.js";
+import { bindIndexStorage, indexStorage } from "../../physical/index-storage.js";
 import { estimateBytes, type ResourceReservation } from "../../resources/resource-manager.js";
 
 export class BPlusTreeBatchStore implements BPlusTreeNodeIO {
@@ -14,6 +14,7 @@ export class BPlusTreeBatchStore implements BPlusTreeNodeIO {
   private bytes = 0;
 
   public constructor(private readonly backing: BPlusTreeNodeIO) {
+    bindIndexStorage(this, indexStorage(backing));
     this.reservation = backing.resources?.reserve({});
   }
 
@@ -36,7 +37,7 @@ export class BPlusTreeBatchStore implements BPlusTreeNodeIO {
   }
 
   public async write(node: BPlusTreeNode): Promise<NodeId> {
-    const clone = JSON.parse(Buffer.from(encodeNode(node)).toString("utf8")) as BPlusTreeNode;
+    const clone = indexStorage(this).pages.cloneForStaging(node);
     const id = `${this.prefix}${randomUUID()}`;
     const size = estimateBytes(clone) + id.length * 2 + 128;
 

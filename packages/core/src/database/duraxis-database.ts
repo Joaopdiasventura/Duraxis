@@ -19,7 +19,7 @@ import {
   type LockOptions,
   TransactionOwnership,
 } from "../concurrency/record-lock-manager.js";
-import { encodeControlHead, decodeControlHead } from "../commit/manifest.js";
+
 import { PrimaryKeyCodec, type PrimaryKeyValue } from "../generation/primary-key.js";
 import type { CursorKeyring } from "../query/model/cursor.js";
 import { storageCoordination } from "../gc/storage-coordination.js";
@@ -38,14 +38,7 @@ import { StorageError, type StorageDriver } from "@duraxis/storage";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { QueryPredicate } from "../query/model/query.js";
 
-import {
-  decodeManifest,
-  emptyManifest,
-  encodeManifest,
-  type Manifest,
-  type Snapshot,
-} from "../commit/manifest.js";
-import { encodeCommitRecord } from "../commit/commit-record.js";
+import { emptyManifest, type Manifest, type Snapshot } from "../commit/manifest.js";
 
 import { CommitCoordinator } from "../commit/commit-coordinator.js";
 import {
@@ -263,6 +256,7 @@ export class DuraxisDatabase {
       options.optimizer,
       this.resources,
       options.storage.capabilities?.costProfile,
+      () => this.keys.physical.metadata,
     );
     this.maintenanceReservation = this.resources.reserve({
       workingBytes: this.queryPlanning.options.statistics.autoAnalyze ? 65536 : 0,
@@ -1002,10 +996,12 @@ export class DuraxisDatabase {
               return await enqueue(async () => {
                 const loaded = await locks.load();
 
-                const schema = decodeManifest(
-                  encodeControlHead(loaded.head, this.keys),
-                  this.keys,
-                ).catalog.get(collection);
+                const schema = this.keys.physical.metadata
+                  .decodeManifest(
+                    this.keys.physical.metadata.encodeControlHead(loaded.head, this.keys),
+                    this.keys,
+                  )
+                  .catalog.get(collection);
 
                 if (!schema) throw new Error(`Unknown collection: ${collection}`);
 
@@ -1329,7 +1325,7 @@ export class DuraxisDatabase {
 
       if (!bytes) return false;
 
-      const entries = JSON.parse(new TextDecoder().decode(bytes)) as Record<
+      const entries = this.keys.physical.metadata.decodeIdempotency(bytes) as Record<
         string,
         { id: string; expires: number }
       >;
@@ -1361,7 +1357,7 @@ export class DuraxisDatabase {
         const bytes = await tx.getMetadata("idempotency");
 
         const ledger = bytes
-          ? (JSON.parse(new TextDecoder().decode(bytes)) as Record<
+          ? (this.keys.physical.metadata.decodeIdempotency(bytes) as Record<
               string,
               { id: string; expires: number }
             >)
@@ -1388,7 +1384,7 @@ export class DuraxisDatabase {
           enumerable: true,
         });
 
-        tx.putMetadata("idempotency", new TextEncoder().encode(JSON.stringify(live)));
+        tx.putMetadata("idempotency", this.keys.physical.metadata.encodeIdempotency(live));
 
         return { applied: true, transactionId: tx.id, result };
       });
@@ -1404,7 +1400,7 @@ export class DuraxisDatabase {
 
         if (!bytes) return undefined;
 
-        const ledger = JSON.parse(new TextDecoder().decode(bytes)) as Record<
+        const ledger = this.keys.physical.metadata.decodeIdempotency(bytes) as Record<
           string,
           { id: string; expires: number }
         >;
@@ -2324,8 +2320,8 @@ export class DuraxisDatabase {
       budget = new TraversalBudget(owner.storage, options, owner.scope);
 
       const stored = await budget.storage.get(this.keys.manifestKey);
-      const head = decodeControlHead(
-        stored?.data ?? encodeManifest(emptyManifest(), this.keys),
+      const head = this.keys.physical.metadata.decodeControlHead(
+        stored?.data ?? this.keys.physical.metadata.encodeManifest(emptyManifest(), this.keys),
         this.keys,
       );
 
@@ -2434,9 +2430,13 @@ export class DuraxisDatabase {
       if (await locks.tables.hasActiveLease(control.head.leaseRoot))
         throw new Error("Checkpoint requires distributed ownership maintenance");
 
-      const recordBytes = encodeCommitRecord({ format: 1, transactionId, previous: null });
+      const recordBytes = this.keys.physical.metadata.encodeCommitRecord({
+        format: 1,
+        transactionId,
+        previous: null,
+      });
 
-      const commitHead = this.keys.commitKey(transactionId, recordBytes);
+      const commitHead = this.keys.physical.references.commitKey(transactionId, recordBytes);
 
       const record = await this.storage.put(commitHead, recordBytes, {
         condition: { type: "if-absent" },
@@ -2469,7 +2469,10 @@ export class DuraxisDatabase {
           {
             ...control.head,
             controlRevision: randomUUID(),
-            manifest: decodeControlHead(encodeManifest(manifest, this.keys), this.keys).manifest,
+            manifest: this.keys.physical.metadata.decodeControlHead(
+              this.keys.physical.metadata.encodeManifest(manifest, this.keys),
+              this.keys,
+            ).manifest,
             dataGeneration: manifest.transactionId,
             outcomeRoot,
           },
@@ -2525,7 +2528,7 @@ export class DuraxisDatabase {
           await primary.readObject(ref);
           objectsCount++;
         } else {
-          this.keys.validateIndexNodeKey(ref);
+          this.keys.physical.references.validateIndexNodeKey(ref);
           await nodes.read(ref);
           nodesCount++;
         }
@@ -2757,7 +2760,10 @@ export class DuraxisDatabase {
         initialSnapshot ??
         (stored == null
           ? { manifest: emptyManifest(), storageVersion: null }
-          : { manifest: decodeManifest(stored.data, this.keys), storageVersion: stored.version });
+          : {
+              manifest: this.keys.physical.metadata.decodeManifest(stored.data, this.keys),
+              storageVersion: stored.version,
+            });
 
       scope.reserve({
         workingBytes:
@@ -2876,7 +2882,7 @@ export class DuraxisDatabase {
           storageVersion: null,
         }
       : {
-          manifest: decodeManifest(stored.data, this.keys),
+          manifest: this.keys.physical.metadata.decodeManifest(stored.data, this.keys),
           storageVersion: stored.version,
         };
   }

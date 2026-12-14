@@ -1,12 +1,9 @@
+import { createPhysicalStorageStrategy } from "../physical/create-physical-storage-strategy.js";
+import type { PhysicalStorageStrategy } from "../physical/physical-storage-strategy.js";
 import { randomUUID } from "node:crypto";
 import { assertStorageKey } from "@duraxis/storage";
 
 import { assertDigest, sha256 } from "../integrity/integrity.js";
-import {
-  isSegmentedRecord,
-  decodeRecordDirectory,
-  MAX_RECORD_DIRECTORY_BYTES,
-} from "../catalog/segmented-record.js";
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 
@@ -15,6 +12,7 @@ function escapeRegex(value: string): string {
 }
 
 export class StorageKeyManager {
+  public readonly physical: PhysicalStorageStrategy;
   public readonly namespace: string;
   public readonly manifestKey: string;
   public readonly statisticsKey: string;
@@ -50,6 +48,8 @@ export class StorageKeyManager {
     );
 
     this.commitPattern = new RegExp(`^${escapeRegex(this.commitPrefix)}(${UUID})-([a-f0-9]{64})$`);
+    this.physical = createPhysicalStorageStrategy(this);
+
     Object.freeze(this);
   }
 
@@ -69,11 +69,14 @@ export class StorageKeyManager {
     const key = `${this.objectPrefix}${randomUUID()}-${sha256(data)}`;
 
     if (!segmented) return key;
-    if (!isSegmentedRecord(data)) throw new Error("Invalid segmented object encoding");
 
-    const length = new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(8, false);
+    if (!this.physical.records.isSegmented(data))
+      throw new Error("Invalid segmented object encoding");
 
-    decodeRecordDirectory(data.subarray(0, length));
+    const length = this.physical.records.directoryByteLength(data);
+
+    this.physical.records.decodeDirectory(data.subarray(0, length));
+
     return `${key}~${length}~${data.byteLength}~${sha256(data.subarray(0, length))}`;
   }
 
@@ -91,7 +94,10 @@ export class StorageKeyManager {
 
     const directoryBytes = Number(match[3]);
 
-    if (directoryBytes < 16 || directoryBytes > MAX_RECORD_DIRECTORY_BYTES)
+    if (
+      directoryBytes < this.physical.records.headerBytes ||
+      directoryBytes > this.physical.records.maxDirectoryBytes
+    )
       throw new Error("Invalid segmented reference directory size");
 
     const recordBytes = Number(match[4]);
@@ -136,7 +142,9 @@ export class StorageKeyManager {
 
       assertDigest(data.subarray(0, reference.directoryBytes), reference.directoryDigest);
 
-      const directory = decodeRecordDirectory(data.subarray(0, reference.directoryBytes));
+      const directory = this.physical.records.decodeDirectory(
+        data.subarray(0, reference.directoryBytes),
+      );
 
       if (data.byteLength !== directory.directoryBytes + directory.payloadBytes)
         throw new Error("Segmented record size mismatch");

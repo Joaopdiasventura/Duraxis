@@ -1,5 +1,5 @@
 import { publishControlHead } from "./publish-control-head.js";
-import { encodeSegmentedRecord, MAX_RECORD_DIRECTORY_BYTES } from "../catalog/segmented-record.js";
+
 import { OutcomeTable } from "../recovery/outcome-table.js";
 import { normalizeColumnValue, jsonValuesEqual } from "../generation/generated-value.js";
 import type { BPlusTreeNodeIO } from "../indexes/bptree/bptree-node.js";
@@ -14,7 +14,7 @@ import { randomUUID } from "node:crypto";
 import { RecordLockManager } from "../concurrency/record-lock-manager.js";
 import { parseRecordKey } from "../catalog/collection-schema.js";
 import type { CollectionDefinition } from "../catalog/collection-schema.js";
-import { decodeControlHead, type AtomicControlHead } from "./manifest.js";
+import { type AtomicControlHead } from "./manifest.js";
 import { primaryColumn, primaryType } from "../catalog/collection-schema.js";
 import { PreparedWrites } from "../resources/prepared-writes.js";
 import { coordinateCommit } from "../gc/storage-coordination.js";
@@ -23,9 +23,8 @@ import { recordKey, validateDocument } from "../catalog/collection-schema.js";
 
 import type { StorageDriver } from "@duraxis/storage";
 
-import { decodeManifest, emptyManifest, encodeManifest, type Manifest } from "./manifest.js";
+import { emptyManifest, type Manifest } from "./manifest.js";
 
-import { encodeCommitRecord } from "./commit-record.js";
 import { Transaction } from "../transactions/transaction.js";
 import { TransactionConflictError } from "../errors/transaction-conflict.error.js";
 import { CommitOutcomeUnknownError } from "../errors/commit-outcome-unknown.error.js";
@@ -94,9 +93,13 @@ export class CommitCoordinator {
               if (transaction.hasChanges || transaction.ownership) {
                 const current = await this.storage.get(this.keys.manifestKey);
 
-                control = current ? decodeControlHead(current.data, this.keys) : undefined;
+                control = current
+                  ? this.keys.physical.metadata.decodeControlHead(current.data, this.keys)
+                  : undefined;
                 await transaction.validateRebase({
-                  manifest: current ? decodeManifest(current.data, this.keys) : emptyManifest(),
+                  manifest: current
+                    ? this.keys.physical.metadata.decodeManifest(current.data, this.keys)
+                    : emptyManifest(),
                   storageVersion: current?.version ?? null,
                 });
               }
@@ -317,14 +320,15 @@ export class CommitCoordinator {
         if (!ref) {
           const buffer = segmented
             ? transaction.resources.reserve({
-                workingBytes: operation.data.byteLength * 8 + MAX_RECORD_DIRECTORY_BYTES * 4,
+                workingBytes:
+                  operation.data.byteLength * 8 + this.keys.physical.records.maxDirectoryBytes * 4,
               })
             : undefined;
 
           try {
-            const data = segmented ? encodeSegmentedRecord(operation.data) : operation.data;
+            const data = this.keys.physical.records.encodeForStorage(operation.data, segmented);
             buffer?.resize({ workingBytes: data.byteLength * 2 });
-            ref = this.keys.objectKey(data, segmented);
+            ref = this.keys.physical.references.objectKey(data, segmented);
 
             const written = await this.storage.put(ref, data, {
               condition: { type: "if-absent" },
@@ -358,13 +362,13 @@ export class CommitCoordinator {
         cache.scope,
       );
 
-      const commitBytes = encodeCommitRecord({
+      const commitBytes = this.keys.physical.metadata.encodeCommitRecord({
         format: 1,
         transactionId,
         previous: prepared.snapshot.manifest.commitHead,
       });
 
-      const commitKey = this.keys.commitKey(transactionId, commitBytes);
+      const commitKey = this.keys.physical.references.commitKey(transactionId, commitBytes);
 
       const record = await this.storage.put(commitKey, commitBytes, {
         condition: { type: "if-absent" },
@@ -445,7 +449,10 @@ export class CommitCoordinator {
     expectedVersion: string | null,
     locks: RecordLockManager,
   ): Promise<void> {
-    const dataHead = decodeControlHead(encodeManifest(manifest, this.keys), this.keys);
+    const dataHead = this.keys.physical.metadata.decodeControlHead(
+      this.keys.physical.metadata.encodeManifest(manifest, this.keys),
+      this.keys,
+    );
 
     let nextControl = control
       ? {

@@ -39,7 +39,7 @@ import {
   captureDocumentInput,
   validateJsonValue,
 } from "../generation/generated-value.js";
-import { primaryColumn, primaryType } from "../catalog/collection-schema.js";
+import { primaryColumn, primaryType, validateCollection } from "../catalog/collection-schema.js";
 import type { CursorKeyring } from "../query/model/cursor.js";
 import { randomUUID } from "node:crypto";
 import {
@@ -63,7 +63,6 @@ import {
   RECORD_PREFIX,
   collectionDefaultWorkingBytes,
   collectionSchemaSignature,
-  validateCollection,
   validateCollectionList,
   normalizeOwnedDocument,
   encodeOwnedDocument,
@@ -73,7 +72,6 @@ import {
   recordKey,
   parseRecordKey,
   encodeDocument,
-  decodeDocument,
   indexedValue,
   type CollectionDefinition,
   type SecondaryIndexDefinition,
@@ -297,7 +295,8 @@ export class Transaction {
 
     this.resources.reserve({ transactions: 1 });
     this.queryPlanning =
-      runtimeHooks.queryPlanning ?? new QueryPlanningService(undefined, this.resources);
+      runtimeHooks.queryPlanning ??
+      new QueryPlanningService(undefined, this.resources, undefined, () => keys.physical.metadata);
     this.resources.reserve({
       workingBytes: estimateBytes(
         [...snapshot.manifest.catalog],
@@ -558,7 +557,9 @@ export class Transaction {
 
     const value = await this.get(recordKey(collection, id));
 
-    return value == null ? null : decodeDocument(value, this.limits.maxDocumentBytes);
+    return value == null
+      ? null
+      : this.keys.physical.records.decode(value, this.limits.maxDocumentBytes);
   }
 
   public static async selectProtected(
@@ -1583,7 +1584,7 @@ export class Transaction {
             workingBytes: inputBytes * 4 + raw.byteLength * 16 + this.limits.maxDocumentDepth * 128,
           });
 
-          previous = decodeDocument(raw, this.limits.maxDocumentBytes);
+          previous = this.keys.physical.records.decode(raw, this.limits.maxDocumentBytes);
         }
       }
 
@@ -1718,9 +1719,7 @@ export class Transaction {
     if (raw && raw.byteLength > this.limits.maxDocumentBytes)
       throw new ResourceExhaustedError("documentBytes", this.limits.maxDocumentBytes);
 
-    const sequences: unknown = raw
-      ? JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw))
-      : {};
+    const sequences: unknown = raw ? this.keys.physical.metadata.decodeSequences(raw) : {};
 
     if (
       !sequences ||

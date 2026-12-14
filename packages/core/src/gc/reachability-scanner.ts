@@ -1,6 +1,6 @@
 import { TraversalBudget, type TraversalOptions } from "../resources/traversal-budget.js";
 import type { StorageDriver } from "@duraxis/storage";
-import { decodeControlHead } from "../commit/manifest.js";
+
 import type { Snapshot } from "../commit/manifest.js";
 import { StorageKeyManager } from "../security/storage-key-manager.js";
 import { BPlusTreeNodeStore } from "../indexes/bptree/bptree-node-store.js";
@@ -68,7 +68,7 @@ export class ManifestReachabilityScanner implements ReachabilityScanner {
 
         if (reachable.has(ref)) return;
 
-        this.keys.validateIndexNodeKey(ref);
+        this.keys.physical.references.validateIndexNodeKey(ref);
         add(ref, depth);
         path.add(ref);
 
@@ -90,7 +90,7 @@ export class ManifestReachabilityScanner implements ReachabilityScanner {
       const control = await budget.storage.get(this.keys.manifestKey);
 
       if (control) {
-        const head = decodeControlHead(control.data, this.keys);
+        const head = this.keys.physical.metadata.decodeControlHead(control.data, this.keys);
 
         if (head.lockRoot) await visit(head.lockRoot, 0);
         if (head.leaseRoot) await visit(head.leaseRoot, 0);

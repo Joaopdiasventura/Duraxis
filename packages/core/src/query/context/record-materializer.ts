@@ -1,11 +1,7 @@
 import type { StorageDriver } from "@duraxis/storage";
 import { assertDigest } from "../../integrity/integrity.js";
-import { decodeDocument, type DocumentRecord } from "../../catalog/collection-schema.js";
-import {
-  decodeRecordDirectory,
-  type RecordDirectory,
-  type FieldSegment,
-} from "../../catalog/segmented-record.js";
+import { type DocumentRecord } from "../../catalog/collection-schema.js";
+import { type RecordDirectory, type FieldSegment } from "../../catalog/segmented-record.js";
 import type { StorageKeyManager } from "../../security/storage-key-manager.js";
 import {
   estimateBytes,
@@ -60,7 +56,7 @@ export class RecordMaterializer {
 
       if (fallback) context.metrics.materializationFallbacks++;
 
-      const document = decodeDocument(await full(), context.limits.maxDocumentBytes);
+      const document = keys.physical.records.decode(await full(), context.limits.maxDocumentBytes);
 
       context.metrics.fieldsDecoded += Object.keys(document).length;
       context.metrics.lastMaterializationReason = reason;
@@ -68,7 +64,7 @@ export class RecordMaterializer {
       return document;
     };
 
-    const reference = keys.segmentedReference(ref);
+    const reference = keys.physical.references.segmentedReference(ref);
 
     if (
       !fields ||
@@ -147,7 +143,7 @@ export class RecordMaterializer {
 
         assertDigest(head.data, reference.directoryDigest);
 
-        directory = decodeRecordDirectory(head.data);
+        directory = keys.physical.records.decodeDirectory(head.data);
         version = head.version;
 
         if (
@@ -187,7 +183,7 @@ export class RecordMaterializer {
       const selected = directory.fields.filter((f) => wanted.has(f.field));
 
       let ranges: SegmentRange[] = selected.map((f) => ({
-        offset: directory.directoryBytes + f.offset,
+        offset: keys.physical.records.fieldOffset(directory, f),
         length: f.length,
         fields: [f],
       }));
@@ -257,7 +253,7 @@ export class RecordMaterializer {
             { offset: range.offset, length: range.length },
             {
               segments: range.fields.map((f) => ({
-                offset: directory.directoryBytes + f.offset - range.offset,
+                offset: keys.physical.records.fieldOffset(directory, f) - range.offset,
                 length: f.length,
                 digest: f.digest,
               })),
@@ -283,13 +279,11 @@ export class RecordMaterializer {
             range.length - range.fields.reduce((n, f) => n + f.length, 0);
 
           for (const field of range.fields) {
-            const offset = directory.directoryBytes + field.offset - range.offset;
+            const offset = keys.physical.records.fieldOffset(directory, field) - range.offset;
             const data = read.data.subarray(offset, offset + field.length);
 
-            assertDigest(data, field.digest);
-
             Object.defineProperty(result, field.field, {
-              value: JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(data)),
+              value: keys.physical.records.decodeField(data, field.digest),
               enumerable: true,
               writable: true,
               configurable: true,

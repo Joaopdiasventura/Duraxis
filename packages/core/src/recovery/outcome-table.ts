@@ -8,7 +8,6 @@ import type { StorageKeyManager } from "../security/storage-key-manager.js";
 export type DurableOutcome = "committed" | "not_committed" | "unknown";
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder("utf-8", { fatal: true });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 export function assertTransactionId(id: string): void {
@@ -18,7 +17,12 @@ export function assertTransactionId(id: string): void {
 export class OutcomeTable {
   private readonly cache: BPlusTreeNodeCache;
   private readonly tree: BPlusTree;
-  public constructor(storage: StorageDriver, keys: StorageKeyManager, resources?: ResourceScope) {
+
+  public constructor(
+    storage: StorageDriver,
+    private readonly keys: StorageKeyManager,
+    resources?: ResourceScope,
+  ) {
     this.cache = new BPlusTreeNodeCache(
       new BPlusTreeNodeStore(storage, keys),
       64,
@@ -43,7 +47,7 @@ export class OutcomeTable {
         return {
           type: "put" as const,
           key: encoder.encode(id),
-          value: encoder.encode(`duraxis.stable.outcome:1|${status}|${id}`),
+          value: this.keys.physical.metadata.encodeOutcome(id, status),
         };
       }),
     );
@@ -56,12 +60,7 @@ export class OutcomeTable {
 
     if (!value) return "unknown";
 
-    const result = decoder.decode(value);
-
-    if (result === `duraxis.stable.outcome:1|committed|${id}`) return "committed";
-    if (result === `duraxis.stable.outcome:1|not_committed|${id}`) return "not_committed";
-
-    throw new Error("Transaction outcome identity mismatch");
+    return this.keys.physical.metadata.decodeOutcome(value, id);
   }
 
   public dispose(): void {

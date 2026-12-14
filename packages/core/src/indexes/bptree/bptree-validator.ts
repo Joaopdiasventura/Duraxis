@@ -1,5 +1,5 @@
 import type { BPlusTreeNodeIO, EncodedKey, NodeId } from "./bptree-node.js";
-import { MAX_NODE_BYTES, nodeSize } from "./bptree-codec.js";
+import { indexStorage } from "../../physical/index-storage.js";
 import {
   ResourceExhaustedError,
   estimateBytes,
@@ -35,7 +35,11 @@ export class BPlusTreeValidator {
     if (!Number.isSafeInteger(maxKeys) || maxKeys < 3 || maxKeys > 4096)
       throw new Error("Invalid B+tree maximum key count");
 
-    if (!Number.isSafeInteger(maxNodeBytes) || maxNodeBytes < 2048 || maxNodeBytes > MAX_NODE_BYTES)
+    if (
+      !Number.isSafeInteger(maxNodeBytes) ||
+      maxNodeBytes < 2048 ||
+      maxNodeBytes > indexStorage(this.nodes).pages.maxBytes
+    )
       throw new Error("Invalid B+tree page byte limit");
   }
 
@@ -83,8 +87,12 @@ export class BPlusTreeValidator {
 
       try {
         node = await budget.readOperation(
-          () => this.nodes.read(ref, { signal: budget.signal, maxBytes: MAX_NODE_BYTES }),
-          MAX_NODE_BYTES * 3,
+          () =>
+            this.nodes.read(ref, {
+              signal: budget.signal,
+              maxBytes: indexStorage(this.nodes).pages.maxBytes,
+            }),
+          indexStorage(this.nodes).pages.maxBytes * 3,
           false,
         );
       } catch (cause) {
@@ -98,7 +106,7 @@ export class BPlusTreeValidator {
       let size;
 
       try {
-        size = nodeSize(node);
+        size = indexStorage(this.nodes).pages.measure(node);
       } catch (cause) {
         error(`Invalid page ${ref}: ${String(cause).slice(0, 1024)}`);
         return null;
@@ -201,12 +209,16 @@ export class BPlusTreeValidator {
       found.add(ref);
 
       const node = await budget.readOperation(
-        () => this.nodes.read(ref, { signal: budget.signal, maxBytes: MAX_NODE_BYTES }),
-        MAX_NODE_BYTES * 3,
+        () =>
+          this.nodes.read(ref, {
+            signal: budget.signal,
+            maxBytes: indexStorage(this.nodes).pages.maxBytes,
+          }),
+        indexStorage(this.nodes).pages.maxBytes * 3,
         false,
       );
 
-      budget.consumeBytes(nodeSize(node));
+      budget.consumeBytes(indexStorage(this.nodes).pages.measure(node));
 
       const retained = budget.resources.reserve({ workingBytes: estimateBytes(node) });
 

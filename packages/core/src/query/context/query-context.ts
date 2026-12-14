@@ -25,7 +25,6 @@ import { StorageError, type StorageDriver } from "@duraxis/storage";
 import type { Snapshot } from "../../commit/manifest.js";
 import {
   RECORD_PREFIX,
-  decodeDocument,
   indexFields,
   fieldDefinition,
   primaryType,
@@ -761,7 +760,7 @@ export class QueryContext {
     available?: DocumentRecord,
     alias?: string,
   ): Promise<DocumentRecord> {
-    const reference = this.keys.segmentedReference(ref);
+    const reference = this.keys.physical.references.segmentedReference(ref);
 
     const full = () =>
       this.primary.readObject(ref, {
@@ -812,7 +811,7 @@ export class QueryContext {
 
     this.metrics.fullDocumentReads++;
 
-    const result = decodeDocument(await full(), this.limits.maxDocumentBytes);
+    const result = this.keys.physical.records.decode(await full(), this.limits.maxDocumentBytes);
 
     this.metrics.fieldsDecoded += Object.keys(result).length;
     this.metrics.lastMaterializationReason = "complete read selected by execution plan";
@@ -835,7 +834,7 @@ export class QueryContext {
     if (pending)
       return pending.type == "delete"
         ? null
-        : decodeDocument(pending.data, this.limits.maxDocumentBytes);
+        : this.keys.physical.records.decode(pending.data, this.limits.maxDocumentBytes);
 
     this.metrics.primaryLookups++;
     this.metrics.documentsRetrieved++;
@@ -872,7 +871,9 @@ export class QueryContext {
         else if (pending.type === "put")
           yield {
             id: parseRecordKey(key)!.id,
-            document: keysOnly ? {} : decodeDocument(pending.data, this.limits.maxDocumentBytes),
+            document: keysOnly
+              ? {}
+              : this.keys.physical.records.decode(pending.data, this.limits.maxDocumentBytes),
           };
       }
 
@@ -1114,7 +1115,10 @@ export class QueryContext {
 
         if (write.type !== "put") continue;
 
-        const document = decodeDocument(write.data, this.limits.maxDocumentBytes);
+        const document = this.keys.physical.records.decode(
+          write.data,
+          this.limits.maxDocumentBytes,
+        );
 
         const values = fields
           .slice(0, prefixes[0]!.length)
@@ -1298,7 +1302,9 @@ export class QueryContext {
         .map(([, { id, write }]) => ({
           id,
           key: new TextEncoder().encode(recordKey(collection, id)),
-          document: keysOnly ? {} : decodeDocument((write as { data: Uint8Array }).data),
+          document: keysOnly
+            ? {}
+            : this.keys.physical.records.decode((write as { data: Uint8Array }).data),
         }))
         .sort((a, b) => compareBytes(a.key, b.key) * (direction == "ASC" ? 1 : -1));
 
@@ -1413,7 +1419,7 @@ export class QueryContext {
 
       this.metrics.recordsExamined++;
 
-      const document = decodeDocument(write.data, this.limits.maxDocumentBytes);
+      const document = this.keys.physical.records.decode(write.data, this.limits.maxDocumentBytes);
       const values: IndexScalar[] = [];
 
       let missing = false;

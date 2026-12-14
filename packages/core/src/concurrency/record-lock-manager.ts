@@ -6,10 +6,6 @@ import type { ResourceScope } from "../resources/resource-manager.js";
 import { randomUUID } from "node:crypto";
 import type { StorageDriver } from "@duraxis/storage";
 import {
-  decodeControlHead,
-  encodeControlHead,
-  encodeManifest,
-  decodeManifest,
   emptyManifest,
   MAX_MANIFEST_BYTES,
   type AtomicControlHead,
@@ -183,7 +179,10 @@ export class RecordLockManager {
     });
 
     return {
-      head: decodeControlHead(value?.data ?? encodeManifest(emptyManifest(), this.keys), this.keys),
+      head: this.keys.physical.metadata.decodeControlHead(
+        value?.data ?? this.keys.physical.metadata.encodeManifest(emptyManifest(), this.keys),
+        this.keys,
+      ),
       version: value?.version ?? null,
     };
   }
@@ -388,7 +387,10 @@ export class RecordLockManager {
             identity,
             resources: grants,
             snapshot: {
-              manifest: decodeManifest(encodeControlHead(head, this.keys), this.keys),
+              manifest: this.keys.physical.metadata.decodeManifest(
+                this.keys.physical.metadata.encodeControlHead(head, this.keys),
+                this.keys,
+              ),
               storageVersion: version,
             },
           };
@@ -500,7 +502,10 @@ export class RecordLockManager {
             identity: ownership,
             resources: grants,
             snapshot: {
-              manifest: decodeManifest(encodeControlHead(confirmed.head, this.keys), this.keys),
+              manifest: this.keys.physical.metadata.decodeManifest(
+                this.keys.physical.metadata.encodeControlHead(confirmed.head, this.keys),
+                this.keys,
+              ),
               storageVersion: confirmed.version,
             },
           };

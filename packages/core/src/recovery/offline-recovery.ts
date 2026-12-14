@@ -1,9 +1,9 @@
+import { readCommitRecord } from "../commit/commit-record.js";
 import type { StorageDriver } from "@duraxis/storage";
 import { StorageError } from "@duraxis/storage";
 import { DuraxisDatabase, type DuraxisDatabaseOptions } from "../database/duraxis-database.js";
 import { StorageKeyManager } from "../security/storage-key-manager.js";
-import { decodeControlHead, decodeManifest } from "../commit/manifest.js";
-import { readCommitRecord } from "../commit/commit-record.js";
+
 import { BPlusTree } from "../indexes/bptree/bptree.js";
 import { BPlusTreeNodeStore } from "../indexes/bptree/bptree-node-store.js";
 import { BPlusTreeNodeCache } from "../indexes/bptree/bptree-node-cache.js";
@@ -54,8 +54,8 @@ export async function verifyOfflineRecovery(
 
     if (!object) throw new StorageError("Control head disappeared", "CORRUPTION");
 
-    const head = decodeControlHead(object.data, keys);
-    const manifest = decodeManifest(object.data, keys);
+    const head = keys.physical.metadata.decodeControlHead(object.data, keys);
+    const manifest = keys.physical.metadata.decodeManifest(object.data, keys);
 
     const ownership = new OwnershipTables(storage, keys);
 

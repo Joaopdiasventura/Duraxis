@@ -1,3 +1,4 @@
+import { indexStorage } from "../../physical/index-storage.js";
 import type {
   BatchOperation,
   BPlusTreeNode,
@@ -17,8 +18,6 @@ import {
   encodeIndexKey,
   encodeIndexValue,
   lowerBound,
-  MAX_NODE_BYTES,
-  nodeSize,
   upperBound,
 } from "./bptree-codec.js";
 
@@ -48,18 +47,9 @@ export class BPlusTree {
     private readonly nodes: BPlusTreeNodeIO,
     options: BPlusTreeOptions = {},
   ) {
-    this.maxKeys = options.maxKeys ?? 32;
-    this.maxNodeBytes = options.maxNodeBytes ?? 64 * 1024;
-
-    if (!Number.isSafeInteger(this.maxKeys) || this.maxKeys < 3 || this.maxKeys > 4096)
-      throw new Error("Invalid B+tree maximum key count");
-
-    if (
-      !Number.isSafeInteger(this.maxNodeBytes) ||
-      this.maxNodeBytes < 2048 ||
-      this.maxNodeBytes > MAX_NODE_BYTES
-    )
-      throw new Error("Invalid B+tree page byte limit");
+    const policy = indexStorage(nodes).resolvePagePolicy(options);
+    this.maxKeys = policy.maxKeys;
+    this.maxNodeBytes = policy.maxNodeBytes;
   }
 
   public async get(
@@ -327,7 +317,7 @@ export class BPlusTree {
     if (node.keys.length > this.maxKeys) return false;
 
     try {
-      return nodeSize(node) <= this.maxNodeBytes;
+      return indexStorage(this.nodes).pages.measure(node) <= this.maxNodeBytes;
     } catch (error) {
       if (error instanceof Error && error.message.includes("size limit")) return false;
       throw error;

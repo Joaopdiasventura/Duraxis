@@ -1,5 +1,5 @@
 import { parseRecordKey } from "../../catalog/collection-schema.js";
-import { isSegmentedRecord } from "../../catalog/segmented-record.js";
+
 import type { StorageDriver } from "@duraxis/storage";
 import type { Manifest } from "../../commit/manifest.js";
 import { StorageKeyManager } from "../../security/storage-key-manager.js";
@@ -38,7 +38,7 @@ export class PrimaryIndex {
     if (value == null) return null;
 
     const ref = decoder.decode(value);
-    this.keys.validateObjectKey(ref);
+    this.keys.physical.references.validateObjectKey(ref);
 
     return ref;
   }
@@ -58,7 +58,7 @@ export class PrimaryIndex {
           key: encoder.encode(logicalKey),
         });
       } else {
-        this.keys.validateObjectKey(physicalRef);
+        this.keys.physical.references.validateObjectKey(physicalRef);
 
         operations.push({
           type: "put",
@@ -75,17 +75,18 @@ export class PrimaryIndex {
     ref: string,
     options?: { readonly maxBytes?: number; readonly document?: boolean },
   ): Promise<Uint8Array> {
-    this.keys.validateObjectKey(ref);
+    this.keys.physical.references.validateObjectKey(ref);
 
     const object = await this.storage.get(ref, options);
 
     if (object == null) throw new Error(`Missing committed object: ${ref}`);
 
-    this.keys.verifyObject(ref, object.data);
+    this.keys.physical.references.verifyObject(ref, object.data);
 
     if (
       options?.document &&
-      Boolean(this.keys.segmentedReference(ref)) !== isSegmentedRecord(object.data)
+      Boolean(this.keys.physical.references.segmentedReference(ref)) !==
+        this.keys.physical.records.isSegmented(object.data)
     )
       throw new Error("Document encoding does not match immutable reference");
 
@@ -105,7 +106,7 @@ export class PrimaryIndex {
     for await (const entry of this.tree.scanMany(manifest.primaryRoot, ranges, options)) {
       const key = decoder.decode(entry.key),
         ref = decoder.decode(entry.value);
-      this.keys.validateObjectKey(ref);
+      this.keys.physical.references.validateObjectKey(ref);
       yield { key, ref };
     }
   }
@@ -131,7 +132,7 @@ export class PrimaryIndex {
       const ref = decoder.decode(entry.value);
 
       this.keys.validateIndexEntryKey(key);
-      this.keys.validateObjectKey(ref);
+      this.keys.physical.references.validateObjectKey(ref);
 
       yield { key, ref };
     }

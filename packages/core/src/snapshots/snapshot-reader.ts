@@ -62,8 +62,8 @@ export class ImmutableSnapshotCache {
 
         if (!object && !node) return source.get(key, options);
 
-        if (object) keys.validateObjectKey(key);
-        else keys.validateIndexNodeKey(key);
+        if (object) keys.physical.references.validateObjectKey(key);
+        else keys.physical.references.validateIndexNodeKey(key);
 
         const cached = this.entries.get(key);
 
@@ -81,9 +81,9 @@ export class ImmutableSnapshotCache {
 
         if (!value) return null;
 
-        if (object) keys.verifyObject(key, value.data);
+        if (object) keys.physical.references.verifyObject(key, value.data);
         else {
-          keys.validateIndexNodeKey(key);
+          keys.physical.references.validateIndexNodeKey(key);
           assertDigest(value.data, key.slice(-64));
         }
 

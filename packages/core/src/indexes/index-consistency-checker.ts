@@ -6,7 +6,6 @@ import type { StorageDriver } from "@duraxis/storage";
 
 import {
   parseRecordKey,
-  decodeDocument,
   indexedValue,
   indexFields,
   fieldDefinition,
@@ -81,7 +80,7 @@ export class IndexConsistencyChecker {
 
           if (!parsed || parsed.collection != collection) continue;
 
-          const document = decodeDocument(
+          const document = this.keys.physical.records.decode(
             await this.primary.readObject(record.ref, { document: true }),
           );
 

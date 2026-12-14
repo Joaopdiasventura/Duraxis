@@ -1,3 +1,4 @@
+import { readCommitRecord } from "../commit/commit-record.js";
 import {
   TraversalBudget,
   isTraversalInterruption,
@@ -7,12 +8,11 @@ import { storageCoordination } from "./storage-coordination.js";
 import { ResourceScope, ResourceExhaustedError } from "../resources/resource-manager.js";
 import type { StorageDriver } from "@duraxis/storage";
 
-import { decodeManifest, emptyManifest, type Snapshot } from "../commit/manifest.js";
+import { emptyManifest, type Snapshot } from "../commit/manifest.js";
 
 import { StorageKeyManager } from "../security/storage-key-manager.js";
 
 import { ManifestReachabilityScanner, type ReachabilityScanner } from "./reachability-scanner.js";
-import { readCommitRecord } from "../commit/commit-record.js";
 
 const DEFAULT_GRACE_PERIOD_MS = 24 * 60 * 60 * 1000;
 
@@ -122,7 +122,9 @@ export class GarbageCollector {
       const current = await budget.storage.get(this.keys.manifestKey);
 
       const snapshot: Snapshot = {
-        manifest: current ? decodeManifest(current.data, this.keys) : emptyManifest(),
+        manifest: current
+          ? this.keys.physical.metadata.decodeManifest(current.data, this.keys)
+          : emptyManifest(),
         storageVersion: current?.version ?? null,
       };
 
@@ -213,10 +215,10 @@ export class GarbageCollector {
           if (options.signal?.aborted) throw options.signal.reason ?? new Error("GC cancelled");
 
           if (object.key.startsWith(this.keys.objectPrefix))
-            this.keys.validateObjectKey(object.key);
+            this.keys.physical.references.validateObjectKey(object.key);
           else if (object.key.startsWith(this.keys.indexNodePrefix))
-            this.keys.validateIndexNodeKey(object.key);
-          else this.keys.validateCommitKey(object.key);
+            this.keys.physical.references.validateIndexNodeKey(object.key);
+          else this.keys.physical.references.validateCommitKey(object.key);
 
           if (!Number.isSafeInteger(object.createdAt))
             throw new Error(`Invalid object timestamp: ${object.key}`);

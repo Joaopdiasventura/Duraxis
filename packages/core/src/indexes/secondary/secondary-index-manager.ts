@@ -1,8 +1,9 @@
+import type { RecordStorageStrategy } from "../../physical/physical-storage-strategy.js";
 import {
-  PrimaryKeyCodec,
   primaryIdentity,
   decodePrimaryIdentity,
   type PrimaryKeyValue,
+  PrimaryKeyCodec,
 } from "../../generation/primary-key.js";
 import { type ResourceScope } from "../../resources/resource-manager.js";
 import type { StorageDriver } from "@duraxis/storage";
@@ -10,7 +11,6 @@ import type { Manifest } from "../../commit/manifest.js";
 import type { PendingWrite } from "../../transactions/transaction.js";
 import {
   RECORD_PREFIX,
-  decodeDocument,
   indexedValue,
   indexFields,
   fieldDefinition,
@@ -229,12 +229,14 @@ export class UniqueIndexViolationError extends Error {
 export class SecondaryIndexManager {
   private readonly nodes: BPlusTreeNodeIO;
   private readonly primary: PrimaryIndex;
+  private readonly records: RecordStorageStrategy;
 
   public constructor(
     storage: StorageDriver,
     keys: StorageKeyManager,
     nodes: BPlusTreeNodeIO = new BPlusTreeNodeStore(storage, keys),
   ) {
+    this.records = keys.physical.records;
     this.nodes = nodes;
     this.primary = new PrimaryIndex(storage, keys, nodes);
   }
@@ -393,8 +395,8 @@ export class SecondaryIndexManager {
 
       changes.push({
         recordId: parsed.id,
-        previous: previousRef == null ? undefined : decodeDocument(previousData!),
-        next: operation.type == "put" ? decodeDocument(operation.data) : undefined,
+        previous: previousRef == null ? undefined : this.records.decode(previousData!),
+        next: operation.type == "put" ? this.records.decode(operation.data) : undefined,
       });
     }
 
@@ -433,7 +435,7 @@ export class SecondaryIndexManager {
       const values = valuesFor(
         schema,
         index,
-        decodeDocument(await this.primary.readObject(entry.ref, { document: true })),
+        this.records.decode(await this.primary.readObject(entry.ref, { document: true })),
         parsed.id,
       );
 
