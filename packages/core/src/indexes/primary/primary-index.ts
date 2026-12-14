@@ -1,8 +1,8 @@
-import { parseRecordKey } from "../../catalog/collection-schema.js";
+import { parseRecordKey } from "../../catalog/collection-schema-model.js";
 
 import type { StorageDriver } from "@duraxis/storage";
 import type { Manifest } from "../../commit/manifest.js";
-import { StorageKeyManager } from "../../security/storage-key-manager.js";
+import type { PhysicalStorageContext } from "../../physical/contracts/physical-storage-context.js";
 import { BPlusTree } from "../bptree/bptree.js";
 import { BPlusTreeNodeStore } from "../bptree/bptree-node-store.js";
 import type {
@@ -20,7 +20,7 @@ export class PrimaryIndex {
 
   public constructor(
     private readonly storage: StorageDriver,
-    private readonly keys: StorageKeyManager,
+    private readonly keys: PhysicalStorageContext,
     nodes: BPlusTreeNodeIO = new BPlusTreeNodeStore(storage, keys),
   ) {
     this.tree = new BPlusTree(nodes);
@@ -83,12 +83,7 @@ export class PrimaryIndex {
 
     this.keys.physical.references.verifyObject(ref, object.data);
 
-    if (
-      options?.document &&
-      Boolean(this.keys.physical.references.segmentedReference(ref)) !==
-        this.keys.physical.records.isSegmented(object.data)
-    )
-      throw new Error("Document encoding does not match immutable reference");
+    if (options?.document) this.keys.physical.records.verifyReference(ref, object.data);
 
     return new Uint8Array(object.data);
   }

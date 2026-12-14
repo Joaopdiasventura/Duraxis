@@ -1,5 +1,6 @@
+import { legacyIndexStorage } from "../../physical/compatibility/index-storage.js";
+import type { IndexStorageStrategy } from "../../physical/contracts/index-storage-strategy.js";
 import type { BPlusTreeNodeIO, EncodedKey, NodeId } from "./bptree-node.js";
-import { indexStorage } from "../../physical/index-storage.js";
 import {
   ResourceExhaustedError,
   estimateBytes,
@@ -27,20 +28,22 @@ interface Bounds {
 }
 
 export class BPlusTreeValidator {
+  private readonly indexes: IndexStorageStrategy;
+  private readonly maxKeys: number;
+  private readonly maxNodeBytes: number;
   public constructor(
     private readonly nodes: BPlusTreeNodeIO,
-    private readonly maxKeys = 32,
-    private readonly maxNodeBytes = 64 * 1024,
+    maxKeys: number | undefined = undefined,
+    maxNodeBytes: number | undefined = undefined,
   ) {
-    if (!Number.isSafeInteger(maxKeys) || maxKeys < 3 || maxKeys > 4096)
-      throw new Error("Invalid B+tree maximum key count");
-
-    if (
-      !Number.isSafeInteger(maxNodeBytes) ||
-      maxNodeBytes < 2048 ||
-      maxNodeBytes > indexStorage(this.nodes).pages.maxBytes
-    )
-      throw new Error("Invalid B+tree page byte limit");
+    this.indexes = legacyIndexStorage(nodes);
+    // Historical positional parameters reject null, unlike option-object defaults.
+    const policy = this.indexes.resolvePagePolicy({
+      maxKeys: maxKeys === null ? NaN : maxKeys,
+      maxNodeBytes: maxNodeBytes === null ? NaN : maxNodeBytes,
+    });
+    this.maxKeys = policy.maxKeys;
+    this.maxNodeBytes = policy.maxNodeBytes;
   }
 
   public async validate(
@@ -90,9 +93,9 @@ export class BPlusTreeValidator {
           () =>
             this.nodes.read(ref, {
               signal: budget.signal,
-              maxBytes: indexStorage(this.nodes).pages.maxBytes,
+              maxBytes: this.indexes.pages.maxBytes,
             }),
-          indexStorage(this.nodes).pages.maxBytes * 3,
+          this.indexes.pages.maxBytes * 3,
           false,
         );
       } catch (cause) {
@@ -106,7 +109,7 @@ export class BPlusTreeValidator {
       let size;
 
       try {
-        size = indexStorage(this.nodes).pages.measure(node);
+        size = this.indexes.pages.measure(node);
       } catch (cause) {
         error(`Invalid page ${ref}: ${String(cause).slice(0, 1024)}`);
         return null;
@@ -212,13 +215,13 @@ export class BPlusTreeValidator {
         () =>
           this.nodes.read(ref, {
             signal: budget.signal,
-            maxBytes: indexStorage(this.nodes).pages.maxBytes,
+            maxBytes: this.indexes.pages.maxBytes,
           }),
-        indexStorage(this.nodes).pages.maxBytes * 3,
+        this.indexes.pages.maxBytes * 3,
         false,
       );
 
-      budget.consumeBytes(indexStorage(this.nodes).pages.measure(node));
+      budget.consumeBytes(this.indexes.pages.measure(node));
 
       const retained = budget.resources.reserve({ workingBytes: estimateBytes(node) });
 

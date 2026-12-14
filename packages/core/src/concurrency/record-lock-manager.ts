@@ -1,7 +1,8 @@
+import { legacyPhysicalContext } from "../physical/compatibility/legacy-physical-storage.js";
 import { publishControlHead } from "../commit/publish-control-head.js";
 import { OutcomeTable } from "../recovery/outcome-table.js";
 import { PrimaryKeyCodec, decodePrimaryIdentity } from "../generation/primary-key.js";
-import { primaryType, type CollectionDefinition } from "../catalog/collection-schema.js";
+import { primaryType, type CollectionDefinition } from "../catalog/collection-schema-model.js";
 import type { ResourceScope } from "../resources/resource-manager.js";
 import { randomUUID } from "node:crypto";
 import type { StorageDriver } from "@duraxis/storage";
@@ -11,7 +12,7 @@ import {
   type AtomicControlHead,
   type Snapshot,
 } from "../commit/manifest.js";
-import { StorageKeyManager } from "../security/storage-key-manager.js";
+import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 import { OwnershipTables, type OwnershipLease, type OwnershipLock } from "./ownership-tables.js";
 import { TransactionConflictError } from "../errors/transaction-conflict.error.js";
 
@@ -148,7 +149,7 @@ export class RecordLockManager {
 
   public constructor(
     private readonly storage: StorageDriver,
-    private readonly keys = new StorageKeyManager(),
+    private readonly keys = legacyPhysicalContext(),
     private readonly maxReadBytes = MAX_MANIFEST_BYTES,
     public resources?: ResourceScope,
     private readonly observe: ConcurrencyObserver = () => {},
@@ -180,8 +181,7 @@ export class RecordLockManager {
 
     return {
       head: this.keys.physical.metadata.decodeControlHead(
-        value?.data ?? this.keys.physical.metadata.encodeManifest(emptyManifest(), this.keys),
-        this.keys,
+        value?.data ?? this.keys.physical.metadata.encodeManifest(emptyManifest()),
       ),
       version: value?.version ?? null,
     };
@@ -388,8 +388,7 @@ export class RecordLockManager {
             resources: grants,
             snapshot: {
               manifest: this.keys.physical.metadata.decodeManifest(
-                this.keys.physical.metadata.encodeControlHead(head, this.keys),
-                this.keys,
+                this.keys.physical.metadata.encodeControlHead(head),
               ),
               storageVersion: version,
             },
@@ -503,8 +502,7 @@ export class RecordLockManager {
             resources: grants,
             snapshot: {
               manifest: this.keys.physical.metadata.decodeManifest(
-                this.keys.physical.metadata.encodeControlHead(confirmed.head, this.keys),
-                this.keys,
+                this.keys.physical.metadata.encodeControlHead(confirmed.head),
               ),
               storageVersion: confirmed.version,
             },

@@ -1,5 +1,5 @@
-import type { CommitRecord } from "../commit/commit-record.js";
-import type { StorageKeyManager } from "../security/storage-key-manager.js";
+import type { CommitRecord } from "../../../../commit/metadata-models.js";
+import type { PhysicalReferenceStrategy } from "../../../contracts/physical-reference-strategy.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -19,7 +19,7 @@ export function encodeCommitRecord(record: CommitRecord): Uint8Array {
 
 export function decodeCommitRecord(
   bytes: Uint8Array,
-  keys: StorageKeyManager,
+  keys: PhysicalReferenceStrategy,
   key: string,
 ): CommitRecord {
   if (bytes.byteLength > 2048) throw new Error("Commit record too large");

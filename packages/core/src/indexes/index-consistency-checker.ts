@@ -10,14 +10,14 @@ import {
   indexFields,
   fieldDefinition,
   indexId,
-} from "../catalog/collection-schema.js";
+} from "../catalog/collection-schema-model.js";
 import type { Manifest } from "../commit/manifest.js";
 import { encodeSecondaryKey } from "./index-key.js";
 import { PrimaryIndex } from "./primary/primary-index.js";
 import { BPlusTree } from "./bptree/bptree.js";
 import { BPlusTreeNodeStore } from "./bptree/bptree-node-store.js";
 import { BPlusTreeValidator } from "./bptree/bptree-validator.js";
-import { StorageKeyManager } from "../security/storage-key-manager.js";
+import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 
 const decoder = new TextDecoder();
 
@@ -27,7 +27,7 @@ export class IndexConsistencyChecker {
 
   public constructor(
     private readonly storage: StorageDriver,
-    private readonly keys: StorageKeyManager,
+    private readonly keys: PhysicalStorageContext,
   ) {
     this.primary = new PrimaryIndex(storage, keys);
     this.nodes = new BPlusTreeNodeStore(storage, keys);

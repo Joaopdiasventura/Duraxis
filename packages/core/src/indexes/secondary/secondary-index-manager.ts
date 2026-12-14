@@ -1,4 +1,4 @@
-import type { RecordStorageStrategy } from "../../physical/physical-storage-strategy.js";
+import type { RecordStorageStrategy } from "../../physical/contracts/physical-storage-strategy.js";
 import {
   primaryIdentity,
   decodePrimaryIdentity,
@@ -20,7 +20,7 @@ import {
   type DocumentRecord,
   type SecondaryIndexDefinition,
   type IndexScalar,
-} from "../../catalog/collection-schema.js";
+} from "../../catalog/collection-schema-model.js";
 import {
   compareBytes,
   encodeSecondaryKey,
@@ -28,7 +28,7 @@ import {
   type EncodedIndexBounds,
 } from "../index-key.js";
 import { PrimaryIndex } from "../primary/primary-index.js";
-import { StorageKeyManager } from "../../security/storage-key-manager.js";
+import type { PhysicalStorageContext } from "../../physical/contracts/physical-storage-context.js";
 import { BPlusTree } from "../bptree/bptree.js";
 import { BPlusTreeNodeStore } from "../bptree/bptree-node-store.js";
 import type { BatchOperation, BPlusTreeNodeIO, ScanMetrics } from "../bptree/bptree-node.js";
@@ -233,7 +233,7 @@ export class SecondaryIndexManager {
 
   public constructor(
     storage: StorageDriver,
-    keys: StorageKeyManager,
+    keys: PhysicalStorageContext,
     nodes: BPlusTreeNodeIO = new BPlusTreeNodeStore(storage, keys),
   ) {
     this.records = keys.physical.records;

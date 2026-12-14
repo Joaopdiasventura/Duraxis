@@ -1,4 +1,5 @@
-export type IdempotencyLedger = Record<string, { id: string; expires: number }>;
+import type { IdempotencyLedger } from "../../../../commit/metadata-models.js";
+export type { IdempotencyLedger } from "../../../../commit/metadata-models.js";
 
 export function decodeIdempotency(bytes: Uint8Array): IdempotencyLedger {
   return JSON.parse(new TextDecoder().decode(bytes)) as IdempotencyLedger;

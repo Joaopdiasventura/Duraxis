@@ -52,3 +52,19 @@ export interface AnalyzeOptions {
   readonly maxDistinctValues?: number;
   readonly signal?: AbortSignal;
 }
+
+export interface PersistedStatistics extends CollectionStatistics {
+  readonly analyzedGeneration: string;
+  readonly analyzedAt: number;
+  readonly mutationCount: number;
+  readonly revision: number;
+  readonly recordCountExact: boolean;
+  readonly lifecycle: {
+    readonly baseConfidence: number;
+    readonly baseExact: boolean;
+    readonly mutations: number;
+    readonly puts: number;
+    readonly deletes: number;
+    readonly unknown: boolean;
+  };
+}

@@ -13,8 +13,11 @@ export class BPlusTreeBatchStore implements BPlusTreeNodeIO {
   private readonly reservation?: ResourceReservation;
   private bytes = 0;
 
-  public constructor(private readonly backing: BPlusTreeNodeIO) {
-    bindIndexStorage(this, indexStorage(backing));
+  public constructor(
+    private readonly backing: BPlusTreeNodeIO,
+    indexes = indexStorage(backing),
+  ) {
+    bindIndexStorage(this, indexes);
     this.reservation = backing.resources?.reserve({});
   }
 

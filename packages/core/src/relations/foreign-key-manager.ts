@@ -1,4 +1,5 @@
-import type { RecordStorageStrategy } from "../physical/physical-storage-strategy.js";
+import { legacyPhysicalContext } from "../physical/compatibility/legacy-physical-storage.js";
+import type { RecordStorageStrategy } from "../physical/contracts/physical-storage-strategy.js";
 import {
   ResourceExhaustedError,
   estimateBytes,
@@ -13,7 +14,7 @@ import {
   type PrimaryKeyValue,
 } from "../generation/primary-key.js";
 import { generateDocumentValues, jsonValuesEqual } from "../generation/generated-value.js";
-import { primaryType } from "../catalog/collection-schema.js";
+import { primaryType } from "../catalog/collection-schema-model.js";
 import { prefixSuccessor } from "../indexes/index-key.js";
 import type { StorageDriver } from "@duraxis/storage";
 import {
@@ -28,7 +29,7 @@ import {
   type CollectionDefinition,
   type DocumentRecord,
   type ForeignKeyDefinition,
-} from "../catalog/collection-schema.js";
+} from "../catalog/collection-schema-model.js";
 import type { Snapshot } from "../commit/manifest.js";
 import {
   InvalidForeignKeyDefinitionError,
@@ -37,7 +38,7 @@ import {
 } from "../errors/foreign-key.error.js";
 import { PrimaryIndex } from "../indexes/primary/primary-index.js";
 import { SecondaryIndexManager } from "../indexes/secondary/secondary-index-manager.js";
-import { StorageKeyManager } from "../security/storage-key-manager.js";
+import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 import type { PendingWrite } from "../transactions/transaction.js";
 
 const MAX_CASCADE_OPERATIONS = 100_000;
@@ -63,7 +64,7 @@ export class ForeignKeyManager {
 
   public constructor(
     storage: StorageDriver,
-    keys = new StorageKeyManager(),
+    keys = legacyPhysicalContext(),
     nodes?: BPlusTreeNodeIO,
   ) {
     this.#records = keys.physical.records;

@@ -1,9 +1,9 @@
+import { legacyPhysicalContext } from "../physical/compatibility/legacy-physical-storage.js";
 import { publishControlHead } from "./publish-control-head.js";
 
 import { OutcomeTable } from "../recovery/outcome-table.js";
 import { normalizeColumnValue, jsonValuesEqual } from "../generation/generated-value.js";
 import type { BPlusTreeNodeIO } from "../indexes/bptree/bptree-node.js";
-import { sha256 } from "../integrity/integrity.js";
 import {
   estimateBytes,
   type ResourceScope,
@@ -12,14 +12,14 @@ import {
 import type { PendingWrite } from "../transactions/transaction.js";
 import { randomUUID } from "node:crypto";
 import { RecordLockManager } from "../concurrency/record-lock-manager.js";
-import { parseRecordKey } from "../catalog/collection-schema.js";
+import { parseRecordKey } from "../catalog/collection-schema-model.js";
 import type { CollectionDefinition } from "../catalog/collection-schema.js";
 import { type AtomicControlHead } from "./manifest.js";
-import { primaryColumn, primaryType } from "../catalog/collection-schema.js";
+import { primaryColumn, primaryType } from "../catalog/collection-schema-model.js";
 import { PreparedWrites } from "../resources/prepared-writes.js";
 import { coordinateCommit } from "../gc/storage-coordination.js";
 import { QueryContext } from "../query/context/query-context.js";
-import { recordKey, validateDocument } from "../catalog/collection-schema.js";
+import { recordKey, validateDocument } from "../catalog/collection-schema-model.js";
 
 import type { StorageDriver } from "@duraxis/storage";
 
@@ -28,7 +28,7 @@ import { emptyManifest, type Manifest } from "./manifest.js";
 import { Transaction } from "../transactions/transaction.js";
 import { TransactionConflictError } from "../errors/transaction-conflict.error.js";
 import { CommitOutcomeUnknownError } from "../errors/commit-outcome-unknown.error.js";
-import { StorageKeyManager } from "../security/storage-key-manager.js";
+import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 import { PrimaryIndex } from "../indexes/primary/primary-index.js";
 import { SecondaryIndexManager } from "../indexes/secondary/secondary-index-manager.js";
 import { ForeignKeyManager } from "../relations/foreign-key-manager.js";
@@ -54,7 +54,7 @@ export class CommitCoordinator {
 
   public constructor(
     private readonly storage: StorageDriver,
-    private readonly keys = new StorageKeyManager(),
+    private readonly keys = legacyPhysicalContext(),
     private readonly coordinationStorage = storage,
     nodes?: BPlusTreeNodeIO,
     private readonly recordFormat: "json" | "segmented" = "json",
@@ -94,11 +94,11 @@ export class CommitCoordinator {
                 const current = await this.storage.get(this.keys.manifestKey);
 
                 control = current
-                  ? this.keys.physical.metadata.decodeControlHead(current.data, this.keys)
+                  ? this.keys.physical.metadata.decodeControlHead(current.data)
                   : undefined;
                 await transaction.validateRebase({
                   manifest: current
-                    ? this.keys.physical.metadata.decodeManifest(current.data, this.keys)
+                    ? this.keys.physical.metadata.decodeManifest(current.data)
                     : emptyManifest(),
                   storageVersion: current?.version ?? null,
                 });
@@ -310,25 +310,26 @@ export class CommitCoordinator {
           continue;
         }
 
-        const segmented = this.recordFormat === "segmented" && parseRecordKey(key) !== null;
-
-        const digest = `${segmented ? "segmented" : "json"}:${sha256(operation.data)}`;
+        const plan = this.keys.physical.records.planWrite(
+          operation.data,
+          this.recordFormat,
+          parseRecordKey(key) !== null,
+        );
+        const digest = plan.cacheKey;
         const cached = cache.objects.get(key);
 
         let ref = cached?.digest === digest ? cached.reference : undefined;
 
         if (!ref) {
-          const buffer = segmented
-            ? transaction.resources.reserve({
-                workingBytes:
-                  operation.data.byteLength * 8 + this.keys.physical.records.maxDirectoryBytes * 4,
-              })
-            : undefined;
+          const buffer =
+            plan.workingBytes === undefined
+              ? undefined
+              : transaction.resources.reserve({ workingBytes: plan.workingBytes });
 
           try {
-            const data = this.keys.physical.records.encodeForStorage(operation.data, segmented);
+            const data = plan.encode();
             buffer?.resize({ workingBytes: data.byteLength * 2 });
-            ref = this.keys.physical.references.objectKey(data, segmented);
+            ref = plan.reference(data);
 
             const written = await this.storage.put(ref, data, {
               condition: { type: "if-absent" },
@@ -450,8 +451,7 @@ export class CommitCoordinator {
     locks: RecordLockManager,
   ): Promise<void> {
     const dataHead = this.keys.physical.metadata.decodeControlHead(
-      this.keys.physical.metadata.encodeManifest(manifest, this.keys),
-      this.keys,
+      this.keys.physical.metadata.encodeManifest(manifest),
     );
 
     let nextControl = control

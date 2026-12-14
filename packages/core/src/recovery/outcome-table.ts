@@ -3,9 +3,10 @@ import { BPlusTree } from "../indexes/bptree/bptree.js";
 import { BPlusTreeNodeCache } from "../indexes/bptree/bptree-node-cache.js";
 import { BPlusTreeNodeStore } from "../indexes/bptree/bptree-node-store.js";
 import type { ResourceScope } from "../resources/resource-manager.js";
-import type { StorageKeyManager } from "../security/storage-key-manager.js";
+import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 
-export type DurableOutcome = "committed" | "not_committed" | "unknown";
+export type { DurableOutcome } from "../commit/metadata-models.js";
+import type { DurableOutcome } from "../commit/metadata-models.js";
 
 const encoder = new TextEncoder();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -20,7 +21,7 @@ export class OutcomeTable {
 
   public constructor(
     storage: StorageDriver,
-    private readonly keys: StorageKeyManager,
+    private readonly keys: PhysicalStorageContext,
     resources?: ResourceScope,
   ) {
     this.cache = new BPlusTreeNodeCache(

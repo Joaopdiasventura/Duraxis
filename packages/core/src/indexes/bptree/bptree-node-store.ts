@@ -1,8 +1,9 @@
+import { legacyNodeStoreContext } from "../../physical/compatibility/node-store-context.js";
 import type { StorageDriver, StorageReadOptions } from "@duraxis/storage";
 
 import { assertDigest } from "../../integrity/integrity.js";
 
-import { StorageKeyManager } from "../../security/storage-key-manager.js";
+import type { PhysicalStorageContext } from "../../physical/contracts/physical-storage-context.js";
 
 import type { BPlusTreeNode, BPlusTreeNodeIO, NodeId } from "./bptree-node.js";
 
@@ -13,8 +14,9 @@ export class BPlusTreeNodeStore implements BPlusTreeNodeIO {
 
   public constructor(
     private readonly storage: StorageDriver,
-    keys: StorageKeyManager,
+    keys: PhysicalStorageContext,
   ) {
+    keys = legacyNodeStoreContext(keys);
     bindIndexStorage(this, keys.physical.indexes);
     this.references = keys.physical.references;
   }

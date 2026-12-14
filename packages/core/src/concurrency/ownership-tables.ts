@@ -1,24 +1,14 @@
+import { legacyPhysicalContext } from "../physical/compatibility/legacy-physical-storage.js";
 import { BPlusTreeNodeCache } from "../indexes/bptree/bptree-node-cache.js";
 import { ResourceScope } from "../resources/resource-manager.js";
 import type { StorageDriver } from "@duraxis/storage";
 import { BPlusTree } from "../indexes/bptree/bptree.js";
 import { BPlusTreeNodeStore } from "../indexes/bptree/bptree-node-store.js";
-import { StorageKeyManager } from "../security/storage-key-manager.js";
+import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 import { PrimaryKeyCodec, type PrimaryKeyValue } from "../generation/primary-key.js";
 
-export interface OwnershipLock {
-  readonly ownerId: string;
-  readonly fencingToken: string;
-}
-
-export interface OwnershipLease extends OwnershipLock {
-  readonly lockCount: number;
-  readonly outcome?: "committed" | "aborted";
-  readonly priority: string;
-  readonly expiresAt: number;
-  readonly state: "active" | "revoked";
-}
-
+import type { OwnershipLock, OwnershipLease } from "../commit/metadata-models.js";
+export type { OwnershipLock, OwnershipLease } from "../commit/metadata-models.js";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const sequence = /^[1-9][0-9]{0,77}$/;
 const encoder = new TextEncoder();
@@ -77,7 +67,7 @@ export class OwnershipTables {
 
   public constructor(
     storage: StorageDriver,
-    private readonly keys = new StorageKeyManager(),
+    private readonly keys = legacyPhysicalContext(),
     resources?: ResourceScope,
   ) {
     this.cache = new BPlusTreeNodeCache(

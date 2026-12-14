@@ -1,3 +1,4 @@
+import { legacyPhysicalContext } from "../physical/compatibility/legacy-physical-storage.js";
 import { explainPhysicalPlan } from "../query/planner/explain.js";
 import type { ExplainResult } from "../query/planner/physical-plan.js";
 import type { AggregateQuery, RelationalRow } from "../query/model/relational.js";
@@ -39,7 +40,11 @@ import {
   captureDocumentInput,
   validateJsonValue,
 } from "../generation/generated-value.js";
-import { primaryColumn, primaryType, validateCollection } from "../catalog/collection-schema.js";
+import {
+  primaryColumn,
+  primaryType,
+  validateCollection,
+} from "../catalog/collection-schema-model.js";
 import type { CursorKeyring } from "../query/model/cursor.js";
 import { randomUUID } from "node:crypto";
 import {
@@ -56,7 +61,7 @@ import type { StorageDriver } from "@duraxis/storage";
 
 import type { Snapshot } from "../commit/manifest.js";
 import { ManifestSnapshotReader, ImmutableSnapshotCache } from "../snapshots/snapshot-reader.js";
-import { StorageKeyManager } from "../security/storage-key-manager.js";
+import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 import { TransactionStateError } from "../errors/transaction-state.error.js";
 
 import {
@@ -76,8 +81,8 @@ import {
   type CollectionDefinition,
   type SecondaryIndexDefinition,
   type DocumentRecord,
-} from "../catalog/collection-schema.js";
-import { encodeIndexKey } from "../indexes/bptree/bptree-codec.js";
+} from "../catalog/collection-schema-model.js";
+import { encodeIndexKey } from "../indexes/bptree/bptree-keys.js";
 import { QueryContext } from "../query/context/query-context.js";
 
 import {
@@ -239,7 +244,7 @@ export class Transaction {
     private readonly storage: StorageDriver,
     public snapshot: Snapshot,
 
-    private readonly keys = new StorageKeyManager(),
+    private readonly keys = legacyPhysicalContext(),
     private readonly cursorKeyring?: CursorKeyring,
 
     public parentResources?: ResourceScope,

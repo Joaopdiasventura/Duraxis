@@ -14,7 +14,7 @@ import { RuleBasedPlanner } from "../query/planner/rule-based-planner.js";
 import { PlanCompiler } from "../query/planner/plan-compiler.js";
 import { QueryExecutor } from "../query/executor/query-executor.js";
 import { PrimaryKeyCodec } from "../generation/primary-key.js";
-import { primaryType } from "../catalog/collection-schema.js";
+import { primaryType } from "../catalog/collection-schema-model.js";
 import { evaluatePredicate } from "../query/executor/predicate.js";
 import { primaryIdentity, type PrimaryKeyValue } from "../generation/primary-key.js";
 import { estimateBytes, ResourceExhaustedError } from "../resources/resource-manager.js";

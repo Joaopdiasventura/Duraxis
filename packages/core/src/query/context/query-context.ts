@@ -4,7 +4,7 @@ import { fieldRequirements } from "../planner/field-requirements.js";
 import type { RecordMaterializer } from "./record-materializer.js";
 import type { CollectionStatistics } from "../statistics/statistics.types.js";
 import type { QueryPredicate } from "../model/query.js";
-import { collectionSchemaSignature } from "../../catalog/collection-schema.js";
+import { collectionSchemaSignature } from "../../catalog/collection-schema-model.js";
 import { IndexRequiredError, hasLogicalRange } from "../planner/access-policy.js";
 import type { AccessPolicy, LogicalIndexRange } from "../model/query.js";
 import {
@@ -34,9 +34,9 @@ import {
   type CollectionDefinition,
   type DocumentRecord,
   type IndexScalar,
-} from "../../catalog/collection-schema.js";
+} from "../../catalog/collection-schema-model.js";
 import type { PendingWrite } from "../../transactions/transaction.js";
-import { StorageKeyManager } from "../../security/storage-key-manager.js";
+import type { PhysicalStorageContext } from "../../physical/contracts/physical-storage-context.js";
 import { PrimaryIndex } from "../../indexes/primary/primary-index.js";
 import { BPlusTreeNodeStore } from "../../indexes/bptree/bptree-node-store.js";
 import { BPlusTreeNodeCache } from "../../indexes/bptree/bptree-node-cache.js";
@@ -215,7 +215,7 @@ export class QueryContext {
   public constructor(
     storage: StorageDriver,
     snapshot: Snapshot,
-    private readonly keys: StorageKeyManager,
+    private readonly keys: PhysicalStorageContext,
     private readonly options: QueryContextOptions = {},
   ) {
     this.snapshotValue = snapshot;
@@ -760,14 +760,17 @@ export class QueryContext {
     available?: DocumentRecord,
     alias?: string,
   ): Promise<DocumentRecord> {
-    const reference = this.keys.physical.references.segmentedReference(ref);
+    const readPlan = this.keys.physical.records.planRead(
+      ref,
+      this.limits.maxDocumentBytes,
+      this.limits.maxStorageReadBytes,
+    );
+    const reference = readPlan.projection;
 
     const full = () =>
       this.primary.readObject(ref, {
         document: true,
-        maxBytes: reference
-          ? Math.min(reference.recordBytes, this.limits.maxStorageReadBytes)
-          : this.limits.maxDocumentBytes,
+        maxBytes: readPlan.maxBytes,
       });
 
     if (this.materializer) {
@@ -801,6 +804,7 @@ export class QueryContext {
         this,
         full,
         this.collectionStatistics?.get(collection),
+        readPlan,
       );
 
       if (usable && Object.keys(usable).length && this.metrics.projectedDocumentReads > before)

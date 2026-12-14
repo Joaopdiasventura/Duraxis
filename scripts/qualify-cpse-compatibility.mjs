@@ -129,6 +129,30 @@ try {
       }
     }
   }
+  // Exercise the original public node-store namespace constructor and >64 KiB pages.
+  const largeStorage = new MemoryStorageDriver(),
+    keys = { namespace: "large-pages" };
+  const key = new Uint8Array([1]),
+    value = new Uint8Array(80 * 1024).fill(7);
+  const oldNodes = new baseline.BPlusTreeNodeStore(largeStorage, keys),
+    newNodes = new current.BPlusTreeNodeStore(largeStorage, keys);
+  const oldTree = new baseline.BPlusTree(oldNodes, { maxNodeBytes: 1024 * 1024 }),
+    newTree = new current.BPlusTree(newNodes, { maxNodeBytes: 1024 * 1024 });
+  let largeRoot = await oldTree.batch(null, [{ type: "put", key, value }]);
+  assert.deepEqual(await newTree.get(largeRoot, key), value);
+  const updated = value.slice();
+  updated[0] = 8;
+  largeRoot = await newTree.batch(largeRoot, [{ type: "put", key, value: updated }]);
+  assert.deepEqual(await oldTree.get(largeRoot, key), updated);
+  for (const runtime of [baseline, current])
+    await assert.rejects(
+      new runtime.BPlusTree(new runtime.BPlusTreeNodeStore(largeStorage, keys)).batch(null, [
+        { type: "put", key, value },
+      ]),
+    );
+  console.log(
+    "PASS >64 KiB pages: baseline -> CPSE -> baseline; 1 MiB overrides and historical defaults",
+  );
 } finally {
   S3Client.prototype.send = originalSend;
   // directory is the exact temporary root created above, never a user-provided path.

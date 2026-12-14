@@ -46,8 +46,8 @@ for (const create of [() => new StorageKeyManager().physical]) {
       const { records } = create();
       const json = bytes(golden.json),
         segmented = bytes(golden.segmented);
-      expect(base64(records.encodeForStorage(json, false))).toBe(golden.json);
-      expect(base64(records.encodeForStorage(json, true))).toBe(golden.segmented);
+      expect(base64(records.planWrite(json, "json", true).encode())).toBe(golden.json);
+      expect(base64(records.planWrite(json, "segmented", true).encode())).toBe(golden.segmented);
       expect(records.decode(json)).toEqual(records.decode(segmented));
       expect(records.decode(segmented)).toEqual({
         name: "Ol" + String.fromCharCode(225),
@@ -59,14 +59,18 @@ for (const create of [() => new StorageKeyManager().physical]) {
       expect(() => records.decode(segmented, 1)).toThrow();
       expect(() => records.decode(Buffer.from("[]"))).toThrow("Invalid stored document");
       const keys = new StorageKeyManager();
-      const ref = keys.physical.references.segmentedReference(golden.references.segmented)!;
-      const directory = records.decodeDirectory(segmented.subarray(0, ref.directoryBytes));
-      for (const field of directory.fields) {
-        const offset = records.fieldOffset(directory, field);
+      const plan = records.planRead(golden.references.segmented, Infinity, Infinity).projection!;
+      const layout = plan.decodeMetadata({
+        data: segmented.subarray(plan.range.offset, plan.range.offset + plan.range.length),
+        offset: plan.range.offset,
+        objectSize: segmented.byteLength,
+        physicalBytesRead: plan.range.length,
+        version: "fixture",
+      });
+      for (const field of layout.fields)
         expect(
-          records.decodeField(segmented.subarray(offset, offset + field.length), field.digest),
+          plan.decodeField(segmented.subarray(field.offset, field.offset + field.length), field),
         ).toEqual(records.decode(json)[field.field]);
-      }
       const corrupt = segmented.slice();
       corrupt[corrupt.length - 1]! ^= 1;
       expect(() => records.decode(corrupt)).toThrow();
@@ -88,23 +92,21 @@ for (const create of [() => new StorageKeyManager().physical]) {
     it("matches baseline control/manifest, commit, ownership, outcome and statistics representations", () => {
       const keys = new StorageKeyManager(),
         { metadata } = keys.physical;
-      const head = metadata.decodeControlHead(bytes(golden.manifest), keys);
-      expect(metadata.decodeManifest(bytes(golden.manifest), keys)).toEqual(emptyManifest());
+      const head = metadata.decodeControlHead(bytes(golden.manifest));
+      expect(metadata.decodeManifest(bytes(golden.manifest))).toEqual(emptyManifest());
       // Reuse the baseline UUID; independent encodeManifest calls intentionally generate new revisions.
-      expect(base64(metadata.encodeControlHead(head, keys))).toBe(golden.manifest);
+      expect(base64(metadata.encodeControlHead(head))).toBe(golden.manifest);
       expect(base64(metadata.encodeCommitRecord(golden.commit.input))).toBe(golden.commit.bytes);
       const commitBytes = bytes(golden.commit.bytes);
       expect(
         metadata.decodeCommitRecord(
           commitBytes,
-          keys,
           keys.commitKey(golden.commit.input.transactionId, commitBytes),
         ),
       ).toEqual({ ...golden.commit.input, identity: "duraxis.stable.commit" });
       expect(() =>
         metadata.decodeCommitRecord(
           commitBytes,
-          keys,
           keys.commitKey("00000000-0000-4000-8000-000000000002", commitBytes),
         ),
       ).toThrow("identity mismatch");
@@ -134,9 +136,7 @@ for (const create of [() => new StorageKeyManager().physical]) {
       );
       const corrupt = JSON.parse(Buffer.from(bytes(golden.manifest)).toString());
       corrupt.fencingSequence = "1";
-      expect(() =>
-        metadata.decodeControlHead(Buffer.from(JSON.stringify(corrupt)), keys),
-      ).toThrow();
+      expect(() => metadata.decodeControlHead(Buffer.from(JSON.stringify(corrupt)))).toThrow();
     });
 
     it("retains reference grammar, namespace binding and digest checks", () => {
@@ -146,7 +146,13 @@ for (const create of [() => new StorageKeyManager().physical]) {
       expect(() => references.verifyObject(golden.references.json, new Uint8Array([1]))).toThrow();
       const foreign = new StorageKeyManager("foreign").physical.references;
       expect(() => foreign.validateObjectKey(golden.references.json)).toThrow("foreign");
-      expect(() => foreign.segmentedReference(golden.references.segmented)).toThrow("foreign");
+      expect(() =>
+        new StorageKeyManager("foreign").physical.records.planRead(
+          golden.references.segmented,
+          Infinity,
+          Infinity,
+        ),
+      ).toThrow("foreign");
       expect(() => references.validateNodeReference("foreign")).toThrow("foreign");
     });
 

@@ -1,4 +1,4 @@
-import type { DurableOutcome } from "../recovery/outcome-table.js";
+import type { DurableOutcome } from "../../../../commit/metadata-models.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });

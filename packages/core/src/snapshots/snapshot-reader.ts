@@ -5,7 +5,7 @@ import type { StorageDriver } from "@duraxis/storage";
 import type { Snapshot } from "../commit/manifest.js";
 import type { ResourceScope } from "../resources/resource-manager.js";
 
-import { StorageKeyManager } from "../security/storage-key-manager.js";
+import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 
 import { PrimaryIndex } from "../indexes/primary/primary-index.js";
 
@@ -19,7 +19,7 @@ export class ManifestSnapshotReader implements SnapshotReader {
   public constructor(
     storage: StorageDriver,
     private readonly snapshot: Snapshot,
-    keys: StorageKeyManager,
+    keys: PhysicalStorageContext,
   ) {
     this.primary = new PrimaryIndex(storage, keys);
   }
@@ -39,7 +39,7 @@ export class ImmutableSnapshotCache {
 
   public constructor(
     source: StorageDriver,
-    keys: StorageKeyManager,
+    keys: PhysicalStorageContext,
     private readonly resources: ResourceScope,
     private readonly maximum = 4 * 1024 * 1024,
   ) {

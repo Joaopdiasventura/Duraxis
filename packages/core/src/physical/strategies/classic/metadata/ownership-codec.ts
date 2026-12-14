@@ -1,4 +1,4 @@
-import type { OwnershipLock, OwnershipLease } from "../concurrency/ownership-tables.js";
+import type { OwnershipLock, OwnershipLease } from "../../../../commit/metadata-models.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });

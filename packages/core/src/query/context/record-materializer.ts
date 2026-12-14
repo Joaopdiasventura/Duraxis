@@ -1,31 +1,31 @@
 import type { StorageDriver } from "@duraxis/storage";
-import { assertDigest } from "../../integrity/integrity.js";
 import { type DocumentRecord } from "../../catalog/collection-schema.js";
-import { type RecordDirectory, type FieldSegment } from "../../catalog/segmented-record.js";
-import type { StorageKeyManager } from "../../security/storage-key-manager.js";
-import {
-  estimateBytes,
-  ResourceExhaustedError,
-  type ResourceScope,
-} from "../../resources/resource-manager.js";
+import type {
+  RecordProjection,
+  RecordFieldRange,
+  RecordProjectionRead,
+  RecordReadPlan,
+} from "../../physical/contracts/record-storage-strategy.js";
+import type { PhysicalStorageContext } from "../../physical/contracts/physical-storage-context.js";
+import { ResourceExhaustedError, type ResourceScope } from "../../resources/resource-manager.js";
 import type { ResolvedOptimizerOptions } from "../planner/optimizer-options.js";
 import { materializationCost } from "../planner/materialization-cost.js";
 import type { QueryContext } from "./query-context.js";
 
-interface DirectoryEntry {
-  readonly directory: RecordDirectory;
+interface ProjectionEntry {
+  readonly layout: RecordProjection;
   readonly version: string;
   readonly bytes: number;
 }
 
-interface SegmentRange {
+interface ProjectionRange {
   readonly offset: number;
   readonly length: number;
-  readonly fields: readonly FieldSegment[];
+  readonly fields: readonly RecordFieldRange[];
 }
 
 export class RecordMaterializer {
-  private readonly cache = new Map<string, DirectoryEntry>();
+  private readonly cache = new Map<string, ProjectionEntry>();
   private readonly reservation;
   private bytes = 0;
 
@@ -46,10 +46,11 @@ export class RecordMaterializer {
     ref: string,
     fields: readonly string[] | undefined,
     storage: StorageDriver,
-    keys: StorageKeyManager,
+    keys: PhysicalStorageContext,
     context: QueryContext,
     full: () => Promise<Uint8Array>,
     sizes?: readonly { readonly field: string; readonly averageBytes: number }[],
+    readPlan?: RecordReadPlan,
   ): Promise<DocumentRecord> {
     const complete = async (reason: string, fallback = false) => {
       context.metrics.fullDocumentReads++;
@@ -64,7 +65,14 @@ export class RecordMaterializer {
       return document;
     };
 
-    const reference = keys.physical.references.segmentedReference(ref);
+    const reference: RecordProjectionRead | undefined = (
+      readPlan ??
+      keys.physical.records.planRead(
+        ref,
+        context.limits.maxDocumentBytes,
+        context.limits.maxStorageReadBytes,
+      )
+    ).projection;
 
     if (
       !fields ||
@@ -93,7 +101,7 @@ export class RecordMaterializer {
       const projected = materializationCost(
         "projected-record",
         1 + Number(fields.length > 0),
-        reference.directoryBytes + expectedFields,
+        reference.range.length + expectedFields,
         this.options.storageProfile,
         this.options.objective,
       );
@@ -107,17 +115,17 @@ export class RecordMaterializer {
       );
 
       if (projected.totalCost >= whole.totalCost * (1 - this.options.minimumImprovement))
-        return complete("directory and extra requests outweigh estimated field savings");
+        return complete("layout and extra requests outweigh estimated field savings");
     }
 
-    const directoryLease = context.resources.reserve({
-      workingBytes: reference.directoryBytes * (cached ? 3 : 8),
+    const metadataLease = context.resources.reserve({
+      workingBytes: reference.workingBytes(Boolean(cached)),
     });
 
     try {
       const maximum = this.options.materialization.maxRanges;
 
-      let directory: RecordDirectory, version: string;
+      let layout: RecordProjection, version: string;
 
       if (cached) {
         context.metrics.directoryCacheHits++;
@@ -125,38 +133,26 @@ export class RecordMaterializer {
         this.cache.delete(ref);
         this.cache.set(ref, cached);
 
-        ({ directory, version } = cached);
+        ({ layout, version } = cached);
       } else {
-        const head = await storage.getRange(
-          ref,
-          { offset: 0, length: reference.directoryBytes },
-          {
-            expectedDigest: reference.directoryDigest,
-            maxBytes: Math.min(reference.directoryBytes, context.limits.maxStorageReadBytes),
-            signal: context.signal,
-          },
-        );
+        const head = await storage.getRange(ref, reference.range, {
+          expectedDigest: reference.expectedDigest,
+          maxBytes: Math.min(reference.range.length, context.limits.maxStorageReadBytes),
+          signal: context.signal,
+        });
 
         if (!head) throw new Error("Missing immutable record directory");
 
         context.assertActive();
 
-        assertDigest(head.data, reference.directoryDigest);
-
-        directory = keys.physical.records.decodeDirectory(head.data);
+        layout = reference.decodeMetadata(head);
         version = head.version;
-
-        if (
-          head.objectSize !== reference.recordBytes ||
-          head.objectSize !== directory.directoryBytes + directory.payloadBytes
-        )
-          throw new Error("Segmented object length mismatch");
 
         context.metrics.directoryReads++;
         context.metrics.projectedPhysicalBytesRead += head.physicalBytesRead;
         context.metrics.rangeRequests++;
 
-        const bytes = estimateBytes(directory) + ref.length * 2 + version.length * 2 + 128;
+        const bytes = layout.cacheBytes + ref.length * 2 + version.length * 2 + 128;
 
         if (bytes <= this.options.materialization.directoryCacheBytes) {
           while (
@@ -170,27 +166,27 @@ export class RecordMaterializer {
           }
 
           this.reservation.resize({ workingBytes: this.bytes + bytes });
-          this.cache.set(ref, { directory, version, bytes });
+          this.cache.set(ref, { layout, version, bytes });
 
           this.bytes += bytes;
         }
       }
 
-      if (directory.logicalBytes > context.limits.maxDocumentBytes)
+      if (layout.logicalBytes > context.limits.maxDocumentBytes)
         throw new ResourceExhaustedError("documentBytes", context.limits.maxDocumentBytes);
 
       const wanted = new Set(fields);
-      const selected = directory.fields.filter((f) => wanted.has(f.field));
+      const selected = layout.fields.filter((f) => wanted.has(f.field));
 
-      let ranges: SegmentRange[] = selected.map((f) => ({
-        offset: keys.physical.records.fieldOffset(directory, f),
+      let ranges: ProjectionRange[] = selected.map((f) => ({
+        offset: f.offset,
         length: f.length,
         fields: [f],
       }));
 
       const profile = this.options.storageProfile;
 
-      const merged: SegmentRange[] = [];
+      const merged: ProjectionRange[] = [];
 
       for (const range of ranges) {
         const previous = merged.at(-1);
@@ -225,7 +221,7 @@ export class RecordMaterializer {
       const fullCost = materializationCost(
         "full-document",
         1,
-        directory.directoryBytes + directory.payloadBytes,
+        layout.recordBytes,
         profile,
         this.options.objective,
       );
@@ -237,7 +233,7 @@ export class RecordMaterializer {
         return complete(
           ranges.length > maximum
             ? "range budget exceeded"
-            : "complete read has lower total estimated cost after directory discovery",
+            : "complete read has lower total estimated cost after layout discovery",
           true,
         );
 
@@ -253,7 +249,7 @@ export class RecordMaterializer {
             { offset: range.offset, length: range.length },
             {
               segments: range.fields.map((f) => ({
-                offset: keys.physical.records.fieldOffset(directory, f) - range.offset,
+                offset: f.offset - range.offset,
                 length: f.length,
                 digest: f.digest,
               })),
@@ -263,27 +259,20 @@ export class RecordMaterializer {
             },
           );
 
-          if (
-            !read ||
-            read.offset !== range.offset ||
-            read.data.byteLength !== range.length ||
-            read.objectSize !== reference.recordBytes ||
-            read.version !== version
-          )
-            throw new Error("Invalid segmented field range response");
+          const verified = reference.validateFieldResponse(read, range, version);
 
           context.metrics.rangeRequests++;
-          context.metrics.projectedPhysicalBytesRead += read.physicalBytesRead;
+          context.metrics.projectedPhysicalBytesRead += verified.physicalBytesRead;
 
           context.metrics.coalescedBytes +=
             range.length - range.fields.reduce((n, f) => n + f.length, 0);
 
           for (const field of range.fields) {
-            const offset = keys.physical.records.fieldOffset(directory, field) - range.offset;
-            const data = read.data.subarray(offset, offset + field.length);
+            const offset = field.offset - range.offset;
+            const data = verified.data.subarray(offset, offset + field.length);
 
             Object.defineProperty(result, field.field, {
-              value: keys.physical.records.decodeField(data, field.digest),
+              value: reference.decodeField(data, field),
               enumerable: true,
               writable: true,
               configurable: true,
@@ -302,7 +291,7 @@ export class RecordMaterializer {
         lease.release();
       }
     } finally {
-      directoryLease.release();
+      metadataLease.release();
     }
   }
 }

@@ -14,10 +14,10 @@ import {
   collectionSchemaSignature,
   parseRecordKey,
   type CollectionDefinition,
-} from "../../catalog/collection-schema.js";
+} from "../../catalog/collection-schema-model.js";
 import type { PendingWrite } from "../../transactions/transaction.js";
-import { classicMetadata } from "../../physical/classic-metadata-storage.js";
-import type { MetadataStorageStrategy } from "../../physical/physical-storage-strategy.js";
+import { legacyPhysicalContext } from "../../physical/compatibility/legacy-physical-storage.js";
+import type { MetadataStorageStrategy } from "../../physical/contracts/physical-storage-strategy.js";
 import { ResourceExhaustedError } from "../../resources/resource-manager.js";
 import { estimateMaterialization } from "./materialization-estimate.js";
 
@@ -41,15 +41,20 @@ export class QueryPlanningService {
     }
   >();
 
+  private readonly metadata: () => Pick<
+    MetadataStorageStrategy,
+    "encodeStatistics" | "decodeStatistics"
+  >;
   public constructor(
     options: OptimizerOptions | undefined,
     resources: ResourceScope,
     automatic?: "memory" | "disk" | "s3",
-    private readonly metadata: () => Pick<
-      MetadataStorageStrategy,
-      "encodeStatistics" | "decodeStatistics"
-    > = () => classicMetadata,
+    metadata:
+      | (() => Pick<MetadataStorageStrategy, "encodeStatistics" | "decodeStatistics">)
+      | undefined = undefined,
   ) {
+    const selected = metadata ? undefined : legacyPhysicalContext().physical.metadata;
+    this.metadata = metadata ?? (() => selected!);
     this.options = resolveOptimizerOptions(options, automatic);
     this.statistics = new StatisticsCatalog(resources, this.options.maxStatisticsBytes);
     this.materializer = new RecordMaterializer(this.options, resources);

@@ -7,7 +7,7 @@ import {
   distinctStrategy,
 } from "./relational-planning.js";
 import { assertIndexedAccess } from "./access-policy.js";
-import { fieldDefinition } from "../../catalog/collection-schema.js";
+import { fieldDefinition } from "../../catalog/collection-schema-model.js";
 import type { CollectionDefinition } from "../../catalog/collection-schema.js";
 import type { LogicalQuery, QueryPredicate } from "../model/query.js";
 import { validateQuery } from "../validation/query-validator.js";

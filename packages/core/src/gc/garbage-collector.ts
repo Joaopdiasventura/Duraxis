@@ -10,7 +10,7 @@ import type { StorageDriver } from "@duraxis/storage";
 
 import { emptyManifest, type Snapshot } from "../commit/manifest.js";
 
-import { StorageKeyManager } from "../security/storage-key-manager.js";
+import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 
 import { ManifestReachabilityScanner, type ReachabilityScanner } from "./reachability-scanner.js";
 
@@ -43,7 +43,7 @@ export interface GarbageCollectionReport {
 export class GarbageCollector {
   public constructor(
     private readonly storage: StorageDriver,
-    private readonly keys: StorageKeyManager,
+    private readonly keys: PhysicalStorageContext,
     private readonly activeSnapshots: () => readonly Snapshot[],
     private readonly scanner: ReachabilityScanner | undefined = undefined,
     private readonly resourceParent = new ResourceScope({ workingBytes: 64 * 1024 * 1024 }),
@@ -123,7 +123,7 @@ export class GarbageCollector {
 
       const snapshot: Snapshot = {
         manifest: current
-          ? this.keys.physical.metadata.decodeManifest(current.data, this.keys)
+          ? this.keys.physical.metadata.decodeManifest(current.data)
           : emptyManifest(),
         storageVersion: current?.version ?? null,
       };

@@ -1,20 +1,21 @@
-import type { Manifest, AtomicControlHead } from "../commit/manifest.js";
+import type { Manifest, AtomicControlHead } from "../../../../commit/metadata-models.js";
 import { randomUUID } from "node:crypto";
-import { sha256, assertDigest } from "../integrity/integrity.js";
-import type { StorageKeyManager } from "../security/storage-key-manager.js";
+import { sha256, assertDigest } from "../../../../integrity/integrity.js";
+import type { PhysicalReferenceStrategy } from "../../../contracts/physical-reference-strategy.js";
 import {
   validateCollection,
   serializeDocumentJson,
   normalizeCollection,
   indexId,
   type CollectionDefinition,
-} from "../catalog/collection-schema.js";
+} from "../../../../catalog/collection-schema-model.js";
 
 export const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
 
-const json = (value: unknown) => serializeDocumentJson(value, MAX_MANIFEST_BYTES, true);
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
+
+const json = (value: unknown) => serializeDocumentJson(value, MAX_MANIFEST_BYTES, true);
 
 const TRANSACTION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -42,7 +43,7 @@ function normalizedCatalog(
   return sorted(normalized);
 }
 
-function validateManifest(manifest: Manifest, keys: StorageKeyManager): void {
+function validateManifest(manifest: Manifest, keys: PhysicalReferenceStrategy): void {
   if (manifest.format !== 1) throw new Error("Invalid Duraxis manifest format");
 
   if (manifest.transactionId != "" && !TRANSACTION_ID.test(manifest.transactionId))
@@ -94,7 +95,7 @@ function payload(manifest: Manifest) {
   };
 }
 
-function encodeDataManifest(manifest: Manifest, keys: StorageKeyManager): Uint8Array {
+function encodeDataManifest(manifest: Manifest, keys: PhysicalReferenceStrategy): Uint8Array {
   validateManifest(manifest, keys);
 
   const data = payload(manifest);
@@ -107,7 +108,7 @@ function encodeDataManifest(manifest: Manifest, keys: StorageKeyManager): Uint8A
   return bytes;
 }
 
-function decodeDataManifest(bytes: Uint8Array, keys: StorageKeyManager): Manifest {
+function decodeDataManifest(bytes: Uint8Array, keys: PhysicalReferenceStrategy): Manifest {
   if (bytes.byteLength > MAX_MANIFEST_BYTES) throw new Error("Duraxis manifest exceeds size limit");
 
   const parsed: unknown = JSON.parse(decoder.decode(bytes));
@@ -166,7 +167,7 @@ function decodeDataManifest(bytes: Uint8Array, keys: StorageKeyManager): Manifes
   return manifest;
 }
 
-export function encodeManifest(manifest: Manifest, keys: StorageKeyManager): Uint8Array {
+export function encodeManifest(manifest: Manifest, keys: PhysicalReferenceStrategy): Uint8Array {
   const data: AtomicControlHead = {
     format: 1,
     controlRevision: randomUUID(),
@@ -180,7 +181,10 @@ export function encodeManifest(manifest: Manifest, keys: StorageKeyManager): Uin
   return encodeControlHead(data, keys);
 }
 
-export function decodeControlHead(bytes: Uint8Array, keys: StorageKeyManager): AtomicControlHead {
+export function decodeControlHead(
+  bytes: Uint8Array,
+  keys: PhysicalReferenceStrategy,
+): AtomicControlHead {
   if (bytes.byteLength > MAX_MANIFEST_BYTES) throw new Error("Duraxis manifest exceeds size limit");
 
   const parsed: unknown = JSON.parse(decoder.decode(bytes));
@@ -230,7 +234,7 @@ export function decodeControlHead(bytes: Uint8Array, keys: StorageKeyManager): A
 
 function validateControlOwnership(
   head: { lockRoot: unknown; leaseRoot: unknown; fencingSequence: unknown; outcomeRoot: unknown },
-  keys: StorageKeyManager,
+  keys: PhysicalReferenceStrategy,
 ): void {
   for (const root of [head.lockRoot, head.leaseRoot, head.outcomeRoot])
     if (root !== null) {
@@ -246,7 +250,10 @@ function validateControlOwnership(
     throw new Error("Invalid fencing sequence");
 }
 
-export function encodeControlHead(head: AtomicControlHead, keys: StorageKeyManager): Uint8Array {
+export function encodeControlHead(
+  head: AtomicControlHead,
+  keys: PhysicalReferenceStrategy,
+): Uint8Array {
   validateControlOwnership(head, keys);
   if (head.format !== 1 || !TRANSACTION_ID.test(head.controlRevision))
     throw new Error("Invalid control head metadata");
@@ -276,7 +283,7 @@ export function encodeControlHead(head: AtomicControlHead, keys: StorageKeyManag
   return bytes;
 }
 
-export function decodeManifest(bytes: Uint8Array, keys: StorageKeyManager): Manifest {
+export function decodeManifest(bytes: Uint8Array, keys: PhysicalReferenceStrategy): Manifest {
   const head = decodeControlHead(bytes, keys);
   return decodeDataManifest(encoder.encode(json(head.manifest)), keys);
 }

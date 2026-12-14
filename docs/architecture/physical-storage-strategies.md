@@ -6,7 +6,8 @@
 
 # Physical storage strategies
 
-**Status:** Proposed  
+**Status:** Implemented for CPSE; qualification limits are recorded in [the implementation audit](cpse-implementation.md)
+
 **Scope:** Internal Core refactoring; stable V1 persistence compatibility  
 **Initial implementation:** Classic Physical Storage Engine (CPSE)
 
@@ -70,11 +71,11 @@ flowchart TD
 
 The diagram represents architectural dependencies, not an obligation for codecs to perform I/O directly. Pure codecs operate on bytes and values; shared stores, transaction coordinators and execution contexts perform storage operations through the appropriate scoped driver.
 
-| Layer | Owns | Does not own |
-| --- | --- | --- |
-| Logical database engine | Schema semantics, normalization, constraints, query execution, B+Tree algorithms, transactions, atomic publication, recovery orchestration | Codec-specific byte layouts |
-| Physical storage strategy | Encoding, decoding, representation-specific inspection, reference metadata, existing page policy, format-specific validation | Transaction isolation, storage credentials, ownership acquisition, CAS orchestration |
-| Storage driver | Byte persistence, bounded reads, native ranges, conditional operations, durability and driver-specific ownership | Record schemas, query semantics, B+Tree ordering |
+| Layer                     | Owns                                                                                                                                       | Does not own                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| Logical database engine   | Schema semantics, normalization, constraints, query execution, B+Tree algorithms, transactions, atomic publication, recovery orchestration | Codec-specific byte layouts                                                          |
+| Physical storage strategy | Encoding, decoding, representation-specific inspection, reference metadata, existing page policy, format-specific validation               | Transaction isolation, storage credentials, ownership acquisition, CAS orchestration |
+| Storage driver            | Byte persistence, bounded reads, native ranges, conditional operations, durability and driver-specific ownership                           | Record schemas, query semantics, B+Tree ordering                                     |
 
 The query optimizer remains separate from the physical strategy. Existing rule-based, cost-based and shadow execution behavior is preserved. CPSE does not acquire adaptive physical behavior as a side effect of this refactoring.
 
@@ -82,17 +83,17 @@ The query optimizer remains separate from the physical strategy. Existing rule-b
 
 CPSE encapsulates the current stable Core persistence behavior, including:
 
-| Concern | CPSE behavior |
-| --- | --- |
-| Application records | Existing JSON writer by default |
-| Segmented records | Existing opt-in `recordFormat: "segmented"`, including mixed JSON/segmented reads |
-| B+Tree pages | Existing stable JSON V1 node codec |
-| Index keys and values | Existing ordered key encodings, hexadecimal keys and Base64 values in persisted pages |
-| Page policy | Existing limits, sizing, split and merge behavior |
-| Physical references | Existing key grammar, namespace restrictions, digests and segmented reference metadata |
-| Metadata | Existing control head, manifest, commit and other applicable Core representations |
+| Concern                   | CPSE behavior                                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------------- |
+| Application records       | Existing JSON writer by default                                                                |
+| Segmented records         | Existing opt-in `recordFormat: "segmented"`, including mixed JSON/segmented reads              |
+| B+Tree pages              | Existing stable JSON V1 node codec                                                             |
+| Index keys and values     | Existing ordered key encodings, hexadecimal keys and Base64 values in persisted pages          |
+| Page policy               | Existing limits, sizing, split and merge behavior                                              |
+| Physical references       | Existing key grammar, namespace restrictions, digests and segmented reference metadata         |
+| Metadata                  | Existing control head, manifest, commit and other applicable Core representations              |
 | Selective materialization | Existing authenticated directory and field-range reads, including fallback and resource limits |
-| Statistics | Existing collection and index statistics, lifecycle and cost estimates |
+| Statistics                | Existing collection and index statistics, lifecycle and cost estimates                         |
 
 The internal name `classic-v1` identifies the implementation in code and diagnostics only. It does not introduce a new persisted format identity or change any existing identity.
 
@@ -124,13 +125,14 @@ The initial adapter must preserve the current normalized record and staged trans
 
 ```typescript
 interface RecordStorageStrategy {
-  encodeForStorage(input: RecordEncodingInput): EncodedRecord;
-  decode(bytes: Uint8Array, context: RecordDecodingContext): DocumentRecord;
-  inspectReference(reference: string): RecordReadMetadata;
+  planWrite(bytes: Uint8Array, format: RecordWriterFormat, document: boolean): RecordWritePlan;
+  planRead(reference: string, documentLimit: number, storageLimit: number): RecordReadPlan;
+  decode(bytes: Uint8Array, maxBytes?: number): DocumentRecord;
+  verifyReference(reference: string, bytes: Uint8Array): void;
 }
 ```
 
-`RecordEncodingInput`, `EncodedRecord`, `RecordDecodingContext` and `RecordReadMetadata` denote internal domain contracts to be derived from existing call sites. They must carry the information required to preserve record-versus-metadata classification, writer encoding, integrity checks and resource limits.
+Write plans preserve record-versus-metadata classification, encoding reservations, retry cache identity and reference creation. Read plans carry full-read bounds and an optional projection plan. Projection metadata and field decoding remain strategy-owned; execution consumes absolute authenticated ranges without interpreting a physical directory. A read plan is resolved once and reused for full and selective materialization.
 
 Selective materialization should use a narrow representation-specific projection contract. Directory decoding, offset interpretation and field payload decoding belong behind that boundary. Shared execution retains cost comparison, range scheduling, coalescing, cancellation, metrics and resource accounting, except where an existing operation is intrinsically format-specific.
 
@@ -169,7 +171,7 @@ The current B+Tree logical node model, scalar ordering, composite-key encoding a
 
 The CPSE page codec delegates to the existing stable codec. Its `measure()` returns the same size as the current `nodeSize()` implementation for a valid node and preserves existing validation and size-limit behavior. A future allocation-free measurement implementation is not required.
 
-The current default page policy remains 32 maximum keys and 64 KiB maximum node bytes, with existing explicit overrides and codec hard limits preserved. These are current defaults, not new universal strategy invariants. Batch trees must inherit the same resolved codec and policy as their parent tree.
+The current default page policy remains 32 maximum keys and 64 KiB maximum node bytes, with existing explicit overrides and codec hard limits preserved. The codec/read limit and configurable page-size upper bound remain 1 MiB; the 64 KiB default must never be used as that hard limit. These are current defaults, not new universal strategy invariants. Batch trees must inherit the same resolved codec and policy as their parent tree.
 
 Node stores retain reference validation, whole-page digest verification, conditional writes and resource-aware access. Caches, staged nodes, sizing, split and merge decisions must use the same representation contract; no path may assume JSON by bypassing that contract.
 
@@ -208,7 +210,7 @@ Resolve CPSE once for each database runtime using an internal composition root. 
 
 ```typescript
 // Illustrative internal composition; not a public configuration option.
-const physical = createClassicPhysicalStorageStrategy(existingOptions);
+const context = createPhysicalStorageContext(existingOptions.namespace);
 ```
 
 The existing `DuraxisDatabaseOptions.recordFormat` remains the writer-format selection within CPSE. Its accepted values, default and validation do not change. It is not a physical engine selector.
@@ -233,50 +235,47 @@ A future strategy with incompatible persisted representations must establish its
 
 The following files and paths are starting points for the implementation audit, not an exhaustive dependency inventory.
 
-| Existing component | Required extraction or audit |
-| --- | --- |
-| `database/duraxis-database.ts` | Resolve CPSE and propagate it to normal, transactional and administrative contexts |
-| `commit/commit-coordinator.ts` | Delegate physical record encoding and reference metadata while preserving preparation, retry caching and CAS publication |
-| `catalog/collection-schema.ts` | Separate physical decoding from schema validation without changing normalized values |
-| `catalog/segmented-record.ts` | Retain existing representation behind the CPSE record adapter |
-| `query/context/record-materializer.ts` | Delegate format-specific directory and payload operations; preserve adaptive read decisions |
-| `query/context/query-context.ts` | Propagate the resolved strategy to query stores, caches and materialization |
-| `indexes/bptree/bptree-codec.ts` | Adapt the existing page codec and size measurement |
-| `indexes/bptree/bptree-node-store.ts` | Use the resolved page codec for read/write while preserving integrity checks |
-| `indexes/bptree/bptree-batch-store.ts` | Remove assumptions that page encoding can be parsed directly as JSON; preserve staging semantics |
-| `indexes/bptree/bptree.ts` | Use injected page measurement and existing policy for tree construction, batch operations, splits and merges |
-| `security/storage-key-manager.ts` | Isolate format-specific reference rules without weakening security validation |
-| `commit/manifest.ts` and commit record codecs | Route existing metadata representations through narrow codec boundaries |
-| `concurrency/` and `recovery/` | Audit lock, lease, outcome and recovery stores, including their internal B+Trees |
-| `gc/reachability-scanner.ts` and GC entry points | Use the same page/reference interpretation and preserve current deletion restrictions |
+| Existing component                                 | Required extraction or audit                                                                                                         |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `database/duraxis-database.ts`                     | Resolve CPSE and propagate it to normal, transactional and administrative contexts                                                   |
+| `commit/commit-coordinator.ts`                     | Delegate physical record encoding and reference metadata while preserving preparation, retry caching and CAS publication             |
+| `catalog/collection-schema.ts`                     | Separate physical decoding from schema validation without changing normalized values                                                 |
+| `catalog/segmented-record.ts`                      | Retain existing representation behind the CPSE record adapter                                                                        |
+| `query/context/record-materializer.ts`             | Delegate format-specific directory and payload operations; preserve adaptive read decisions                                          |
+| `query/context/query-context.ts`                   | Propagate the resolved strategy to query stores, caches and materialization                                                          |
+| `indexes/bptree/bptree-codec.ts`                   | Adapt the existing page codec and size measurement                                                                                   |
+| `indexes/bptree/bptree-node-store.ts`              | Use the resolved page codec for read/write while preserving integrity checks                                                         |
+| `indexes/bptree/bptree-batch-store.ts`             | Remove assumptions that page encoding can be parsed directly as JSON; preserve staging semantics                                     |
+| `indexes/bptree/bptree.ts`                         | Use injected page measurement and existing policy for tree construction, batch operations, splits and merges                         |
+| `security/storage-key-manager.ts`                  | Isolate format-specific reference rules without weakening security validation                                                        |
+| `commit/manifest.ts` and commit record codecs      | Route existing metadata representations through narrow codec boundaries                                                              |
+| `concurrency/` and `recovery/`                     | Audit lock, lease, outcome and recovery stores, including their internal B+Trees                                                     |
+| `gc/reachability-scanner.ts` and GC entry points   | Use the same page/reference interpretation and preserve current deletion restrictions                                                |
 | Statistics, migrations, verification and CLI paths | Audit persisted representations and ensure the resolved strategy is propagated or the proper package-local contract remains in place |
 
 Audit all direct imports and call sites of existing codecs and all constructors of B+Tree stores, including internal trees used for coordination metadata. Searching for JSON calls alone is insufficient: JSON may legitimately remain in schema signatures, logical values, transport, tooling and other non-physical concerns.
 
-## Suggested source organization
+## Source organization
 
-Introduce the smallest useful directory structure under `packages/core/src/physical/`.
+Historical public helpers delegate through compatibility adapters; normal runtime paths receive an explicit namespace context. Shared schema and metadata models remain in domain modules.
 
 ```text
 packages/core/src/physical/
-├── contracts/
-│   ├── physical-storage-strategy.ts
-│   ├── record-storage-strategy.ts
-│   ├── index-storage-strategy.ts
-│   ├── metadata-storage-strategy.ts
-│   └── physical-reference-strategy.ts
-├── classic/
-│   ├── classic-physical-storage-engine.ts
-│   ├── classic-record-storage.ts
-│   ├── classic-index-storage.ts
-│   ├── classic-metadata-storage.ts
-│   └── classic-reference-storage.ts
-└── create-physical-storage-strategy.ts
+  contracts/                 # Explicit signatures and domain types only
+  strategies/classic/
+    records/                 # JSON, segmented records, write and projection plans
+    indexes/                 # JSON page codec and staging clone
+    metadata/                # Existing family-specific envelopes
+    references/              # Classic key grammar, digests and validation
+    policies/                # Existing key/page limits and defaults
+  composition/               # Namespace-scoped CPSE context factory
+  compatibility/             # Historical constructor/helper defaults
+  index-storage.ts           # Required per-store representation association
 ```
 
-This is a suggested organization rather than a requirement to create every file immediately. Adapt existing codecs in place before moving implementation bodies. Existing internal paths may be retained when relocation would create circular dependencies or unnecessary churn.
+The database and offline-verification roots create namespace contexts. `StorageKeyManager` is a historical compatibility adapter, not the runtime composition root. Generic index propagation rejects missing context; CPSE defaults exist only at historical entry points. Automated architecture and instrumented-strategy tests enforce these boundaries.
 
-Do not create an `adaptive/` directory, empty APSE classes or a physical migration framework in this change.
+`catalog/collection-schema-model.ts`, `commit/metadata-models.ts` and B+Tree node models contain shared domain contracts. Their historical exports remain available. Shared schema utilities do not import a compatibility decoder, which would introduce a CPSE-to-composition cycle.
 
 Dependency direction must remain acyclic: shared domain types and narrow contracts are consumed by the logical engine and implementations; concrete strategy construction occurs at the composition root. Shared domain modules must not import a concrete CPSE implementation to resolve their own dependencies.
 
@@ -284,16 +283,16 @@ Dependency direction must remain acyclic: shared domain types and narrow contrac
 
 Deliver incremental, reviewable changes. Every intermediate state must compile and preserve the existing supported behavior.
 
-| Phase | Work | Exit condition |
-| --- | --- | --- |
-| P0 | Document boundaries and inventory codec dependencies, constructors and persisted families | Scope and compatibility baseline identified |
-| P1 | Capture pre-refactoring golden fixtures and cross-version compatibility tests | Baseline fixtures generated by the original implementation, not the refactor |
-| P2 | Introduce narrow contracts and CPSE composition root | One concrete strategy; no new public configuration |
-| P3 | Extract record representation and selective materialization | JSON and segmented records retain existing bytes and query behavior |
-| P4 | Extract page codec, measurement and page policy | Every B+Tree path uses the appropriate injected components; tree semantics unchanged |
-| P5 | Extract reference and applicable metadata codecs | Existing identities, checksums and namespace constraints preserved |
-| P6 | Propagate through recovery, concurrency, verification, GC and migration paths | No representation-specific bypasses in affected shared paths |
-| P7 | Complete compatibility, failure and performance qualification | Acceptance criteria satisfied and documented |
+| Phase | Work                                                                                      | Exit condition                                                                       |
+| ----- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| P0    | Document boundaries and inventory codec dependencies, constructors and persisted families | Scope and compatibility baseline identified                                          |
+| P1    | Capture pre-refactoring golden fixtures and cross-version compatibility tests             | Baseline fixtures generated by the original implementation, not the refactor         |
+| P2    | Introduce narrow contracts and CPSE composition root                                      | One concrete strategy; no new public configuration                                   |
+| P3    | Extract record representation and selective materialization                               | JSON and segmented records retain existing bytes and query behavior                  |
+| P4    | Extract page codec, measurement and page policy                                           | Every B+Tree path uses the appropriate injected components; tree semantics unchanged |
+| P5    | Extract reference and applicable metadata codecs                                          | Existing identities, checksums and namespace constraints preserved                   |
+| P6    | Propagate through recovery, concurrency, verification, GC and migration paths             | No representation-specific bypasses in affected shared paths                         |
+| P7    | Complete compatibility, failure and performance qualification                             | Acceptance criteria satisfied and documented                                         |
 
 Do not combine the extraction with unrelated algorithm changes, physical layout improvements, public API redesign or a package-wide file relocation.
 
@@ -319,16 +318,16 @@ Include JSON-only and mixed JSON/segmented datasets, schema migrations, indexes,
 
 A reusable internal conformance suite should exercise the strategy through the real database paths, rather than verifying only isolated codec methods.
 
-| Area | Required coverage |
-| --- | --- |
-| Records | Full reads, selective reads, null/missing values, nested JSON, malformed bytes and limit violations |
-| Indexes | Point lookups, ordered and reverse scans, composite bounds, unique constraints, splits, merges, batch staging and page limits |
-| Transactions | Atomic publication, rollback, conflict retries, prepared-object reuse and ambiguous commit reconciliation |
-| Metadata | Checksums, strict shape/version validation, stale/foreign references and corruption rejection |
-| Recovery | Supported restart and recovery paths, lock/lease handling and outcome evidence |
-| Resources | Bounded reads, allocation and traversal limits, cancellation and cleanup |
-| Administrative operations | Schema migration, `convertRecords()`, verification, GC dry-run and existing destructive GC restrictions |
-| Configuration | Existing defaults, explicit JSON/segmented settings, multiple independent database instances and existing invalid-option rejection |
+| Area                      | Required coverage                                                                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Records                   | Full reads, selective reads, null/missing values, nested JSON, malformed bytes and limit violations                                |
+| Indexes                   | Point lookups, ordered and reverse scans, composite bounds, unique constraints, splits, merges, batch staging and page limits      |
+| Transactions              | Atomic publication, rollback, conflict retries, prepared-object reuse and ambiguous commit reconciliation                          |
+| Metadata                  | Checksums, strict shape/version validation, stale/foreign references and corruption rejection                                      |
+| Recovery                  | Supported restart and recovery paths, lock/lease handling and outcome evidence                                                     |
+| Resources                 | Bounded reads, allocation and traversal limits, cancellation and cleanup                                                           |
+| Administrative operations | Schema migration, `convertRecords()`, verification, GC dry-run and existing destructive GC restrictions                            |
+| Configuration             | Existing defaults, explicit JSON/segmented settings, multiple independent database instances and existing invalid-option rejection |
 
 Use a contract test harness with CPSE as its only registered implementation. Future implementations can reuse the behavioral suite without requiring identical physical bytes across different strategies.
 

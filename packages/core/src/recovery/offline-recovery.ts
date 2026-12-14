@@ -1,8 +1,9 @@
+import { createPhysicalStorageContext } from "../physical/composition/create-physical-storage-context.js";
 import { readCommitRecord } from "../commit/commit-record.js";
 import type { StorageDriver } from "@duraxis/storage";
 import { StorageError } from "@duraxis/storage";
 import { DuraxisDatabase, type DuraxisDatabaseOptions } from "../database/duraxis-database.js";
-import { StorageKeyManager } from "../security/storage-key-manager.js";
+import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 
 import { BPlusTree } from "../indexes/bptree/bptree.js";
 import { BPlusTreeNodeStore } from "../indexes/bptree/bptree-node-store.js";
@@ -49,13 +50,13 @@ export async function verifyOfflineRecovery(
   for (const namespace of namespaces) {
     signal?.throwIfAborted();
 
-    const keys = new StorageKeyManager(namespace);
+    const keys = createPhysicalStorageContext(namespace);
     const object = await storage.get(keys.manifestKey, { signal });
 
     if (!object) throw new StorageError("Control head disappeared", "CORRUPTION");
 
-    const head = keys.physical.metadata.decodeControlHead(object.data, keys);
-    const manifest = keys.physical.metadata.decodeManifest(object.data, keys);
+    const head = keys.physical.metadata.decodeControlHead(object.data);
+    const manifest = keys.physical.metadata.decodeManifest(object.data);
 
     const ownership = new OwnershipTables(storage, keys);
 

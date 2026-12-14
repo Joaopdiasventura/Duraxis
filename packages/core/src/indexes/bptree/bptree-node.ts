@@ -56,3 +56,8 @@ export interface BPlusTreeNodeIO {
   read(ref: NodeId, options?: StorageReadOptions): Promise<BPlusTreeNode>;
   write(node: BPlusTreeNode): Promise<NodeId>;
 }
+
+export interface BPlusTreeOptions {
+  readonly maxKeys?: number;
+  readonly maxNodeBytes?: number;
+}

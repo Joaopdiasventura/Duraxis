@@ -1,3 +1,4 @@
+import { createPhysicalStorageContext } from "../physical/composition/create-physical-storage-context.js";
 import type { AggregateQuery, RelationalRow } from "../query/model/relational.js";
 import { captureCursorKeyring } from "../query/model/cursor.js";
 import type { HistoryPageOptions, HistoryPage } from "../recovery/recovery-manager.js";
@@ -47,7 +48,7 @@ import {
   TRANSACTION_COMMIT_STORAGE,
   SCHEMA_TRANSFORMATION,
 } from "../transactions/transaction.js";
-import { StorageKeyManager } from "../security/storage-key-manager.js";
+import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 import { RecoveryManager } from "../recovery/recovery-manager.js";
 import type { SnapshotReader } from "../snapshots/snapshot-reader.js";
 
@@ -91,7 +92,7 @@ import {
   type SecondaryIndexDefinition,
   type DocumentRecord,
   type IndexScalar,
-} from "../catalog/collection-schema.js";
+} from "../catalog/collection-schema-model.js";
 import { MutationOptions } from "../mutations/mutation.types.js";
 
 export interface DuraxisDatabaseOptions {
@@ -199,7 +200,7 @@ export class DuraxisDatabase {
   private readonly cursorEncryption: CursorKeyring;
   private readonly accessScope?: DuraxisDatabaseOptions["accessScope"];
   private readonly storage: StorageDriver;
-  private readonly keys: StorageKeyManager;
+  private readonly keys: PhysicalStorageContext;
   private readonly planner = new RuleBasedPlanner();
   private readonly queryPlanning: QueryPlanningService;
   private readonly planCompiler = new PlanCompiler();
@@ -280,7 +281,7 @@ export class DuraxisDatabase {
     );
 
     this.storage = options.storage;
-    this.keys = new StorageKeyManager(options.namespace);
+    this.keys = createPhysicalStorageContext(options.namespace);
 
     if (this.storage.capabilities?.singleRuntime) {
       const coordination = storageCoordination(this.storage);
@@ -997,10 +998,7 @@ export class DuraxisDatabase {
                 const loaded = await locks.load();
 
                 const schema = this.keys.physical.metadata
-                  .decodeManifest(
-                    this.keys.physical.metadata.encodeControlHead(loaded.head, this.keys),
-                    this.keys,
-                  )
+                  .decodeManifest(this.keys.physical.metadata.encodeControlHead(loaded.head))
                   .catalog.get(collection);
 
                 if (!schema) throw new Error(`Unknown collection: ${collection}`);
@@ -2321,8 +2319,7 @@ export class DuraxisDatabase {
 
       const stored = await budget.storage.get(this.keys.manifestKey);
       const head = this.keys.physical.metadata.decodeControlHead(
-        stored?.data ?? this.keys.physical.metadata.encodeManifest(emptyManifest(), this.keys),
-        this.keys,
+        stored?.data ?? this.keys.physical.metadata.encodeManifest(emptyManifest()),
       );
 
       if (head.outcomeRoot) {
@@ -2470,8 +2467,7 @@ export class DuraxisDatabase {
             ...control.head,
             controlRevision: randomUUID(),
             manifest: this.keys.physical.metadata.decodeControlHead(
-              this.keys.physical.metadata.encodeManifest(manifest, this.keys),
-              this.keys,
+              this.keys.physical.metadata.encodeManifest(manifest),
             ).manifest,
             dataGeneration: manifest.transactionId,
             outcomeRoot,
@@ -2761,7 +2757,7 @@ export class DuraxisDatabase {
         (stored == null
           ? { manifest: emptyManifest(), storageVersion: null }
           : {
-              manifest: this.keys.physical.metadata.decodeManifest(stored.data, this.keys),
+              manifest: this.keys.physical.metadata.decodeManifest(stored.data),
               storageVersion: stored.version,
             });
 
@@ -2882,7 +2878,7 @@ export class DuraxisDatabase {
           storageVersion: null,
         }
       : {
-          manifest: this.keys.physical.metadata.decodeManifest(stored.data, this.keys),
+          manifest: this.keys.physical.metadata.decodeManifest(stored.data),
           storageVersion: stored.version,
         };
   }

@@ -1,4 +1,5 @@
-import { indexStorage } from "../../physical/index-storage.js";
+import { legacyIndexStorage } from "../../physical/compatibility/index-storage.js";
+import type { IndexStorageStrategy } from "../../physical/contracts/index-storage-strategy.js";
 import type {
   BatchOperation,
   BPlusTreeNode,
@@ -19,15 +20,12 @@ import {
   encodeIndexValue,
   lowerBound,
   upperBound,
-} from "./bptree-codec.js";
+} from "./bptree-keys.js";
 
 import { BPlusTreeBatchStore } from "./bptree-batch-store.js";
 
-export interface BPlusTreeOptions {
-  readonly maxKeys?: number;
-  readonly maxNodeBytes?: number;
-}
-
+import type { BPlusTreeOptions } from "./bptree-node.js";
+export type { BPlusTreeOptions } from "./bptree-node.js";
 interface Change {
   readonly ref: NodeId;
   readonly changed: boolean;
@@ -40,6 +38,7 @@ interface Change {
 const MAX_DEPTH = 128;
 
 export class BPlusTree {
+  private readonly indexes: IndexStorageStrategy;
   private readonly maxKeys: number;
   private readonly maxNodeBytes: number;
 
@@ -47,7 +46,8 @@ export class BPlusTree {
     private readonly nodes: BPlusTreeNodeIO,
     options: BPlusTreeOptions = {},
   ) {
-    const policy = indexStorage(nodes).resolvePagePolicy(options);
+    this.indexes = legacyIndexStorage(nodes);
+    const policy = this.indexes.resolvePagePolicy(options);
     this.maxKeys = policy.maxKeys;
     this.maxNodeBytes = policy.maxNodeBytes;
   }
@@ -229,7 +229,7 @@ export class BPlusTree {
     root: NodeId | null,
     operations: readonly BatchOperation[],
   ): Promise<NodeId | null> {
-    const stage = new BPlusTreeBatchStore(this.nodes);
+    const stage = new BPlusTreeBatchStore(this.nodes, this.indexes);
 
     const working = new BPlusTree(stage, {
       maxKeys: this.maxKeys,
@@ -317,7 +317,7 @@ export class BPlusTree {
     if (node.keys.length > this.maxKeys) return false;
 
     try {
-      return indexStorage(this.nodes).pages.measure(node) <= this.maxNodeBytes;
+      return this.indexes.pages.measure(node) <= this.maxNodeBytes;
     } catch (error) {
       if (error instanceof Error && error.message.includes("size limit")) return false;
       throw error;

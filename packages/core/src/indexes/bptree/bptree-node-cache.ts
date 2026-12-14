@@ -1,5 +1,7 @@
+import { legacyIndexStorage } from "../../physical/compatibility/index-storage.js";
+import type { IndexStorageStrategy } from "../../physical/contracts/index-storage-strategy.js";
 import type { StorageReadOptions } from "@duraxis/storage";
-import { bindIndexStorage, indexStorage } from "../../physical/index-storage.js";
+import { bindIndexStorage } from "../../physical/index-storage.js";
 import {
   estimateBytes,
   ResourceScope,
@@ -8,6 +10,7 @@ import {
 import type { BPlusTreeNode, BPlusTreeNodeIO, NodeId } from "./bptree-node.js";
 
 export class BPlusTreeNodeCache implements BPlusTreeNodeIO {
+  private readonly indexes: IndexStorageStrategy;
   private readonly entries = new Map<NodeId, BPlusTreeNode>();
   private readonly sizes = new Map<NodeId, number>();
   private bytes = 0;
@@ -21,7 +24,8 @@ export class BPlusTreeNodeCache implements BPlusTreeNodeIO {
     private readonly maxBytes = 4 * 1024 * 1024,
     public readonly resources = new ResourceScope({}),
   ) {
-    bindIndexStorage(this, indexStorage(source));
+    this.indexes = legacyIndexStorage(source);
+    bindIndexStorage(this, this.indexes);
     this.reservation = resources.reserve({});
 
     if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)
@@ -37,10 +41,7 @@ export class BPlusTreeNodeCache implements BPlusTreeNodeIO {
     const cached = this.entries.get(ref);
 
     if (cached) {
-      if (
-        options.maxBytes !== undefined &&
-        indexStorage(this).pages.measure(cached) > options.maxBytes
-      )
+      if (options.maxBytes !== undefined && this.indexes.pages.measure(cached) > options.maxBytes)
         throw new Error("Cached node exceeds read byte limit");
 
       this.hits++;
