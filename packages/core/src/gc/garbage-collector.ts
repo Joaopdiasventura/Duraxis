@@ -56,6 +56,7 @@ export class GarbageCollector {
     resourceParent?: ResourceScope,
   );
 
+  /** @internal */
   constructor(
     storage: StorageDriver,
     keys: PublicStorageContext,

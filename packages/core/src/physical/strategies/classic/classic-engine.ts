@@ -1,4 +1,3 @@
-import type { DuraxisDatabaseOptions } from "../../../database/duraxis-database.js";
 import { storageNamespace } from "../../../security/storage-namespace.js";
 import { classicReferences } from "./references/reference-storage.js";
 import { createClassicRecords } from "./records/record-storage.js";
@@ -6,9 +5,12 @@ import { classicIndexes } from "./indexes/index-storage.js";
 import { createClassicMetadata } from "./metadata/metadata-storage.js";
 import type { PhysicalStorageContext } from "../../contracts/physical-storage-context.js";
 
-export function createClassicEngine(
-  options: Pick<DuraxisDatabaseOptions, "namespace" | "recordFormat">,
-): PhysicalStorageContext {
+export interface ClassicEngineOptions {
+  readonly namespace?: string;
+  readonly recordFormat?: "json" | "segmented";
+}
+
+export function createClassicEngine(options: ClassicEngineOptions): PhysicalStorageContext {
   const scope = storageNamespace(options.namespace),
     references = classicReferences(scope.namespace);
 

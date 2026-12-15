@@ -14,6 +14,8 @@ export class BPlusTreeNodeStore implements BPlusTreeNodeIO {
   private readonly indexes;
 
   constructor(storage: StorageDriver, keys: StorageKeyManager);
+
+  /** @internal */
   constructor(storage: StorageDriver, keys: PublicStorageContext);
 
   public constructor(

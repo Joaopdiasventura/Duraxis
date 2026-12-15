@@ -24,6 +24,7 @@ export class BPlusTreeNodeCache implements BPlusTreeNodeIO {
     resources?: ResourceScope,
   );
 
+  /** @internal */
   constructor(
     source: BPlusTreeNodeIO,
     capacity: number | undefined,

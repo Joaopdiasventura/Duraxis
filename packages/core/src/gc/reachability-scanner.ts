@@ -29,6 +29,8 @@ export class ManifestReachabilityScanner implements ReachabilityScanner {
   private readonly keys: PhysicalStorageContext;
 
   constructor(keys: StorageKeyManager, storage: StorageDriver);
+
+  /** @internal */
   constructor(keys: PublicStorageContext, storage: StorageDriver);
 
   public constructor(

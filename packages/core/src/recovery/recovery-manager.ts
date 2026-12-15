@@ -36,6 +36,7 @@ export class RecoveryManager {
     sharedBudget?: TraversalBudget | undefined,
   );
 
+  /** @internal */
   constructor(
     storage: StorageDriver,
     keys: PublicStorageContext,

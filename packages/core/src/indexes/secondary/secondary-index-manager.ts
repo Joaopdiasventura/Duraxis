@@ -222,9 +222,6 @@ export function secondaryIndexBounds(
 }
 
 export class UniqueIndexViolationError extends Error {
-  constructor(collection: string, index: string);
-  constructor(collection: string, index: string);
-
   constructor(
     readonly collection: string,
     readonly index: string,
@@ -242,6 +239,8 @@ export class SecondaryIndexManager {
   private readonly records: RecordStorageStrategy;
 
   constructor(storage: StorageDriver, keys: StorageKeyManager, nodes?: BPlusTreeNodeIO);
+
+  /** @internal */
   constructor(storage: StorageDriver, keys: PublicStorageContext, nodes?: BPlusTreeNodeIO);
 
   public constructor(

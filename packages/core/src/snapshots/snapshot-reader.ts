@@ -22,6 +22,7 @@ export class ManifestSnapshotReader implements SnapshotReader {
   private readonly primary: PrimaryIndex;
 
   constructor(storage: StorageDriver, snapshot: Snapshot, keys: StorageKeyManager);
+
   /** @internal */
   constructor(storage: StorageDriver, snapshot: Snapshot, keys: PublicStorageContext);
   public constructor(
@@ -46,28 +47,12 @@ export class ImmutableSnapshotCache {
   private bytes = 0;
   private closed = false;
 
-  constructor(
-    source: StorageDriver,
-    keys: StorageKeyManager,
-    resources: ResourceScope,
-    maximum?: number,
-  );
-
-  constructor(
-    source: StorageDriver,
-    keys: PublicStorageContext,
-    resources: ResourceScope,
-    maximum?: number,
-  );
-
   public constructor(
     source: StorageDriver,
-    keys: PublicStorageContext,
+    keys: PhysicalStorageContext,
     private readonly resources: ResourceScope,
     private readonly maximum = 4 * 1024 * 1024,
   ) {
-    keys = normalizePhysicalStorage(keys);
-
     this.reservation = resources.reserve({});
 
     this.storage = {

@@ -81,6 +81,10 @@ export function createClassicRecords(
   format: "json" | "segmented" = "json",
 ): RecordStorageStrategy {
   return Object.freeze<RecordStorageStrategy>({
+    assertConversionSupported() {
+      if (format !== "segmented")
+        throw new Error("Record conversion requires the segmented writer encoding");
+    },
     decode: decodeDocument,
     planWrite(bytes, document) {
       const extended = format === "segmented" && document;

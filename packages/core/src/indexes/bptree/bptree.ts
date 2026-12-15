@@ -43,6 +43,7 @@ export class BPlusTree {
 
   constructor(nodes: BPlusTreeNodeIO, options?: BPlusTreeOptions);
 
+  /** @internal */
   constructor(
     nodes: BPlusTreeNodeIO,
     options: BPlusTreeOptions | undefined,

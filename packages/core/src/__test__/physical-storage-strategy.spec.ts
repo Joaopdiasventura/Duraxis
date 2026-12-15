@@ -271,3 +271,28 @@ for (const create of [() => createPhysicalStorage({}).physical]) {
     );
   });
 }
+
+it.each([undefined, "json", "segmented"] as const)(
+  "conversion eligibility follows the configured writer: %s",
+  async (recordFormat) => {
+    const storage = new MemoryStorageDriver();
+    const options = { storage, recordFormat };
+    const db = new DuraxisDatabase(options);
+    options.recordFormat = recordFormat === "segmented" ? "json" : "segmented";
+    try {
+      await db.defineCollection({
+        name: "conversion",
+        indexes: [],
+        fields: { id: { type: "number", primary: true } },
+      });
+      if (recordFormat === "segmented")
+        await expect(db.convertRecords("conversion")).resolves.toMatchObject({ converted: 0 });
+      else
+        await expect(db.convertRecords("conversion")).rejects.toThrow(
+          "Record conversion requires the segmented writer encoding",
+        );
+    } finally {
+      await db.close();
+    }
+  },
+);

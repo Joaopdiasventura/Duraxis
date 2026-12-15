@@ -68,6 +68,7 @@ export class ForeignKeyManager {
   readonly #secondary: SecondaryIndexManager;
 
   constructor(storage: StorageDriver, keys?: StorageKeyManager, nodes?: BPlusTreeNodeIO);
+  /** @internal */
   constructor(storage: StorageDriver, keys?: PublicStorageContext, nodes?: BPlusTreeNodeIO);
 
   public constructor(

@@ -34,6 +34,7 @@ export class BPlusTreeValidator {
 
   constructor(nodes: BPlusTreeNodeIO, maxKeys?: number, maxNodeBytes?: number);
 
+  /** @internal */
   constructor(
     nodes: BPlusTreeNodeIO,
     maxKeys: number | undefined,

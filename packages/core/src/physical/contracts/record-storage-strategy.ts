@@ -42,6 +42,7 @@ export interface RecordReadPlan {
 }
 
 export interface RecordStorageStrategy {
+  assertConversionSupported(): void;
   decode(bytes: Uint8Array, maxBytes?: number): DocumentRecord;
   planWrite(bytes: Uint8Array, document: boolean): RecordWritePlan;
   planRead(reference: string, documentLimit: number, storageLimit: number): RecordReadPlan;

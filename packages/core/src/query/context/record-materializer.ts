@@ -1,8 +1,5 @@
 import type { StorageKeyManager } from "../../security/storage-key-manager.js";
-import {
-  normalizePhysicalStorage,
-  type PublicStorageContext,
-} from "../../physical/public-boundary.js";
+import { normalizePhysicalStorage } from "../../physical/public-boundary.js";
 import type { StorageDriver } from "@duraxis/storage";
 import { type DocumentRecord } from "../../catalog/collection-schema-model.js";
 import type {
@@ -34,9 +31,6 @@ export class RecordMaterializer {
   private readonly reservation;
   private bytes = 0;
 
-  constructor(options: ResolvedOptimizerOptions, scope: ResourceScope);
-  constructor(options: ResolvedOptimizerOptions, scope: ResourceScope);
-
   public constructor(
     private readonly options: ResolvedOptimizerOptions,
     scope: ResourceScope,
@@ -50,43 +44,37 @@ export class RecordMaterializer {
     this.reservation.resize({});
   }
 
-  read(
+  public async read(
     ref: string,
     fields: readonly string[] | undefined,
     storage: StorageDriver,
     keys: StorageKeyManager,
     context: QueryContext,
     full: () => Promise<Uint8Array>,
-    sizes?: readonly {
-      readonly field: string;
-      readonly averageBytes: number;
-    }[],
-  ): Promise<DocumentRecord>;
-  read(
+    sizes?: readonly { readonly field: string; readonly averageBytes: number }[],
+  ): Promise<DocumentRecord> {
+    return this.readPhysical(
+      ref,
+      fields,
+      storage,
+      normalizePhysicalStorage(keys),
+      context,
+      full,
+      sizes,
+    );
+  }
+
+  /** @internal */
+  public async readPhysical(
     ref: string,
     fields: readonly string[] | undefined,
     storage: StorageDriver,
-    keys: PublicStorageContext,
-    context: QueryContext,
-    full: () => Promise<Uint8Array>,
-    sizes?: readonly {
-      readonly field: string;
-      readonly averageBytes: number;
-    }[],
-    readPlan?: RecordReadPlan,
-  ): Promise<DocumentRecord>;
-  public async read(
-    ref: string,
-    fields: readonly string[] | undefined,
-    storage: StorageDriver,
-    keys: PublicStorageContext,
+    physicalKeys: PhysicalStorageContext,
     context: QueryContext,
     full: () => Promise<Uint8Array>,
     sizes?: readonly { readonly field: string; readonly averageBytes: number }[],
     readPlan: RecordReadPlan | undefined = undefined,
   ): Promise<DocumentRecord> {
-    const physicalKeys = normalizePhysicalStorage(keys);
-
     const complete = async (reason: string, fallback = false) => {
       context.metrics.fullDocumentReads++;
 

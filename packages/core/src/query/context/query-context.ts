@@ -225,6 +225,7 @@ export class QueryContext {
     options?: QueryContextOptions,
   );
 
+  /** @internal */
   constructor(
     storage: StorageDriver,
     snapshot: Snapshot,
@@ -821,7 +822,7 @@ export class QueryContext {
       }
 
       const before = this.metrics.projectedDocumentReads;
-      const result = await this.materializer.read(
+      const result = await this.materializer.readPhysical(
         ref,
         missing,
         this.recordStorage,

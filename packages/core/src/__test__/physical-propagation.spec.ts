@@ -193,7 +193,7 @@ it("executes strategy-owned projection ranges and decoders without directory/hea
     });
   try {
     expect(
-      await materializer.read("test-reference", ["value"], driver, context, query, full),
+      await materializer.readPhysical("test-reference", ["value"], driver, context, query, full),
     ).toEqual({ value: "strategy-decoded" });
     expect(ranges).toEqual([
       { offset: 17, length: 9 },

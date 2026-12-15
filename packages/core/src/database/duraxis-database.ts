@@ -1767,8 +1767,7 @@ export class DuraxisDatabase {
     readonly bytes: number;
     readonly continuation: PrimaryKeyValue | null;
   }> {
-    if (this.options.recordFormat !== "segmented")
-      throw new Error("Record conversion requires the segmented writer encoding");
+    this.keys.physical.records.assertConversionSupported();
 
     const maxRecords = options.maxRecords ?? 100;
 

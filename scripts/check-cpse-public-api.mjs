@@ -101,6 +101,67 @@ assert.deepEqual(
   before.map((s) => s.name).sort(),
   "Public declaration exports changed",
 );
+// Follow public signatures, including types reachable only through method parameters.
+// Assignability alone accepts additional overloads and structurally compatible strategies.
+function inspectSurface(symbols, label) {
+  const seen = new Set();
+  const signatures = new Map();
+  function visit(type, path) {
+    if (seen.has(type)) return;
+    seen.add(type);
+    for (const declaration of type.aliasSymbol?.declarations ?? type.symbol?.declarations ?? []) {
+      const file = declaration.getSourceFile().fileName.replaceAll("\\", "/");
+      assert(
+        !file.includes("/physical/contracts/") && !file.endsWith("/physical/public-boundary.d.ts"),
+        path + ": internal strategy contract exposed",
+      );
+    }
+    if (type.isUnionOrIntersection()) type.types.forEach((t, i) => visit(t, path + ":" + i));
+    for (const argument of type.aliasTypeArguments ?? []) visit(argument, path + "<argument>");
+    if (type.objectFlags & ts.ObjectFlags.Reference)
+      for (const argument of checker.getTypeArguments(type)) visit(argument, path + "<argument>");
+    for (const kind of [ts.SignatureKind.Call, ts.SignatureKind.Construct]) {
+      const list = checker.getSignaturesOfType(type, kind);
+      if (list.length) signatures.set(path + ":" + kind, list.length);
+      for (const signature of list) {
+        for (const parameter of signature.parameters)
+          visit(
+            checker.getTypeOfSymbolAtLocation(
+              parameter,
+              parameter.valueDeclaration ?? parameter.declarations[0],
+            ),
+            path + "." + parameter.name,
+          );
+        visit(checker.getReturnTypeOfSignature(signature), path + "()");
+      }
+    }
+    // Built-in and dependency members are outside Core's declaration surface.
+    for (const member of checker.getPropertiesOfType(type)) {
+      const declaration = member.valueDeclaration ?? member.declarations?.[0];
+      if (
+        !declaration ||
+        !declaration
+          .getSourceFile()
+          .fileName.replaceAll("\\", "/")
+          .startsWith(join(output, label).replaceAll("\\", "/"))
+      )
+        continue;
+      visit(checker.getTypeOfSymbolAtLocation(member, declaration), path + "." + member.name);
+    }
+  }
+  for (const symbol of symbols) {
+    const actual = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+    const declaration = actual.valueDeclaration ?? actual.declarations?.[0];
+    if (actual.flags & ts.SymbolFlags.Value)
+      visit(checker.getTypeOfSymbolAtLocation(actual, declaration), symbol.name);
+    if (actual.flags & ts.SymbolFlags.Type)
+      visit(checker.getDeclaredTypeOfSymbol(actual), symbol.name + ":type");
+  }
+  return signatures;
+}
+const baselineSignatures = inspectSurface(before, "baseline");
+for (const [path, count] of inspectSurface(after, "current"))
+  assert(count <= (baselineSignatures.get(path) ?? 0), path + ": newly exposed public overload");
 for (const symbol of before) {
   const actual = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
   if (!(actual.flags & ts.SymbolFlags.Type) || actual.flags & ts.SymbolFlags.Class) continue;
