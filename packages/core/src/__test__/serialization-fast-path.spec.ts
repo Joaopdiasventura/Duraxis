@@ -3,7 +3,7 @@ import {
   encodeDocument,
   validateDocument,
   normalizeCollection,
-} from "../catalog/collection-schema.js";
+} from "../catalog/collection-schema-model.js";
 import { serializeJson } from "../resources/json-serialization.js";
 import { resourceLimits, ResourceExhaustedError } from "../resources/resource-manager.js";
 

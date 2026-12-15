@@ -1,23 +1,28 @@
-import { legacyNodeStoreContext } from "../../physical/compatibility/node-store-context.js";
+import type { StorageKeyManager } from "../../security/storage-key-manager.js";
+import {
+  normalizePhysicalStorage,
+  type PublicStorageContext,
+} from "../../physical/public-boundary.js";
 import type { StorageDriver, StorageReadOptions } from "@duraxis/storage";
 
 import { assertDigest } from "../../integrity/integrity.js";
 
-import type { PhysicalStorageContext } from "../../physical/contracts/physical-storage-context.js";
-
 import type { BPlusTreeNode, BPlusTreeNodeIO, NodeId } from "./bptree-node.js";
-
-import { bindIndexStorage, indexStorage } from "../../physical/index-storage.js";
 
 export class BPlusTreeNodeStore implements BPlusTreeNodeIO {
   private readonly references;
+  private readonly indexes;
+
+  constructor(storage: StorageDriver, keys: StorageKeyManager);
+  constructor(storage: StorageDriver, keys: PublicStorageContext);
 
   public constructor(
     private readonly storage: StorageDriver,
-    keys: PhysicalStorageContext,
+    keys: PublicStorageContext,
   ) {
-    keys = legacyNodeStoreContext(keys);
-    bindIndexStorage(this, keys.physical.indexes);
+    keys = normalizePhysicalStorage(keys);
+
+    this.indexes = keys.physical.indexes;
     this.references = keys.physical.references;
   }
 
@@ -35,8 +40,8 @@ export class BPlusTreeNodeStore implements BPlusTreeNodeIO {
     const stored = await this.storage.get(ref, {
       ...options,
       maxBytes: Math.min(
-        indexStorage(this).pages.maxBytes,
-        options.maxBytes ?? indexStorage(this).pages.maxBytes,
+        this.indexes.pages.maxBytes,
+        options.maxBytes ?? this.indexes.pages.maxBytes,
       ),
     });
 
@@ -44,7 +49,7 @@ export class BPlusTreeNodeStore implements BPlusTreeNodeIO {
 
     assertDigest(stored.data, this.references.nodeDigest(ref));
 
-    const node = indexStorage(this).pages.decode(stored.data);
+    const node = this.indexes.pages.decode(stored.data);
 
     if (node.type == "internal") for (const child of node.children) this.validateReference(child);
 
@@ -52,7 +57,7 @@ export class BPlusTreeNodeStore implements BPlusTreeNodeIO {
   }
 
   public async write(node: BPlusTreeNode): Promise<NodeId> {
-    const bytes = indexStorage(this).pages.encode(node);
+    const bytes = this.indexes.pages.encode(node);
 
     if (node.type == "internal") for (const child of node.children) this.validateReference(child);
 

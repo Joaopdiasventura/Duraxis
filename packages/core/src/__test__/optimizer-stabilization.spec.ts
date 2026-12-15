@@ -1,3 +1,4 @@
+import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
 import { expect, it } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import {
@@ -7,8 +8,11 @@ import {
   type QueryMetrics,
 } from "../index.js";
 import { QueryPlanningService } from "../query/planner/query-planning-service.js";
-import { decodeStatistics, encodeStatistics } from "../query/statistics/statistics-persistence.js";
-import { collectionSchemaSignature, recordKey } from "../catalog/collection-schema.js";
+import {
+  decodeStatistics,
+  encodeStatistics,
+} from "../physical/strategies/classic/metadata/statistics-codec.js";
+import { collectionSchemaSignature, recordKey } from "../catalog/collection-schema-model.js";
 import { StorageKeyManager } from "../security/storage-key-manager.js";
 
 const schema = {
@@ -52,11 +56,11 @@ it.each([true, false])(
   "preserves base exactness %s and known accumulated drift across persistence",
   (exact) => {
     const scope = new ResourceScope({ workingBytes: 1000000 });
-    const service = new QueryPlanningService(
+    const service = planningService(
       { strategy: "cost-based", statistics: { mutationFraction: 1 } },
       scope,
     );
-    const reopened = new QueryPlanningService(
+    const reopened = planningService(
       { strategy: "cost-based", statistics: { mutationFraction: 1 } },
       scope,
     );
@@ -107,7 +111,7 @@ it.each([true, false])(
 
 it("clears stale sampled bounds, preserves unrelated commits and marks unknown gaps uncertain", () => {
   const scope = new ResourceScope({ workingBytes: 1000000 });
-  const service = new QueryPlanningService({ strategy: "cost-based" }, scope);
+  const service = planningService({ strategy: "cost-based" }, scope);
   try {
     service.setStatistics({
       ...base,
@@ -371,7 +375,8 @@ it.each(["fragmented", "contiguous", "coalesced", "economic"] as const)(
 
 it("rejects segmented documents under JSON references without restricting raw binary objects", async () => {
   const { PrimaryIndex } = await import("../indexes/primary/primary-index.js");
-  const { encodeSegmentedRecord } = await import("../catalog/segmented-record.js");
+  const { encodeSegmentedRecord } =
+    await import("../physical/strategies/classic/records/segmented-record.js");
   const storage = new MemoryStorageDriver();
   const keys = new StorageKeyManager();
   const bytes = encodeSegmentedRecord(Buffer.from('{"name":"value"}'));
@@ -396,7 +401,7 @@ it("keeps empty exact and sampled analyses distinct", async () => {
     const exact = await db.analyze("items");
     const sampled = await db.analyze("items", { mode: "sample", maxRecords: 4 });
     const scope = new ResourceScope({ workingBytes: 1000000 });
-    const service = new QueryPlanningService({ strategy: "cost-based" }, scope);
+    const service = planningService({ strategy: "cost-based" }, scope);
     try {
       service.setStatistics(exact);
       expect(capture(service, exact.generation)!.recordCountLowerBound).toBe(0);
@@ -417,8 +422,8 @@ it("keeps empty exact and sampled analyses distinct", async () => {
 it("retains unknown gaps through serialization and applies age penalties once after reopen", () => {
   const scope = new ResourceScope({ workingBytes: 1000000 });
   const options = { strategy: "cost-based" as const, statistics: { maxAgeMs: 10000 } };
-  const service = new QueryPlanningService(options, scope);
-  const reopened = new QueryPlanningService(options, scope);
+  const service = planningService(options, scope);
+  const reopened = planningService(options, scope);
   try {
     service.setStatistics({ ...base, analyzedAt: Date.now() - 15000 });
     service.observeCommit("unobserved", "current", new Map());
@@ -442,7 +447,7 @@ it("retains unknown gaps through serialization and applies age penalties once af
 
 it("rejects incomplete advisory statistics and regenerates current statistics", async () => {
   const scope = new ResourceScope({ workingBytes: 1000000 });
-  const service = new QueryPlanningService({ strategy: "cost-based" }, scope);
+  const service = planningService({ strategy: "cost-based" }, scope);
   const db = new DuraxisDatabase({
     storage: new MemoryStorageDriver(),
     optimizer: { strategy: "cost-based", statistics: { autoAnalyze: false } },
@@ -653,10 +658,7 @@ it.each([false, true])(
 
 it("keeps lifecycle keys synchronized through statistics eviction", () => {
   const resources = new ResourceScope({ workingBytes: 1000000 });
-  const service = new QueryPlanningService(
-    { strategy: "cost-based", maxStatisticsBytes: 5000 },
-    resources,
-  );
+  const service = planningService({ strategy: "cost-based", maxStatisticsBytes: 5000 }, resources);
   try {
     for (let i = 0; i < 30; i++) service.setStatistics({ ...base, collection: `c${i}` });
     const serialized = JSON.parse(Buffer.from(service.serialize()).toString());
@@ -759,3 +761,15 @@ it("preserves JOIN results when target estimates are rejected", async () => {
     await db.close();
   }
 });
+
+function planningService(
+  options: ConstructorParameters<typeof QueryPlanningService>[0],
+  resources: ResourceScope,
+) {
+  return new QueryPlanningService(
+    options,
+    resources,
+    undefined,
+    () => createPhysicalStorage({}).physical.metadata,
+  );
+}

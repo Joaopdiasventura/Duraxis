@@ -3,13 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import { DuraxisDatabase, verifyOfflineRecovery } from "../index.js";
 import { StorageKeyManager } from "../security/storage-key-manager.js";
-import { emptyManifest } from "../commit/manifest.js";
+import { emptyManifest } from "../__test__/physical-fixtures.js";
 import { BPlusTree } from "../indexes/bptree/bptree.js";
 import { BPlusTreeNodeStore } from "../indexes/bptree/bptree-node-store.js";
 import { BPlusTreeNodeCache } from "../indexes/bptree/bptree-node-cache.js";
 import { BPlusTreeBatchStore } from "../indexes/bptree/bptree-batch-store.js";
 import { BPlusTreeValidator } from "../indexes/bptree/bptree-validator.js";
-import { bindIndexStorage, indexStorage } from "../physical/index-storage.js";
+import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
 import type { BPlusTreeNode } from "../indexes/bptree/bptree-node.js";
 
 const golden = JSON.parse(
@@ -22,7 +22,7 @@ const bytes = (value: string) => new Uint8Array(Buffer.from(value, "base64"));
 const base64 = (value: Uint8Array) => Buffer.from(value).toString("base64");
 
 // The only implementation registered in the internal conformance harness is CPSE.
-for (const create of [() => new StorageKeyManager().physical]) {
+for (const create of [() => createPhysicalStorage({}).physical]) {
   describe("classic-v1 physical strategy conformance", () => {
     it("keeps independent immutable runtime compositions and the existing policy", () => {
       const physical = create(),
@@ -46,8 +46,14 @@ for (const create of [() => new StorageKeyManager().physical]) {
       const { records } = create();
       const json = bytes(golden.json),
         segmented = bytes(golden.segmented);
-      expect(base64(records.planWrite(json, "json", true).encode())).toBe(golden.json);
-      expect(base64(records.planWrite(json, "segmented", true).encode())).toBe(golden.segmented);
+      expect(base64(records.planWrite(json, true).encode())).toBe(golden.json);
+      expect(
+        base64(
+          createPhysicalStorage({ recordFormat: "segmented" })
+            .physical.records.planWrite(json, true)
+            .encode(),
+        ),
+      ).toBe(golden.segmented);
       expect(records.decode(json)).toEqual(records.decode(segmented));
       expect(records.decode(segmented)).toEqual({
         name: "Ol" + String.fromCharCode(225),
@@ -58,7 +64,7 @@ for (const create of [() => new StorageKeyManager().physical]) {
       expect(() => records.decode(json, 1)).toThrow();
       expect(() => records.decode(segmented, 1)).toThrow();
       expect(() => records.decode(Buffer.from("[]"))).toThrow("Invalid stored document");
-      const keys = new StorageKeyManager();
+      const keys = createPhysicalStorage({});
       const plan = records.planRead(golden.references.segmented, Infinity, Infinity).projection!;
       const layout = plan.decodeMetadata({
         data: segmented.subarray(plan.range.offset, plan.range.offset + plan.range.length),
@@ -90,7 +96,7 @@ for (const create of [() => new StorageKeyManager().physical]) {
     });
 
     it("matches baseline control/manifest, commit, ownership, outcome and statistics representations", () => {
-      const keys = new StorageKeyManager(),
+      const keys = createPhysicalStorage({}),
         { metadata } = keys.physical;
       const head = metadata.decodeControlHead(bytes(golden.manifest));
       expect(metadata.decodeManifest(bytes(golden.manifest))).toEqual(emptyManifest());
@@ -101,13 +107,13 @@ for (const create of [() => new StorageKeyManager().physical]) {
       expect(
         metadata.decodeCommitRecord(
           commitBytes,
-          keys.commitKey(golden.commit.input.transactionId, commitBytes),
+          keys.physical.references.commitKey(golden.commit.input.transactionId, commitBytes),
         ),
       ).toEqual({ ...golden.commit.input, identity: "duraxis.stable.commit" });
       expect(() =>
         metadata.decodeCommitRecord(
           commitBytes,
-          keys.commitKey("00000000-0000-4000-8000-000000000002", commitBytes),
+          keys.physical.references.commitKey("00000000-0000-4000-8000-000000000002", commitBytes),
         ),
       ).toThrow("identity mismatch");
       for (const kind of ["lock", "lease"]) {
@@ -144,10 +150,10 @@ for (const create of [() => new StorageKeyManager().physical]) {
       references.verifyObject(golden.references.json, bytes(golden.json));
       references.verifyObject(golden.references.segmented, bytes(golden.segmented));
       expect(() => references.verifyObject(golden.references.json, new Uint8Array([1]))).toThrow();
-      const foreign = new StorageKeyManager("foreign").physical.references;
+      const foreign = createPhysicalStorage({ namespace: "foreign" }).physical.references;
       expect(() => foreign.validateObjectKey(golden.references.json)).toThrow("foreign");
       expect(() =>
-        new StorageKeyManager("foreign").physical.records.planRead(
+        createPhysicalStorage({ namespace: "foreign" }).physical.records.planRead(
           golden.references.segmented,
           Infinity,
           Infinity,
@@ -157,13 +163,11 @@ for (const create of [() => new StorageKeyManager().physical]) {
     });
 
     it("propagates representation through caches, staging, batches and validation", async () => {
-      const keys = new StorageKeyManager(),
+      const keys = createPhysicalStorage({}),
         nodes = new BPlusTreeNodeStore(new MemoryStorageDriver(), keys);
       const cache = new BPlusTreeNodeCache(nodes),
-        staged = new BPlusTreeBatchStore(cache);
+        staged = new BPlusTreeBatchStore(cache, keys.physical.indexes);
       try {
-        for (const store of [nodes, cache, staged])
-          expect(indexStorage(store)).toBe(keys.physical.indexes);
         const tree = new BPlusTree(cache, { maxKeys: 3, maxNodeBytes: 2048 });
         const root = await tree.batch(
           null,
@@ -186,7 +190,7 @@ for (const create of [() => new StorageKeyManager().physical]) {
     });
 
     it("uses the inherited codec and policy for custom node IO without changing its public contract", async () => {
-      const keys = new StorageKeyManager();
+      const keys = createPhysicalStorage({});
       const nodes = new BPlusTreeNodeStore(new MemoryStorageDriver(), keys);
       const backing = { read: nodes.read.bind(nodes), write: nodes.write.bind(nodes) };
       const indexes = keys.physical.indexes;
@@ -198,11 +202,9 @@ for (const create of [() => new StorageKeyManager().physical]) {
         pages: { ...indexes.pages, measure, cloneForStaging },
         resolvePagePolicy,
       };
-      bindIndexStorage(backing, instrumented);
-      const cache = new BPlusTreeNodeCache(backing);
+      const cache = new BPlusTreeNodeCache(backing, undefined, undefined, undefined, instrumented);
       try {
-        expect(indexStorage(cache)).toBe(instrumented);
-        const tree = new BPlusTree(cache, { maxKeys: 3, maxNodeBytes: 2048 });
+        const tree = new BPlusTree(cache, { maxKeys: 3, maxNodeBytes: 2048 }, instrumented);
         const root = await tree.batch(
           null,
           Array.from({ length: 12 }, (_, i) => ({
@@ -218,7 +220,9 @@ for (const create of [() => new StorageKeyManager().physical]) {
           [{ maxKeys: 3, maxNodeBytes: 2048 }],
         ]);
         const count = measure.mock.calls.length;
-        expect((await new BPlusTreeValidator(cache, 3, 2048).validate(root)).valid).toBe(true);
+        expect(
+          (await new BPlusTreeValidator(cache, 3, 2048, instrumented).validate(root)).valid,
+        ).toBe(true);
         expect(measure.mock.calls.length).toBeGreaterThan(count);
       } finally {
         cache.dispose();

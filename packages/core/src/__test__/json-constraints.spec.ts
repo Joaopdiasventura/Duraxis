@@ -4,7 +4,7 @@ import {
   validateGenerationRule,
   generateDocumentValues,
 } from "../generation/generated-value.js";
-import { normalizeCollection, type FieldDefinition } from "../catalog/collection-schema.js";
+import { normalizeCollection, type FieldDefinition } from "../catalog/collection-schema-model.js";
 import { SCHEMA_TRANSFORMATION } from "../transactions/transaction.js";
 import { DuraxisDatabase } from "../database/duraxis-database.js";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";

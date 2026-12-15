@@ -1,4 +1,3 @@
-import { legacyPhysicalContext } from "../physical/compatibility/legacy-physical-storage.js";
 import { publishControlHead } from "./publish-control-head.js";
 
 import { OutcomeTable } from "../recovery/outcome-table.js";
@@ -13,8 +12,8 @@ import type { PendingWrite } from "../transactions/transaction.js";
 import { randomUUID } from "node:crypto";
 import { RecordLockManager } from "../concurrency/record-lock-manager.js";
 import { parseRecordKey } from "../catalog/collection-schema-model.js";
-import type { CollectionDefinition } from "../catalog/collection-schema.js";
-import { type AtomicControlHead } from "./manifest.js";
+import type { CollectionDefinition } from "../catalog/collection-schema-model.js";
+import { type AtomicControlHead } from "./metadata-models.js";
 import { primaryColumn, primaryType } from "../catalog/collection-schema-model.js";
 import { PreparedWrites } from "../resources/prepared-writes.js";
 import { coordinateCommit } from "../gc/storage-coordination.js";
@@ -23,7 +22,7 @@ import { recordKey, validateDocument } from "../catalog/collection-schema-model.
 
 import type { StorageDriver } from "@duraxis/storage";
 
-import { emptyManifest, type Manifest } from "./manifest.js";
+import { emptyManifest, type Manifest } from "./metadata-models.js";
 
 import { Transaction } from "../transactions/transaction.js";
 import { TransactionConflictError } from "../errors/transaction-conflict.error.js";
@@ -54,10 +53,9 @@ export class CommitCoordinator {
 
   public constructor(
     private readonly storage: StorageDriver,
-    private readonly keys = legacyPhysicalContext(),
+    private readonly keys: PhysicalStorageContext,
     private readonly coordinationStorage = storage,
     nodes?: BPlusTreeNodeIO,
-    private readonly recordFormat: "json" | "segmented" = "json",
   ) {
     this.primary = new PrimaryIndex(storage, keys, nodes);
     this.secondary = new SecondaryIndexManager(storage, keys, nodes);
@@ -312,7 +310,6 @@ export class CommitCoordinator {
 
         const plan = this.keys.physical.records.planWrite(
           operation.data,
-          this.recordFormat,
           parseRecordKey(key) !== null,
         );
         const digest = plan.cacheKey;

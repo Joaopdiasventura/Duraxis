@@ -40,26 +40,25 @@ function dependencies(name: string) {
     }));
 }
 const adapters = new Set([
-  "catalog/collection-schema.ts",
-  "catalog/segmented-record.ts",
-  "commit/manifest.ts",
-  "commit/commit-record.ts",
-  "query/statistics/statistics-persistence.ts",
   "security/storage-key-manager.ts",
-  "indexes/bptree/bptree-codec.ts",
   "indexes/bptree/bptree-node-store.ts",
-  "commit/commit-coordinator.ts",
   "concurrency/record-lock-manager.ts",
-  "concurrency/ownership-tables.ts",
   "transactions/transaction.ts",
   "relations/foreign-key-manager.ts",
-  "query/planner/query-planning-service.ts",
   "indexes/bptree/bptree.ts",
   "indexes/bptree/bptree-validator.ts",
   "indexes/bptree/bptree-node-cache.ts",
+  "indexes/primary/primary-index.ts",
+  "indexes/secondary/secondary-index-manager.ts",
+  "query/context/query-context.ts",
+  "query/context/record-materializer.ts",
+  "recovery/recovery-manager.ts",
+  "gc/garbage-collector.ts",
+  "gc/reachability-scanner.ts",
+  "snapshots/snapshot-reader.ts",
 ]);
 const roots = new Set(["database/duraxis-database.ts", "recovery/offline-recovery.ts"]);
-it("enforces contracts, concrete strategies, composition roots and historical adapter boundaries", () => {
+it("enforces contracts, concrete strategies, composition roots and public API boundaries", () => {
   const violations: string[] = [];
   for (const [name, text] of source) {
     if (name.startsWith("physical/contracts/")) {
@@ -76,7 +75,11 @@ it("enforces contracts, concrete strategies, composition roots and historical ad
           dep.target.startsWith("physical/compatibility/"))
       )
         violations.push(`${name} -> ${dep.target}`);
-      if (!name.startsWith("physical/") && dep.target.startsWith("physical/strategies/"))
+      if (
+        !name.startsWith("physical/") &&
+        dep.target.startsWith("physical/strategies/") &&
+        !["index.ts", "security/storage-key-manager.ts"].includes(name)
+      )
         violations.push(`${name}: direct concrete dependency`);
       if (
         !name.startsWith("physical/") &&
@@ -86,7 +89,7 @@ it("enforces contracts, concrete strategies, composition roots and historical ad
         violations.push(`${name}: composition outside a root`);
       if (
         !name.startsWith("physical/") &&
-        dep.target.startsWith("physical/compatibility/") &&
+        dep.target === "physical/public-boundary.ts" &&
         !adapters.has(name)
       )
         violations.push(`${name}: unapproved fallback/compatibility dependency`);
@@ -133,7 +136,6 @@ it("restricts contracts to contracts and shared domain models", () => {
   const allowed = new Set([
     "commit/metadata-models.ts",
     "catalog/collection-schema-model.ts",
-    "catalog/record-format.ts",
     "indexes/bptree/bptree-node.ts",
     "query/statistics/statistics.types.ts",
   ]);
@@ -145,8 +147,53 @@ it("restricts contracts to contracts and shared domain models", () => {
           name + " -> " + dep.target,
         ).toBe(true);
 });
-it("has no implicit CPSE default in generic index propagation", () => {
-  const text = source.get("physical/index-storage.ts")!;
-  expect(text).not.toMatch(/classic|compatibility|composition/);
-  expect(text).toContain("Missing physical index storage context");
+it("requires explicit physical injection at every internal tree construction", () => {
+  expect([...source.keys()].some((name) => name.startsWith("physical/compatibility/"))).toBe(false);
+  for (const [name, text] of source) {
+    expect(text, name).not.toMatch(
+      /legacyPhysicalContext|legacyIndexStorage|legacyNodeStoreContext|duraxis\.physical\.indexes/,
+    );
+    const required: Record<string, number> = {
+      BPlusTree: 3,
+      BPlusTreeValidator: 4,
+      BPlusTreeNodeCache: 5,
+      BPlusTreeBatchStore: 2,
+      QueryPlanningService: 4,
+      CommitCoordinator: 2,
+    };
+    for (const match of text.matchAll(
+      /new (BPlusTree|BPlusTreeValidator|BPlusTreeNodeCache|BPlusTreeBatchStore|QueryPlanningService|CommitCoordinator)\(/g,
+    )) {
+      let depth = 1,
+        quote = "",
+        escaped = false,
+        begin = match.index! + match[0].length;
+      const args: string[] = [];
+      for (let i = match.index! + match[0].length; i < text.length; i++) {
+        const c = text[i]!;
+        if (quote) {
+          if (escaped) escaped = false;
+          else if (c === "\\") escaped = true;
+          else if (c === quote) quote = "";
+          continue;
+        }
+        if (c === '"' || c === "'" || c === "\x60") {
+          quote = c;
+          continue;
+        }
+        if ("({[".includes(c)) depth++;
+        if (")}]".includes(c) && --depth === 0) {
+          args.push(text.slice(begin, i).trim());
+          break;
+        }
+        if (c === "," && depth === 1) {
+          args.push(text.slice(begin, i).trim());
+          begin = i + 1;
+        }
+      }
+      const count = required[match[1]!]!;
+      expect(args.filter(Boolean).length, name + ": " + match[1]).toBeGreaterThanOrEqual(count);
+      expect(args[count - 1], name + ": " + match[1]).not.toMatch(/^(?:undefined|null)$/);
+    }
+  }
 });

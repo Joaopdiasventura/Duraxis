@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import { DuraxisDatabase } from "../database/duraxis-database.js";
-import type { CollectionDefinition } from "../catalog/collection-schema.js";
+import type { CollectionDefinition } from "../catalog/collection-schema-model.js";
 
 const users: CollectionDefinition = {
   name: "users",

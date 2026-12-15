@@ -1,3 +1,8 @@
+import type { StorageKeyManager } from "../../security/storage-key-manager.js";
+import {
+  normalizePhysicalStorage,
+  type PublicStorageContext,
+} from "../../physical/public-boundary.js";
 import { evaluatePredicate } from "../executor/predicate.js";
 import type { LogicalQuery } from "../model/query.js";
 import { fieldRequirements } from "../planner/field-requirements.js";
@@ -22,7 +27,7 @@ import {
   type ResourceReservation,
 } from "../../resources/resource-manager.js";
 import { StorageError, type StorageDriver } from "@duraxis/storage";
-import type { Snapshot } from "../../commit/manifest.js";
+import type { Snapshot } from "../../commit/metadata-models.js";
 import {
   RECORD_PREFIX,
   indexFields,
@@ -124,6 +129,7 @@ function cloneWrites(
 }
 
 export class QueryContext {
+  private readonly keys: PhysicalStorageContext;
   private readBudget?: {
     readonly requests: number;
     readonly bytes: number;
@@ -212,12 +218,29 @@ export class QueryContext {
     return this.catalogValue;
   }
 
+  constructor(
+    storage: StorageDriver,
+    snapshot: Snapshot,
+    keys: StorageKeyManager,
+    options?: QueryContextOptions,
+  );
+
+  constructor(
+    storage: StorageDriver,
+    snapshot: Snapshot,
+    keys: PublicStorageContext,
+    options?: QueryContextOptions,
+  );
+
   public constructor(
     storage: StorageDriver,
     snapshot: Snapshot,
-    private readonly keys: PhysicalStorageContext,
+    keys: PublicStorageContext,
     private readonly options: QueryContextOptions = {},
   ) {
+    keys = normalizePhysicalStorage(keys);
+
+    this.keys = keys;
     this.snapshotValue = snapshot;
 
     this.limits = options.limits ?? resourceLimits();
@@ -320,11 +343,13 @@ export class QueryContext {
     };
 
     this.recordStorage = queryStorage;
+
     this.nodeCache = new BPlusTreeNodeCache(
       new BPlusTreeNodeStore(queryStorage, keys),
       256,
       Math.min(4 * 1024 * 1024, this.limits.maxQueryWorkingBytes),
       this.resources,
+      keys.physical.indexes,
     );
 
     this.primary = new PrimaryIndex(queryStorage, keys, this.nodeCache);

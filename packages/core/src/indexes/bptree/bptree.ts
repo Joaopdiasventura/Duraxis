@@ -1,4 +1,4 @@
-import { legacyIndexStorage } from "../../physical/compatibility/index-storage.js";
+import { standaloneIndexes } from "../../physical/public-boundary.js";
 import type { IndexStorageStrategy } from "../../physical/contracts/index-storage-strategy.js";
 import type {
   BatchOperation,
@@ -25,7 +25,6 @@ import {
 import { BPlusTreeBatchStore } from "./bptree-batch-store.js";
 
 import type { BPlusTreeOptions } from "./bptree-node.js";
-export type { BPlusTreeOptions } from "./bptree-node.js";
 interface Change {
   readonly ref: NodeId;
   readonly changed: boolean;
@@ -42,12 +41,26 @@ export class BPlusTree {
   private readonly maxKeys: number;
   private readonly maxNodeBytes: number;
 
+  constructor(nodes: BPlusTreeNodeIO, options?: BPlusTreeOptions);
+
+  constructor(
+    nodes: BPlusTreeNodeIO,
+    options: BPlusTreeOptions | undefined,
+    indexes: IndexStorageStrategy,
+  );
+
   public constructor(
     private readonly nodes: BPlusTreeNodeIO,
     options: BPlusTreeOptions = {},
+    indexes?: IndexStorageStrategy,
   ) {
-    this.indexes = legacyIndexStorage(nodes);
+    if (arguments.length >= 3 && !indexes)
+      throw new Error("Missing physical index storage context");
+
+    this.indexes = indexes ?? standaloneIndexes();
+
     const policy = this.indexes.resolvePagePolicy(options);
+
     this.maxKeys = policy.maxKeys;
     this.maxNodeBytes = policy.maxNodeBytes;
   }
@@ -231,10 +244,14 @@ export class BPlusTree {
   ): Promise<NodeId | null> {
     const stage = new BPlusTreeBatchStore(this.nodes, this.indexes);
 
-    const working = new BPlusTree(stage, {
-      maxKeys: this.maxKeys,
-      maxNodeBytes: this.maxNodeBytes,
-    });
+    const working = new BPlusTree(
+      stage,
+      {
+        maxKeys: this.maxKeys,
+        maxNodeBytes: this.maxNodeBytes,
+      },
+      this.indexes,
+    );
 
     try {
       let next = root;

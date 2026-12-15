@@ -1,7 +1,12 @@
+import type { StorageKeyManager } from "../../security/storage-key-manager.js";
+import {
+  normalizePhysicalStorage,
+  type PublicStorageContext,
+} from "../../physical/public-boundary.js";
 import { parseRecordKey } from "../../catalog/collection-schema-model.js";
 
 import type { StorageDriver } from "@duraxis/storage";
-import type { Manifest } from "../../commit/manifest.js";
+import type { Manifest } from "../../commit/metadata-models.js";
 import type { PhysicalStorageContext } from "../../physical/contracts/physical-storage-context.js";
 import { BPlusTree } from "../bptree/bptree.js";
 import { BPlusTreeNodeStore } from "../bptree/bptree-node-store.js";
@@ -16,14 +21,21 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
 export class PrimaryIndex {
+  private readonly keys: PhysicalStorageContext;
   public readonly tree: BPlusTree;
 
+  constructor(storage: StorageDriver, keys: StorageKeyManager, nodes?: BPlusTreeNodeIO);
+  /** @internal */
+  constructor(storage: StorageDriver, keys: PublicStorageContext, nodes?: BPlusTreeNodeIO);
   public constructor(
     private readonly storage: StorageDriver,
-    private readonly keys: PhysicalStorageContext,
-    nodes: BPlusTreeNodeIO = new BPlusTreeNodeStore(storage, keys),
+    keys: PublicStorageContext,
+    nodes: BPlusTreeNodeIO | undefined = undefined,
   ) {
-    this.tree = new BPlusTree(nodes);
+    keys = normalizePhysicalStorage(keys);
+    this.keys = keys;
+    if (nodes === undefined) nodes = new BPlusTreeNodeStore(storage, keys);
+    this.tree = new BPlusTree(nodes, {}, keys.physical.indexes);
   }
 
   public async getReference(

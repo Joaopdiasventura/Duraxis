@@ -2,6 +2,7 @@ import { decodeIdempotency, encodeIdempotency, decodeSequences } from "./ledger-
 import { encodeOwnership, decodeOwnership } from "./ownership-codec.js";
 import { encodeOutcome, decodeOutcome } from "./outcome-codec.js";
 import {
+  MAX_MANIFEST_BYTES,
   encodeManifest,
   decodeManifest,
   encodeControlHead,
@@ -9,13 +10,14 @@ import {
 } from "./manifest-codec.js";
 import { encodeCommitRecord, decodeCommitRecord } from "./commit-codec.js";
 import { encodeStatistics, decodeStatistics } from "./statistics-codec.js";
-import type { MetadataStorageStrategy } from "../../../contracts/physical-storage-strategy.js";
+import type { MetadataStorageStrategy } from "../../../contracts/metadata-storage-strategy.js";
 
 import type { PhysicalReferenceStrategy } from "../../../contracts/physical-reference-strategy.js";
 export function createClassicMetadata(
   references: PhysicalReferenceStrategy,
 ): MetadataStorageStrategy {
   return Object.freeze<MetadataStorageStrategy>({
+    maxManifestBytes: MAX_MANIFEST_BYTES,
     decodeIdempotency,
     encodeIdempotency,
     decodeSequences,

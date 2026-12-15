@@ -1,4 +1,4 @@
-import { createPhysicalStorageContext } from "../physical/composition/create-physical-storage-context.js";
+import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
 import type { AggregateQuery, RelationalRow } from "../query/model/relational.js";
 import { captureCursorKeyring } from "../query/model/cursor.js";
 import type { HistoryPageOptions, HistoryPage } from "../recovery/recovery-manager.js";
@@ -39,7 +39,7 @@ import { StorageError, type StorageDriver } from "@duraxis/storage";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { QueryPredicate } from "../query/model/query.js";
 
-import { emptyManifest, type Manifest, type Snapshot } from "../commit/manifest.js";
+import { emptyManifest, type Manifest, type Snapshot } from "../commit/metadata-models.js";
 
 import { CommitCoordinator } from "../commit/commit-coordinator.js";
 import {
@@ -281,7 +281,7 @@ export class DuraxisDatabase {
     );
 
     this.storage = options.storage;
-    this.keys = createPhysicalStorageContext(options.namespace);
+    this.keys = createPhysicalStorage(options);
 
     if (this.storage.capabilities?.singleRuntime) {
       const coordination = storageCoordination(this.storage);
@@ -484,19 +484,21 @@ export class DuraxisDatabase {
 
       const started = performance.now();
       const commitStorage = tx[TRANSACTION_COMMIT_STORAGE]();
+
       const nodes = new BPlusTreeNodeCache(
         new BPlusTreeNodeStore(commitStorage, this.keys),
         256,
         Math.min(4 * 1024 * 1024, tx.limits.maxTransactionWorkingBytes),
         tx.resources,
+        this.keys.physical.indexes,
       );
+
       try {
         const committed = await new CommitCoordinator(
           commitStorage,
           this.keys,
           this.storage,
           nodes,
-          this.options.recordFormat,
         ).commit(tx);
 
         if (committed)

@@ -1,4 +1,4 @@
-import { legacyIndexStorage } from "../../physical/compatibility/index-storage.js";
+import { standaloneIndexes } from "../../physical/public-boundary.js";
 import type { IndexStorageStrategy } from "../../physical/contracts/index-storage-strategy.js";
 import type { BPlusTreeNodeIO, EncodedKey, NodeId } from "./bptree-node.js";
 import {
@@ -31,17 +31,32 @@ export class BPlusTreeValidator {
   private readonly indexes: IndexStorageStrategy;
   private readonly maxKeys: number;
   private readonly maxNodeBytes: number;
+
+  constructor(nodes: BPlusTreeNodeIO, maxKeys?: number, maxNodeBytes?: number);
+
+  constructor(
+    nodes: BPlusTreeNodeIO,
+    maxKeys: number | undefined,
+    maxNodeBytes: number | undefined,
+    indexes: IndexStorageStrategy,
+  );
+
   public constructor(
     private readonly nodes: BPlusTreeNodeIO,
     maxKeys: number | undefined = undefined,
     maxNodeBytes: number | undefined = undefined,
+    indexes?: IndexStorageStrategy,
   ) {
-    this.indexes = legacyIndexStorage(nodes);
-    // Historical positional parameters reject null, unlike option-object defaults.
+    if (arguments.length >= 4 && !indexes)
+      throw new Error("Missing physical index storage context");
+
+    this.indexes = indexes ?? standaloneIndexes();
+
     const policy = this.indexes.resolvePagePolicy({
       maxKeys: maxKeys === null ? NaN : maxKeys,
       maxNodeBytes: maxNodeBytes === null ? NaN : maxNodeBytes,
     });
+
     this.maxKeys = policy.maxKeys;
     this.maxNodeBytes = policy.maxNodeBytes;
   }

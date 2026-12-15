@@ -11,9 +11,9 @@ import { CommitOutcomeUnknownError } from "../errors/commit-outcome-unknown.erro
 
 import { TransactionStateError } from "../errors/transaction-state.error.js";
 
-import { decodeManifest, MANIFEST_KEY } from "../commit/manifest.js";
+import { decodeManifest, MANIFEST_KEY } from "../__test__/physical-fixtures.js";
 
-import { encodeManifest, emptyManifest } from "../commit/manifest.js";
+import { encodeManifest, emptyManifest } from "../__test__/physical-fixtures.js";
 
 import { PrimaryIndex } from "../indexes/primary/primary-index.js";
 

@@ -1,4 +1,9 @@
-import { legacyPhysicalContext } from "../physical/compatibility/legacy-physical-storage.js";
+import type { StorageKeyManager } from "../security/storage-key-manager.js";
+import {
+  normalizePhysicalStorage,
+  type PublicStorageContext,
+} from "../physical/public-boundary.js";
+import { standalonePhysicalStorage } from "../physical/public-boundary.js";
 import { publishControlHead } from "../commit/publish-control-head.js";
 import { OutcomeTable } from "../recovery/outcome-table.js";
 import { PrimaryKeyCodec, decodePrimaryIdentity } from "../generation/primary-key.js";
@@ -6,12 +11,7 @@ import { primaryType, type CollectionDefinition } from "../catalog/collection-sc
 import type { ResourceScope } from "../resources/resource-manager.js";
 import { randomUUID } from "node:crypto";
 import type { StorageDriver } from "@duraxis/storage";
-import {
-  emptyManifest,
-  MAX_MANIFEST_BYTES,
-  type AtomicControlHead,
-  type Snapshot,
-} from "../commit/manifest.js";
+import { emptyManifest, type AtomicControlHead, type Snapshot } from "../commit/metadata-models.js";
 import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 import { OwnershipTables, type OwnershipLease, type OwnershipLock } from "./ownership-tables.js";
 import { TransactionConflictError } from "../errors/transaction-conflict.error.js";
@@ -139,6 +139,8 @@ export class LockOwnershipLostError extends Error {}
 export interface TransactionOwnership extends OwnershipLock {}
 
 export class RecordLockManager {
+  private readonly maxReadBytes: number;
+  private readonly keys: PhysicalStorageContext;
   public readonly tables: OwnershipTables;
 
   private pendingOwnershipValue?: TransactionOwnership;
@@ -147,13 +149,33 @@ export class RecordLockManager {
     return this.pendingOwnershipValue;
   }
 
+  constructor(
+    storage: StorageDriver,
+    keys?: StorageKeyManager,
+    maxReadBytes?: number,
+    resources?: ResourceScope | undefined,
+    observe?: ConcurrencyObserver,
+  );
+  /** @internal */
+  constructor(
+    storage: StorageDriver,
+    keys?: PublicStorageContext,
+    maxReadBytes?: number,
+    resources?: ResourceScope | undefined,
+    observe?: ConcurrencyObserver,
+  );
   public constructor(
     private readonly storage: StorageDriver,
-    private readonly keys = legacyPhysicalContext(),
-    private readonly maxReadBytes = MAX_MANIFEST_BYTES,
+    keys: PublicStorageContext = standalonePhysicalStorage(),
+    maxReadBytes?: number,
     public resources?: ResourceScope,
     private readonly observe: ConcurrencyObserver = () => {},
   ) {
+    keys = normalizePhysicalStorage(keys);
+    this.keys = keys;
+    maxReadBytes =
+      maxReadBytes === undefined ? keys.physical.metadata.maxManifestBytes : maxReadBytes;
+    this.maxReadBytes = maxReadBytes;
     if (!Number.isSafeInteger(maxReadBytes) || maxReadBytes < 1)
       throw new Error("Invalid ownership read limit");
 
@@ -176,7 +198,7 @@ export class RecordLockManager {
 
   public async load(): Promise<{ head: AtomicControlHead; version: string | null }> {
     const value = await this.storage.get(this.keys.manifestKey, {
-      maxBytes: Math.min(this.maxReadBytes, MAX_MANIFEST_BYTES),
+      maxBytes: Math.min(this.maxReadBytes, this.keys.physical.metadata.maxManifestBytes),
     });
 
     return {

@@ -1,7 +1,6 @@
-import { legacyIndexStorage } from "../../physical/compatibility/index-storage.js";
+import { standaloneIndexes } from "../../physical/public-boundary.js";
 import type { IndexStorageStrategy } from "../../physical/contracts/index-storage-strategy.js";
 import type { StorageReadOptions } from "@duraxis/storage";
-import { bindIndexStorage } from "../../physical/index-storage.js";
 import {
   estimateBytes,
   ResourceScope,
@@ -18,14 +17,32 @@ export class BPlusTreeNodeCache implements BPlusTreeNodeIO {
   private hits = 0;
   private misses = 0;
 
+  constructor(
+    source: BPlusTreeNodeIO,
+    capacity?: number,
+    maxBytes?: number,
+    resources?: ResourceScope,
+  );
+
+  constructor(
+    source: BPlusTreeNodeIO,
+    capacity: number | undefined,
+    maxBytes: number | undefined,
+    resources: ResourceScope | undefined,
+    indexes: IndexStorageStrategy,
+  );
+
   public constructor(
     private readonly source: BPlusTreeNodeIO,
     private readonly capacity = 256,
     private readonly maxBytes = 4 * 1024 * 1024,
     public readonly resources = new ResourceScope({}),
+    indexes?: IndexStorageStrategy,
   ) {
-    this.indexes = legacyIndexStorage(source);
-    bindIndexStorage(this, this.indexes);
+    if (arguments.length >= 5 && !indexes)
+      throw new Error("Missing physical index storage context");
+
+    this.indexes = indexes ?? standaloneIndexes();
     this.reservation = resources.reserve({});
 
     if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)

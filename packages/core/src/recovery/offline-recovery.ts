@@ -1,4 +1,4 @@
-import { createPhysicalStorageContext } from "../physical/composition/create-physical-storage-context.js";
+import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
 import { readCommitRecord } from "../commit/commit-record.js";
 import type { StorageDriver } from "@duraxis/storage";
 import { StorageError } from "@duraxis/storage";
@@ -50,7 +50,7 @@ export async function verifyOfflineRecovery(
   for (const namespace of namespaces) {
     signal?.throwIfAborted();
 
-    const keys = createPhysicalStorageContext(namespace);
+    const keys = createPhysicalStorage({ namespace });
     const object = await storage.get(keys.manifestKey, { signal });
 
     if (!object) throw new StorageError("Control head disappeared", "CORRUPTION");
@@ -61,7 +61,15 @@ export async function verifyOfflineRecovery(
     const ownership = new OwnershipTables(storage, keys);
 
     const outcomes = new OutcomeTable(storage, keys);
-    const cache = new BPlusTreeNodeCache(new BPlusTreeNodeStore(storage, keys), 64, 1024 * 1024);
+
+    const cache = new BPlusTreeNodeCache(
+      new BPlusTreeNodeStore(storage, keys),
+      64,
+      1024 * 1024,
+      undefined,
+      keys.physical.indexes,
+    );
+
     const database = new DuraxisDatabase({ ...options, namespace, storage });
 
     try {
@@ -75,7 +83,12 @@ export async function verifyOfflineRecovery(
         );
 
       for (const root of [head.lockRoot, head.leaseRoot, head.outcomeRoot]) {
-        const result = await new BPlusTreeValidator(cache).validate(root, { signal });
+        const result = await new BPlusTreeValidator(
+          cache,
+          undefined,
+          undefined,
+          keys.physical.indexes,
+        ).validate(root, { signal });
 
         if (!result.valid)
           throw new StorageError("Invalid transaction evidence tree", "CORRUPTION");
@@ -85,7 +98,9 @@ export async function verifyOfflineRecovery(
 
       let checked = 0;
 
-      for await (const entry of new BPlusTree(cache).scan(head.outcomeRoot)) {
+      for await (const entry of new BPlusTree(cache, {}, keys.physical.indexes).scan(
+        head.outcomeRoot,
+      )) {
         signal?.throwIfAborted();
 
         if (++checked > 100_000)

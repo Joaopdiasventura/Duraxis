@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import { expect, it, vi } from "vitest";
 import { DuraxisDatabase, verifyOfflineRecovery } from "../index.js";
-import { decodeControlHead, encodeControlHead } from "../commit/manifest.js";
+import { decodeControlHead, encodeControlHead } from "../__test__/physical-fixtures.js";
 import { StorageKeyManager } from "../security/storage-key-manager.js";
 import { BPlusTree } from "../indexes/bptree/bptree.js";
 import { BPlusTreeNodeStore } from "../indexes/bptree/bptree-node-store.js";

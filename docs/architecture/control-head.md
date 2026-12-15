@@ -18,7 +18,7 @@ Every publisher preserves current control roots and validates the final expected
 
 ## Implementation evidence
 
-- [Source](../../packages/core/src/commit/manifest.ts)
+- [Source](../../packages/core/src/physical/strategies/classic/metadata/manifest-codec.ts)
 - [Tests](../../packages/core/src/__test__/control-head.spec.ts)
 - [Application model](../product/design-philosophy.md)
 - [Operational controls](../operations/README.md)

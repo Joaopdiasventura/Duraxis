@@ -1,4 +1,4 @@
-import type { IndexScalar } from "../../catalog/collection-schema.js";
+import type { IndexScalar } from "../../catalog/collection-schema-model.js";
 
 export interface FieldStatistics {
   readonly field: string;

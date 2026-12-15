@@ -1,3 +1,8 @@
+import type { StorageKeyManager } from "../security/storage-key-manager.js";
+import {
+  normalizePhysicalStorage,
+  type PublicStorageContext,
+} from "../physical/public-boundary.js";
 import { readCommitRecord } from "../commit/commit-record.js";
 import {
   TraversalBudget,
@@ -8,7 +13,7 @@ import { storageCoordination } from "./storage-coordination.js";
 import { ResourceScope, ResourceExhaustedError } from "../resources/resource-manager.js";
 import type { StorageDriver } from "@duraxis/storage";
 
-import { emptyManifest, type Snapshot } from "../commit/manifest.js";
+import { emptyManifest, type Snapshot } from "../commit/metadata-models.js";
 
 import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 
@@ -41,13 +46,35 @@ export interface GarbageCollectionReport {
 }
 
 export class GarbageCollector {
+  private readonly keys: PhysicalStorageContext;
+
+  constructor(
+    storage: StorageDriver,
+    keys: StorageKeyManager,
+    activeSnapshots: () => readonly Snapshot[],
+    scanner?: ReachabilityScanner | undefined,
+    resourceParent?: ResourceScope,
+  );
+
+  constructor(
+    storage: StorageDriver,
+    keys: PublicStorageContext,
+    activeSnapshots: () => readonly Snapshot[],
+    scanner?: ReachabilityScanner | undefined,
+    resourceParent?: ResourceScope,
+  );
+
   public constructor(
     private readonly storage: StorageDriver,
-    private readonly keys: PhysicalStorageContext,
+    keys: PublicStorageContext,
     private readonly activeSnapshots: () => readonly Snapshot[],
     private readonly scanner: ReachabilityScanner | undefined = undefined,
     private readonly resourceParent = new ResourceScope({ workingBytes: 64 * 1024 * 1024 }),
-  ) {}
+  ) {
+    keys = normalizePhysicalStorage(keys);
+
+    this.keys = keys;
+  }
 
   public async collect(options: GarbageCollectionOptions = {}): Promise<GarbageCollectionReport> {
     options = { ...options };

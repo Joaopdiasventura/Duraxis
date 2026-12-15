@@ -1,8 +1,13 @@
+import type { StorageKeyManager } from "../security/storage-key-manager.js";
+import {
+  normalizePhysicalStorage,
+  type PublicStorageContext,
+} from "../physical/public-boundary.js";
 import { TransactionStateError } from "../errors/transaction-state.error.js";
 import { assertDigest } from "../integrity/integrity.js";
 import type { StorageDriver } from "@duraxis/storage";
 
-import type { Snapshot } from "../commit/manifest.js";
+import type { Snapshot } from "../commit/metadata-models.js";
 import type { ResourceScope } from "../resources/resource-manager.js";
 
 import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
@@ -16,11 +21,15 @@ export interface SnapshotReader {
 export class ManifestSnapshotReader implements SnapshotReader {
   private readonly primary: PrimaryIndex;
 
+  constructor(storage: StorageDriver, snapshot: Snapshot, keys: StorageKeyManager);
+  /** @internal */
+  constructor(storage: StorageDriver, snapshot: Snapshot, keys: PublicStorageContext);
   public constructor(
     storage: StorageDriver,
     private readonly snapshot: Snapshot,
-    keys: PhysicalStorageContext,
+    keys: PublicStorageContext,
   ) {
+    keys = normalizePhysicalStorage(keys);
     this.primary = new PrimaryIndex(storage, keys);
   }
 
@@ -37,12 +46,28 @@ export class ImmutableSnapshotCache {
   private bytes = 0;
   private closed = false;
 
+  constructor(
+    source: StorageDriver,
+    keys: StorageKeyManager,
+    resources: ResourceScope,
+    maximum?: number,
+  );
+
+  constructor(
+    source: StorageDriver,
+    keys: PublicStorageContext,
+    resources: ResourceScope,
+    maximum?: number,
+  );
+
   public constructor(
     source: StorageDriver,
-    keys: PhysicalStorageContext,
+    keys: PublicStorageContext,
     private readonly resources: ResourceScope,
     private readonly maximum = 4 * 1024 * 1024,
   ) {
+    keys = normalizePhysicalStorage(keys);
+
     this.reservation = resources.reserve({});
 
     this.storage = {

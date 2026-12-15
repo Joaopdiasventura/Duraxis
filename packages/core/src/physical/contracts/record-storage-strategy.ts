@@ -1,6 +1,5 @@
 import type { DocumentRecord } from "../../catalog/collection-schema-model.js";
 import type { StorageRangeObject } from "@duraxis/storage";
-import type { RecordWriterFormat } from "../../catalog/record-format.js";
 
 export interface RecordWritePlan {
   readonly cacheKey: string;
@@ -44,7 +43,7 @@ export interface RecordReadPlan {
 
 export interface RecordStorageStrategy {
   decode(bytes: Uint8Array, maxBytes?: number): DocumentRecord;
-  planWrite(bytes: Uint8Array, format: RecordWriterFormat, document: boolean): RecordWritePlan;
+  planWrite(bytes: Uint8Array, document: boolean): RecordWritePlan;
   planRead(reference: string, documentLimit: number, storageLimit: number): RecordReadPlan;
   verifyReference(reference: string, bytes: Uint8Array): void;
 }

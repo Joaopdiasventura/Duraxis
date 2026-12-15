@@ -1,6 +1,6 @@
 import type { StorageDriver, WriteResult } from "@duraxis/storage";
 import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
-import { type AtomicControlHead } from "./manifest.js";
+import { type AtomicControlHead } from "./metadata-models.js";
 
 export function publishControlHead(
   storage: StorageDriver,

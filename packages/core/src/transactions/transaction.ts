@@ -1,4 +1,9 @@
-import { legacyPhysicalContext } from "../physical/compatibility/legacy-physical-storage.js";
+import type { StorageKeyManager } from "../security/storage-key-manager.js";
+import {
+  normalizePhysicalStorage,
+  type PublicStorageContext,
+} from "../physical/public-boundary.js";
+import { standalonePhysicalStorage } from "../physical/public-boundary.js";
 import { explainPhysicalPlan } from "../query/planner/explain.js";
 import type { ExplainResult } from "../query/planner/physical-plan.js";
 import type { AggregateQuery, RelationalRow } from "../query/model/relational.js";
@@ -59,7 +64,7 @@ import {
 } from "../resources/resource-manager.js";
 import type { StorageDriver } from "@duraxis/storage";
 
-import type { Snapshot } from "../commit/manifest.js";
+import type { Snapshot } from "../commit/metadata-models.js";
 import { ManifestSnapshotReader, ImmutableSnapshotCache } from "../snapshots/snapshot-reader.js";
 import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 import { TransactionStateError } from "../errors/transaction-state.error.js";
@@ -164,6 +169,7 @@ function cloneSnapshot(snapshot: Snapshot): Snapshot {
 }
 
 export class Transaction {
+  private readonly keys: PhysicalStorageContext;
   public [TRANSACTION_COMMIT_STORAGE](): StorageDriver {
     this.assertActive();
     return this.storage;
@@ -240,11 +246,80 @@ export class Transaction {
   private readonly queryPlanning: QueryPlanningService;
   private readonly planCompiler = new PlanCompiler();
 
+  constructor(
+    storage: StorageDriver,
+    snapshot: Snapshot,
+    keys?: StorageKeyManager,
+    cursorKeyring?: CursorKeyring | undefined,
+    parentResources?: ResourceScope | undefined,
+    limits?: ResourceLimits,
+    operationSignal?: AbortSignal | undefined,
+    onPublication?: (() => void) | undefined,
+    assertAccessScope?: (() => void) | undefined,
+    runtimeHooks?: {
+      readonly queryPlanning?: QueryPlanningService;
+      readonly requestStatistics?: (collection: string) => void;
+      readonly observeMutation?: (metric: keyof MutationMetrics, amount: number) => void;
+      readonly observeConcurrency?: ConcurrencyObserver;
+      readonly onPublicationRejected?: () => void;
+      readonly onLock?: (
+        collection: string,
+        ids: readonly PrimaryKeyValue[],
+        options: LockOptions,
+      ) => Promise<{
+        identity: TransactionOwnership;
+        snapshot: Snapshot;
+        ids: readonly PrimaryKeyValue[];
+      }>;
+      readonly concurrency?: TransactionConcurrency;
+      readonly transactionId?: string;
+      readonly ownership?: TransactionOwnership;
+      readonly cursorEncryption?: CursorKeyring;
+      readonly clock?: () => Date;
+      readonly onPendingCleanup?: (promise: Promise<unknown>) => void;
+      readonly onCleanupFailure?: (error: unknown) => void;
+    },
+  );
+  /** @internal */
+  constructor(
+    storage: StorageDriver,
+    snapshot: Snapshot,
+    keys?: PublicStorageContext,
+    cursorKeyring?: CursorKeyring | undefined,
+    parentResources?: ResourceScope | undefined,
+    limits?: ResourceLimits,
+    operationSignal?: AbortSignal | undefined,
+    onPublication?: (() => void) | undefined,
+    assertAccessScope?: (() => void) | undefined,
+    runtimeHooks?: {
+      readonly queryPlanning?: QueryPlanningService;
+      readonly requestStatistics?: (collection: string) => void;
+      readonly observeMutation?: (metric: keyof MutationMetrics, amount: number) => void;
+      readonly observeConcurrency?: ConcurrencyObserver;
+      readonly onPublicationRejected?: () => void;
+      readonly onLock?: (
+        collection: string,
+        ids: readonly PrimaryKeyValue[],
+        options: LockOptions,
+      ) => Promise<{
+        identity: TransactionOwnership;
+        snapshot: Snapshot;
+        ids: readonly PrimaryKeyValue[];
+      }>;
+      readonly concurrency?: TransactionConcurrency;
+      readonly transactionId?: string;
+      readonly ownership?: TransactionOwnership;
+      readonly cursorEncryption?: CursorKeyring;
+      readonly clock?: () => Date;
+      readonly onPendingCleanup?: (promise: Promise<unknown>) => void;
+      readonly onCleanupFailure?: (error: unknown) => void;
+    },
+  );
   public constructor(
     private readonly storage: StorageDriver,
     public snapshot: Snapshot,
 
-    private readonly keys = legacyPhysicalContext(),
+    keys: PublicStorageContext = standalonePhysicalStorage(),
     private readonly cursorKeyring?: CursorKeyring,
 
     public parentResources?: ResourceScope,
@@ -279,6 +354,8 @@ export class Transaction {
       readonly onCleanupFailure?: (error: unknown) => void;
     } = {},
   ) {
+    keys = normalizePhysicalStorage(keys);
+    this.keys = keys;
     this.id = runtimeHooks.transactionId ?? randomUUID();
     this.concurrency = runtimeHooks.concurrency ?? TransactionConcurrency.OPTIMISTIC;
 

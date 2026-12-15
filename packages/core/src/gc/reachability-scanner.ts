@@ -1,7 +1,12 @@
+import type { StorageKeyManager } from "../security/storage-key-manager.js";
+import {
+  normalizePhysicalStorage,
+  type PublicStorageContext,
+} from "../physical/public-boundary.js";
 import { TraversalBudget, type TraversalOptions } from "../resources/traversal-budget.js";
 import type { StorageDriver } from "@duraxis/storage";
 
-import type { Snapshot } from "../commit/manifest.js";
+import type { Snapshot } from "../commit/metadata-models.js";
 import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 import { BPlusTreeNodeStore } from "../indexes/bptree/bptree-node-store.js";
 import { PrimaryIndex } from "../indexes/primary/primary-index.js";
@@ -21,10 +26,19 @@ export interface ReachabilityScanner {
 }
 
 export class ManifestReachabilityScanner implements ReachabilityScanner {
+  private readonly keys: PhysicalStorageContext;
+
+  constructor(keys: StorageKeyManager, storage: StorageDriver);
+  constructor(keys: PublicStorageContext, storage: StorageDriver);
+
   public constructor(
-    private readonly keys: PhysicalStorageContext,
+    keys: PublicStorageContext,
     private readonly storage: StorageDriver,
-  ) {}
+  ) {
+    keys = normalizePhysicalStorage(keys);
+
+    this.keys = keys;
+  }
 
   public async scan(
     snapshot: Snapshot,

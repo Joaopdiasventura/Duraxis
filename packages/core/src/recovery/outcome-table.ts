@@ -29,8 +29,10 @@ export class OutcomeTable {
       64,
       1024 * 1024,
       resources,
+      keys.physical.indexes,
     );
-    this.tree = new BPlusTree(this.cache);
+
+    this.tree = new BPlusTree(this.cache, {}, keys.physical.indexes);
   }
 
   public async record(root: string | null, id: string): Promise<string | null> {

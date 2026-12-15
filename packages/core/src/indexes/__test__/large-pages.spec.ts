@@ -5,7 +5,10 @@ import { BPlusTreeNodeStore } from "../bptree/bptree-node-store.js";
 import { BPlusTreeNodeCache } from "../bptree/bptree-node-cache.js";
 import { BPlusTree } from "../bptree/bptree.js";
 import { BPlusTreeValidator } from "../bptree/bptree-validator.js";
-import { encodeNode, MAX_NODE_BYTES } from "../bptree/bptree-codec.js";
+import {
+  encodeNode,
+  MAX_NODE_BYTES,
+} from "../../physical/strategies/classic/indexes/page-codec.js";
 
 it("retains 1 MiB codec/read limits and configurable pages above the 64 KiB default", async () => {
   const storage = new MemoryStorageDriver(),

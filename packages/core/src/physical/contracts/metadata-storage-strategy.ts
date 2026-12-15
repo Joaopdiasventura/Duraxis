@@ -11,6 +11,7 @@ import type { PersistedStatistics } from "../../query/statistics/statistics.type
 import type { CollectionDefinition } from "../../catalog/collection-schema-model.js";
 
 export interface MetadataStorageStrategy {
+  readonly maxManifestBytes: number;
   decodeIdempotency(bytes: Uint8Array): IdempotencyLedger;
   encodeIdempotency(value: IdempotencyLedger): Uint8Array;
   decodeSequences(bytes: Uint8Array): unknown;

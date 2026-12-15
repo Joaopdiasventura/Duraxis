@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 
 import type { BPlusTreeNode, BPlusTreeNodeIO, NodeId } from "./bptree-node.js";
 
-import { bindIndexStorage, indexStorage } from "../../physical/index-storage.js";
+import type { IndexStorageStrategy } from "../../physical/contracts/index-storage-strategy.js";
 import { estimateBytes, type ResourceReservation } from "../../resources/resource-manager.js";
 
 export class BPlusTreeBatchStore implements BPlusTreeNodeIO {
@@ -15,9 +15,9 @@ export class BPlusTreeBatchStore implements BPlusTreeNodeIO {
 
   public constructor(
     private readonly backing: BPlusTreeNodeIO,
-    indexes = indexStorage(backing),
+    private readonly indexes: IndexStorageStrategy,
   ) {
-    bindIndexStorage(this, indexes);
+    if (!indexes) throw new Error("Missing physical index storage context");
     this.reservation = backing.resources?.reserve({});
   }
 
@@ -40,7 +40,7 @@ export class BPlusTreeBatchStore implements BPlusTreeNodeIO {
   }
 
   public async write(node: BPlusTreeNode): Promise<NodeId> {
-    const clone = indexStorage(this).pages.cloneForStaging(node);
+    const clone = this.indexes.pages.cloneForStaging(node);
     const id = `${this.prefix}${randomUUID()}`;
     const size = estimateBytes(clone) + id.length * 2 + 128;
 

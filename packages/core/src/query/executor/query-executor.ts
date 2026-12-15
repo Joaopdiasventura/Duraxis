@@ -24,7 +24,7 @@ import { fieldDefinition, type IndexScalar } from "../../catalog/collection-sche
 import type { QueryRow } from "./predicate.js";
 import { joinSchema } from "../model/join-schema.js";
 import { JoinedRoots } from "./operators/batched-index-join.js";
-import type { CollectionDefinition } from "../../catalog/collection-schema.js";
+import type { CollectionDefinition } from "../../catalog/collection-schema-model.js";
 
 import {
   PrimaryMultiLookup,

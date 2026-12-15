@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import { DuraxisDatabase, ReferenceQueryExecutor, type LogicalQuery } from "../index.js";
-import { decodeManifest } from "../commit/manifest.js";
+import { decodeManifest } from "../__test__/physical-fixtures.js";
 import { STORAGE_COST_PROFILES } from "../query/planner/optimizer-options.js";
 import { StorageKeyManager } from "../security/storage-key-manager.js";
-import { recordKey } from "../catalog/collection-schema.js";
+import { recordKey } from "../catalog/collection-schema-model.js";
 
 const schema = {
   name: "items",

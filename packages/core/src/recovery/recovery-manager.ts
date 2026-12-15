@@ -1,10 +1,15 @@
+import type { StorageKeyManager } from "../security/storage-key-manager.js";
+import {
+  normalizePhysicalStorage,
+  type PublicStorageContext,
+} from "../physical/public-boundary.js";
 import { readCommitRecord } from "../commit/commit-record.js";
 import { TraversalBudget, type TraversalOptions } from "../resources/traversal-budget.js";
 import type { ResourceScope } from "../resources/resource-manager.js";
 import { OutcomeTable, assertTransactionId } from "./outcome-table.js";
 import type { StorageDriver } from "@duraxis/storage";
 
-import { emptyManifest } from "../commit/manifest.js";
+import { emptyManifest } from "../commit/metadata-models.js";
 
 import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 
@@ -22,12 +27,32 @@ export interface HistoryPage {
 }
 
 export class RecoveryManager {
+  private readonly keys: PhysicalStorageContext;
+
+  constructor(
+    storage: StorageDriver,
+    keys: StorageKeyManager,
+    resources?: ResourceScope | undefined,
+    sharedBudget?: TraversalBudget | undefined,
+  );
+
+  constructor(
+    storage: StorageDriver,
+    keys: PublicStorageContext,
+    resources?: ResourceScope | undefined,
+    sharedBudget?: TraversalBudget | undefined,
+  );
+
   public constructor(
     private readonly storage: StorageDriver,
-    private readonly keys: PhysicalStorageContext,
+    keys: PublicStorageContext,
     private readonly resources?: ResourceScope,
     private readonly sharedBudget?: TraversalBudget,
-  ) {}
+  ) {
+    keys = normalizePhysicalStorage(keys);
+
+    this.keys = keys;
+  }
 
   public async getCommitStatus(
     transactionId: string,

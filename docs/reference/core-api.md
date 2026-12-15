@@ -286,7 +286,7 @@ class BPlusTreeNodeStore implements BPlusTreeNodeIO {
 
 ## BPlusTreeOptions
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/indexes/bptree/bptree.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/indexes/bptree/bptree-node.ts).
 
 ```ts
 export interface BPlusTreeOptions {
@@ -370,7 +370,7 @@ function cloneGenerationRule<T extends Partial<GenerationRule>>(rule: T): T;
 
 ## CollectionDefinition
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 export interface CollectionDefinition {
@@ -578,7 +578,7 @@ class DeadlockPreventionError extends Error {}
 
 ## decodeDocument
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/physical/strategies/classic/records/record-storage.ts).
 
 ```ts
 function decodeDocument(bytes: Uint8Array, maxBytes?: number): DocumentRecord;
@@ -668,7 +668,7 @@ class Difference extends SetOperator {
 
 ## DocumentRecord
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 export type DocumentRecord = Record<string, unknown>;
@@ -980,7 +980,7 @@ export interface EncodedIndexBounds {
 
 ## encodeDocument
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 function encodeDocument(document: DocumentRecord, limits?: Readonly<ResourceLimits>): Uint8Array;
@@ -1180,7 +1180,7 @@ export interface FieldConstraint {
 
 ## fieldDefinition
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 function fieldDefinition(schema: CollectionDefinition, name: string): FieldDefinition | undefined;
@@ -1188,7 +1188,7 @@ function fieldDefinition(schema: CollectionDefinition, name: string): FieldDefin
 
 ## FieldDefinition
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 export interface FieldDefinition extends GenerationRule {
@@ -1217,7 +1217,7 @@ export interface FieldStatistics {
 
 ## FieldType
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 export type FieldType = "string" | "number" | "boolean" | "date" | "json";
@@ -1243,7 +1243,7 @@ class Filter implements QueryOperator {
 
 ## ForeignKeyDefinition
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 export interface ForeignKeyDefinition {
@@ -1264,6 +1264,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/relat
 ```ts
 class ForeignKeyManager {
   #primary: PrimaryIndex;
+  #records: RecordStorageStrategy;
   #secondary: SecondaryIndexManager;
   constructor(storage: StorageDriver, keys?: StorageKeyManager, nodes?: BPlusTreeNodeIO);
   prepare(
@@ -1379,7 +1380,7 @@ export interface HistoryPageOptions extends TraversalOptions {
 
 ## indexedValue
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 function indexedValue(
@@ -1403,7 +1404,7 @@ export interface IndexEntry {
 
 ## IndexFieldDefinition
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 export interface IndexFieldDefinition {
@@ -1414,7 +1415,7 @@ export interface IndexFieldDefinition {
 
 ## indexFields
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 function indexFields(index: SecondaryIndexDefinition): readonly IndexFieldDefinition[];
@@ -1422,7 +1423,7 @@ function indexFields(index: SecondaryIndexDefinition): readonly IndexFieldDefini
 
 ## indexId
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 function indexId(collection: string, index: string): string;
@@ -1441,7 +1442,7 @@ export interface IndexKeyPart {
 
 ## IndexOrder
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 export type IndexOrder = "ASC" | "DESC";
@@ -1478,7 +1479,7 @@ class IndexRequiredError extends Error {
 
 ## IndexScalar
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 export type IndexScalar = string | number | boolean | Date | null;
@@ -1807,7 +1808,7 @@ export type NodeId = string;
 
 ## normalizeCollection
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 function normalizeCollection(
@@ -1837,12 +1838,12 @@ function normalizeDuraxisConnection(options: DuraxisConnectionOptions): {
   context: DuraxisDriverContext;
   database: {
     namespace?: string;
-    transactions?: import("packages/core/src/index").LockOptions & {
-      concurrency?: import("packages/core/src/index").TransactionConcurrency;
-    };
     accessScope?: { readonly tenant: string; readonly currentTenant: () => string | undefined };
     recordFormat?: "json" | "segmented";
     optimizer?: import("packages/core/src/index").OptimizerOptions;
+    transactions?: import("packages/core/src/index").LockOptions & {
+      concurrency?: import("packages/core/src/index").TransactionConcurrency;
+    };
     clock?: () => Date;
     resources?: Partial<import("packages/core/src/index").ResourceLimits>;
     cursorEncryption?: import("packages/core/src/index").CursorKeyring;
@@ -1959,7 +1960,7 @@ export type OptimizerStrategy = "rule-based" | "cost-based" | "shadow";
 
 ## parseRecordKey
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 function parseRecordKey(key: string): { collection: string; id: PrimaryKeyValue } | null;
@@ -2177,7 +2178,7 @@ function prefixSuccessor(prefix: Uint8Array): Uint8Array | null;
 
 ## primaryColumn
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 function primaryColumn(schema: CollectionDefinition): [string, FieldDefinition];
@@ -2291,7 +2292,7 @@ class PrimaryRangeScan implements QueryOperator {
 
 ## primaryType
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 function primaryType(schema: CollectionDefinition): PrimaryKeyType;
@@ -2619,7 +2620,7 @@ export interface ReachabilityScanner {
 
 ## recordKey
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 function recordKey(collection: string, id: PrimaryKeyValue): string;
@@ -2637,7 +2638,7 @@ class RecordLockManager {
     storage: StorageDriver,
     keys?: StorageKeyManager,
     maxReadBytes?: number,
-    resources?: ResourceScope,
+    resources?: ResourceScope | undefined,
     observe?: ConcurrencyObserver,
   );
   load(): Promise<{ head: AtomicControlHead; version: string | null }>;
@@ -2709,8 +2710,8 @@ class RecoveryManager {
   constructor(
     storage: StorageDriver,
     keys: StorageKeyManager,
-    resources?: ResourceScope,
-    sharedBudget?: TraversalBudget,
+    resources?: ResourceScope | undefined,
+    sharedBudget?: TraversalBudget | undefined,
   );
   getCommitStatus(transactionId: string, options?: TraversalOptions): Promise<CommitStatus>;
   verifyHistory(options?: TraversalOptions): Promise<number>;
@@ -2753,7 +2754,7 @@ class ReferenceQueryExecutor {
 
 ## ReferentialAction
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 export type ReferentialAction = "RESTRICT" | "CASCADE" | "SET_NULL";
@@ -3018,7 +3019,7 @@ function secondaryIndexBounds(
 
 ## SecondaryIndexDefinition
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 export interface SecondaryIndexDefinition {
@@ -3295,12 +3296,12 @@ class Transaction {
     storage: StorageDriver,
     snapshot: Snapshot,
     keys?: StorageKeyManager,
-    cursorKeyring?: CursorKeyring,
-    parentResources?: ResourceScope,
+    cursorKeyring?: CursorKeyring | undefined,
+    parentResources?: ResourceScope | undefined,
     limits?: ResourceLimits,
-    operationSignal?: AbortSignal,
-    onPublication?: () => void,
-    assertAccessScope?: () => void,
+    operationSignal?: AbortSignal | undefined,
+    onPublication?: (() => void) | undefined,
+    assertAccessScope?: (() => void) | undefined,
     runtimeHooks?: {
       readonly queryPlanning?: QueryPlanningService;
       readonly requestStatistics?: (collection: string) => void;
@@ -3587,7 +3588,7 @@ export type UpdateResult = MutationResult;
 
 ## validateCollection
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 function validateCollection(schema: CollectionDefinition, limits?: Readonly<ResourceLimits>): void;
@@ -3595,7 +3596,7 @@ function validateCollection(schema: CollectionDefinition, limits?: Readonly<Reso
 
 ## validateCollectionList
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 function validateCollectionList(definitions: readonly CollectionDefinition[]): void;
@@ -3611,7 +3612,7 @@ function validateConnectionName(name: string): string;
 
 ## validateDocument
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/catalog/collection-schema-model.ts).
 
 ```ts
 function validateDocument(

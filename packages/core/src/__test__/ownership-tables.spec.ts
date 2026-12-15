@@ -1,10 +1,11 @@
+import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
 import { it, expect } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import { OwnershipTables } from "../concurrency/ownership-tables.js";
 it("shares immutable lock and lease roots across independent table instances", async () => {
   const storage = new MemoryStorageDriver();
-  const first = new OwnershipTables(storage),
-    second = new OwnershipTables(storage);
+  const first = new OwnershipTables(storage, createPhysicalStorage({})),
+    second = new OwnershipTables(storage, createPhysicalStorage({}));
   const ownerId = "00000000-0000-4000-8000-000000000001";
   const lock = { ownerId, fencingToken: "1" };
   const resource = first.resource("accounts", 42);

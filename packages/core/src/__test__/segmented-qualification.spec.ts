@@ -7,13 +7,13 @@ import {
   type QueryRow,
   type QueryMetrics,
 } from "../index.js";
-import { decodeManifest } from "../commit/manifest.js";
+import { decodeManifest } from "../__test__/physical-fixtures.js";
 import { StorageKeyManager } from "../security/storage-key-manager.js";
 import {
   encodeSegmentedRecord,
   decodeSegmentedRecord,
   decodeRecordDirectory,
-} from "../catalog/segmented-record.js";
+} from "../physical/strategies/classic/records/segmented-record.js";
 
 const schema = {
   name: "items",

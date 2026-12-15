@@ -18,7 +18,7 @@ import {
 } from "./segmented-record.js";
 import { assertDigest } from "../../../../integrity/integrity.js";
 
-export function decodeClassicDocument(bytes: Uint8Array, maxBytes = Infinity): DocumentRecord {
+export function decodeDocument(bytes: Uint8Array, maxBytes = Infinity): DocumentRecord {
   if (isSegmentedRecord(bytes)) return decodeSegmentedRecord(bytes, maxBytes);
   if (bytes.byteLength > maxBytes) throw new ResourceExhaustedError("documentBytes", maxBytes);
 
@@ -78,10 +78,11 @@ const projectionMethods = Object.freeze({
 
 export function createClassicRecords(
   references: ReturnType<typeof classicReferences>,
+  format: "json" | "segmented" = "json",
 ): RecordStorageStrategy {
   return Object.freeze<RecordStorageStrategy>({
-    decode: decodeClassicDocument,
-    planWrite(bytes, format, document) {
+    decode: decodeDocument,
+    planWrite(bytes, document) {
       const extended = format === "segmented" && document;
 
       return {

@@ -18,7 +18,7 @@ import { primaryType } from "../catalog/collection-schema-model.js";
 import { evaluatePredicate } from "../query/executor/predicate.js";
 import { primaryIdentity, type PrimaryKeyValue } from "../generation/primary-key.js";
 import { estimateBytes, ResourceExhaustedError } from "../resources/resource-manager.js";
-import type { DocumentRecord } from "../catalog/collection-schema.js";
+import type { DocumentRecord } from "../catalog/collection-schema-model.js";
 import type { QueryPredicate } from "../query/model/query.js";
 import type { QueryRow } from "../query/executor/predicate.js";
 import type { Transaction } from "../transactions/transaction.js";

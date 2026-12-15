@@ -1,4 +1,9 @@
-import type { RecordStorageStrategy } from "../../physical/contracts/physical-storage-strategy.js";
+import type { StorageKeyManager } from "../../security/storage-key-manager.js";
+import {
+  normalizePhysicalStorage,
+  type PublicStorageContext,
+} from "../../physical/public-boundary.js";
+import type { RecordStorageStrategy } from "../../physical/contracts/record-storage-strategy.js";
 import {
   primaryIdentity,
   decodePrimaryIdentity,
@@ -7,7 +12,7 @@ import {
 } from "../../generation/primary-key.js";
 import { type ResourceScope } from "../../resources/resource-manager.js";
 import type { StorageDriver } from "@duraxis/storage";
-import type { Manifest } from "../../commit/manifest.js";
+import type { Manifest } from "../../commit/metadata-models.js";
 import type { PendingWrite } from "../../transactions/transaction.js";
 import {
   RECORD_PREFIX,
@@ -217,25 +222,39 @@ export function secondaryIndexBounds(
 }
 
 export class UniqueIndexViolationError extends Error {
+  constructor(collection: string, index: string);
+  constructor(collection: string, index: string);
+
   constructor(
     readonly collection: string,
     readonly index: string,
   ) {
     super(`Unique index violation: ${collection}/${index}`);
+
     this.name = "UniqueIndexViolationError";
   }
 }
 
 export class SecondaryIndexManager {
+  private readonly keys: PhysicalStorageContext;
   private readonly nodes: BPlusTreeNodeIO;
   private readonly primary: PrimaryIndex;
   private readonly records: RecordStorageStrategy;
 
+  constructor(storage: StorageDriver, keys: StorageKeyManager, nodes?: BPlusTreeNodeIO);
+  constructor(storage: StorageDriver, keys: PublicStorageContext, nodes?: BPlusTreeNodeIO);
+
   public constructor(
     storage: StorageDriver,
-    keys: PhysicalStorageContext,
-    nodes: BPlusTreeNodeIO = new BPlusTreeNodeStore(storage, keys),
+    keys: PublicStorageContext,
+    nodes: BPlusTreeNodeIO | undefined = undefined,
   ) {
+    keys = normalizePhysicalStorage(keys);
+
+    this.keys = keys;
+
+    if (nodes === undefined) nodes = new BPlusTreeNodeStore(storage, keys);
+
     this.records = keys.physical.records;
     this.nodes = nodes;
     this.primary = new PrimaryIndex(storage, keys, nodes);
@@ -250,7 +269,7 @@ export class SecondaryIndexManager {
   ): Promise<Map<string, string | null>> {
     const roots = new Map(previousManifest.indexRoots);
     const declared = new Set<string>();
-    const tree = new BPlusTree(this.nodes);
+    const tree = new BPlusTree(this.nodes, {}, this.keys.physical.indexes);
 
     for (const [collectionName, schema] of catalog) {
       const previousSchema = previousManifest.catalog.get(collectionName);
@@ -409,7 +428,7 @@ export class SecondaryIndexManager {
     index: SecondaryIndexDefinition,
     primaryRoot: string | null,
   ): Promise<string | null> {
-    const tree = new BPlusTree(this.nodes);
+    const tree = new BPlusTree(this.nodes, {}, this.keys.physical.indexes);
 
     let root: string | null = null;
     let operations: BatchOperation[] = [];
@@ -486,7 +505,7 @@ export class SecondaryIndexManager {
 
     if (root == null || limit == 0) return;
 
-    const tree = new BPlusTree(this.nodes);
+    const tree = new BPlusTree(this.nodes, {}, this.keys.physical.indexes);
     const bounds = secondaryIndexBounds(index, options);
 
     for await (const entry of tree.scan(root, {
@@ -523,7 +542,12 @@ export class SecondaryIndexManager {
   ): AsyncIterable<SecondaryIndexEntry> {
     const { index, root } = this.resolve(manifest, collection, indexName);
     const ranges = prefixes.map((prefix) => secondaryIndexBounds(index, { prefix }));
-    for await (const entry of new BPlusTree(this.nodes).scanMany(root, ranges, options))
+
+    for await (const entry of new BPlusTree(this.nodes, {}, this.keys.physical.indexes).scanMany(
+      root,
+      ranges,
+      options,
+    ))
       yield { id: decodePrimaryIdentity(decoder.decode(entry.value)), key: entry.key };
   }
 }

@@ -1,5 +1,10 @@
-import { legacyPhysicalContext } from "../physical/compatibility/legacy-physical-storage.js";
-import type { RecordStorageStrategy } from "../physical/contracts/physical-storage-strategy.js";
+import type { StorageKeyManager } from "../security/storage-key-manager.js";
+import {
+  normalizePhysicalStorage,
+  type PublicStorageContext,
+} from "../physical/public-boundary.js";
+import { standalonePhysicalStorage } from "../physical/public-boundary.js";
+import type { RecordStorageStrategy } from "../physical/contracts/record-storage-strategy.js";
 import {
   ResourceExhaustedError,
   estimateBytes,
@@ -30,7 +35,7 @@ import {
   type DocumentRecord,
   type ForeignKeyDefinition,
 } from "../catalog/collection-schema-model.js";
-import type { Snapshot } from "../commit/manifest.js";
+import type { Snapshot } from "../commit/metadata-models.js";
 import {
   InvalidForeignKeyDefinitionError,
   ReferencedRecordNotFoundError,
@@ -62,11 +67,16 @@ export class ForeignKeyManager {
   readonly #records: RecordStorageStrategy;
   readonly #secondary: SecondaryIndexManager;
 
+  constructor(storage: StorageDriver, keys?: StorageKeyManager, nodes?: BPlusTreeNodeIO);
+  constructor(storage: StorageDriver, keys?: PublicStorageContext, nodes?: BPlusTreeNodeIO);
+
   public constructor(
     storage: StorageDriver,
-    keys = legacyPhysicalContext(),
+    keys: PublicStorageContext = standalonePhysicalStorage(),
     nodes?: BPlusTreeNodeIO,
   ) {
+    keys = normalizePhysicalStorage(keys);
+
     this.#records = keys.physical.records;
     this.#primary = new PrimaryIndex(storage, keys, nodes);
     this.#secondary = new SecondaryIndexManager(storage, keys, nodes);

@@ -4,7 +4,7 @@ import type { StorageDriver, WriteOptions, WriteResult } from "@duraxis/storage"
 
 import { DuraxisDatabase } from "../database/duraxis-database.js";
 import { TransactionConflictError } from "../errors/transaction-conflict.error.js";
-import { MANIFEST_KEY } from "../commit/manifest.js";
+import { MANIFEST_KEY } from "../__test__/physical-fixtures.js";
 import { CommitOutcomeUnknownError } from "../errors/commit-outcome-unknown.error.js";
 
 const encoder = new TextEncoder();

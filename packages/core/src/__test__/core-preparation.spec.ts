@@ -4,7 +4,7 @@ import { MemoryStorageDriver } from "@duraxis/storage-memory";
 
 import { DuraxisDatabase } from "../database/duraxis-database.js";
 
-import { decodeManifest, MANIFEST_KEY } from "../commit/manifest.js";
+import { decodeManifest, MANIFEST_KEY } from "../__test__/physical-fixtures.js";
 
 import { ManifestSnapshotReader } from "../snapshots/snapshot-reader.js";
 

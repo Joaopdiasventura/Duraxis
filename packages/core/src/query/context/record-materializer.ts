@@ -1,5 +1,10 @@
+import type { StorageKeyManager } from "../../security/storage-key-manager.js";
+import {
+  normalizePhysicalStorage,
+  type PublicStorageContext,
+} from "../../physical/public-boundary.js";
 import type { StorageDriver } from "@duraxis/storage";
-import { type DocumentRecord } from "../../catalog/collection-schema.js";
+import { type DocumentRecord } from "../../catalog/collection-schema-model.js";
 import type {
   RecordProjection,
   RecordFieldRange,
@@ -29,6 +34,9 @@ export class RecordMaterializer {
   private readonly reservation;
   private bytes = 0;
 
+  constructor(options: ResolvedOptimizerOptions, scope: ResourceScope);
+  constructor(options: ResolvedOptimizerOptions, scope: ResourceScope);
+
   public constructor(
     private readonly options: ResolvedOptimizerOptions,
     scope: ResourceScope,
@@ -42,22 +50,52 @@ export class RecordMaterializer {
     this.reservation.resize({});
   }
 
+  read(
+    ref: string,
+    fields: readonly string[] | undefined,
+    storage: StorageDriver,
+    keys: StorageKeyManager,
+    context: QueryContext,
+    full: () => Promise<Uint8Array>,
+    sizes?: readonly {
+      readonly field: string;
+      readonly averageBytes: number;
+    }[],
+  ): Promise<DocumentRecord>;
+  read(
+    ref: string,
+    fields: readonly string[] | undefined,
+    storage: StorageDriver,
+    keys: PublicStorageContext,
+    context: QueryContext,
+    full: () => Promise<Uint8Array>,
+    sizes?: readonly {
+      readonly field: string;
+      readonly averageBytes: number;
+    }[],
+    readPlan?: RecordReadPlan,
+  ): Promise<DocumentRecord>;
   public async read(
     ref: string,
     fields: readonly string[] | undefined,
     storage: StorageDriver,
-    keys: PhysicalStorageContext,
+    keys: PublicStorageContext,
     context: QueryContext,
     full: () => Promise<Uint8Array>,
     sizes?: readonly { readonly field: string; readonly averageBytes: number }[],
-    readPlan?: RecordReadPlan,
+    readPlan: RecordReadPlan | undefined = undefined,
   ): Promise<DocumentRecord> {
+    const physicalKeys = normalizePhysicalStorage(keys);
+
     const complete = async (reason: string, fallback = false) => {
       context.metrics.fullDocumentReads++;
 
       if (fallback) context.metrics.materializationFallbacks++;
 
-      const document = keys.physical.records.decode(await full(), context.limits.maxDocumentBytes);
+      const document = physicalKeys.physical.records.decode(
+        await full(),
+        context.limits.maxDocumentBytes,
+      );
 
       context.metrics.fieldsDecoded += Object.keys(document).length;
       context.metrics.lastMaterializationReason = reason;
@@ -67,7 +105,7 @@ export class RecordMaterializer {
 
     const reference: RecordProjectionRead | undefined = (
       readPlan ??
-      keys.physical.records.planRead(
+      physicalKeys.physical.records.planRead(
         ref,
         context.limits.maxDocumentBytes,
         context.limits.maxStorageReadBytes,

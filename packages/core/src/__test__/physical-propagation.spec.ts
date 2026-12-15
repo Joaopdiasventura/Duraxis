@@ -1,10 +1,16 @@
-import * as legacyIndexes from "../physical/compatibility/index-storage.js";
+import { BPlusTree } from "../indexes/bptree/bptree.js";
+import { BPlusTreeNodeCache } from "../indexes/bptree/bptree-node-cache.js";
+import { BPlusTreeValidator } from "../indexes/bptree/bptree-validator.js";
+import { CommitCoordinator } from "../commit/commit-coordinator.js";
+import { OwnershipTables } from "../concurrency/ownership-tables.js";
+import { QueryPlanningService } from "../query/planner/query-planning-service.js";
+import { normalizePhysicalStorage } from "../physical/public-boundary.js";
+import { BPlusTreeBatchStore } from "../indexes/bptree/bptree-batch-store.js";
+import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
 import { expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import { DuraxisDatabase, verifyOfflineRecovery } from "../index.js";
-import * as composition from "../physical/composition/create-physical-storage-context.js";
-import * as legacy from "../physical/compatibility/legacy-physical-storage.js";
-import { indexStorage } from "../physical/index-storage.js";
+import * as composition from "../physical/composition/physical-storage-factory.js";
 import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 import type {
   RecordStorageStrategy,
@@ -17,10 +23,10 @@ import {
   resolveOptimizerOptions,
   STORAGE_COST_PROFILES,
 } from "../query/planner/optimizer-options.js";
-import { emptyManifest } from "../commit/manifest.js";
+import { emptyManifest } from "../__test__/physical-fixtures.js";
 
 it("propagates one instrumented runtime strategy through foreground, coordination, verification, maintenance and recovery", async () => {
-  const create = composition.createPhysicalStorageContext;
+  const create = composition.createPhysicalStorage;
   const calls = new Map<string, number>();
   const observe = <T extends object>(group: string, value: T): T =>
     Object.fromEntries(
@@ -34,31 +40,25 @@ it("propagates one instrumented runtime strategy through foreground, coordinatio
           : fn,
       ]),
     ) as T;
-  const root = vi
-    .spyOn(composition, "createPhysicalStorageContext")
-    .mockImplementation((namespace) => {
-      const context = create(namespace),
-        physical = context.physical;
-      return {
-        ...context,
-        physical: {
-          ...physical,
-          id: "test-instrumented",
-          records: observe("records", physical.records),
-          references: observe("references", physical.references),
-          metadata: observe("metadata", physical.metadata),
-          indexes: {
-            ...physical.indexes,
-            pages: observe("pages", physical.indexes.pages),
-            resolvePagePolicy: observe("policy", physical.indexes).resolvePagePolicy,
-          },
+  const root = vi.spyOn(composition, "createPhysicalStorage").mockImplementation((namespace) => {
+    const context = create(namespace),
+      physical = context.physical;
+    return {
+      ...context,
+      physical: {
+        ...physical,
+        id: "test-instrumented",
+        records: observe("records", physical.records),
+        references: observe("references", physical.references),
+        metadata: observe("metadata", physical.metadata),
+        indexes: {
+          ...physical.indexes,
+          pages: observe("pages", physical.indexes.pages),
+          resolvePagePolicy: observe("policy", physical.indexes).resolvePagePolicy,
         },
-      };
-    });
-  vi.spyOn(legacy, "legacyPhysicalContext").mockImplementation(() => {
-    throw Error("Unexpected implicit runtime strategy");
+      },
+    };
   });
-  vi.spyOn(legacyIndexes, "legacyIndexStorage").mockImplementation((nodes) => indexStorage(nodes));
   const storage = new MemoryStorageDriver();
   let db: DuraxisDatabase | undefined;
   try {
@@ -134,7 +134,7 @@ it("propagates one instrumented runtime strategy through foreground, coordinatio
 });
 
 it("executes strategy-owned projection ranges and decoders without directory/header or JSON assumptions", async () => {
-  const base = composition.createPhysicalStorageContext(),
+  const base = composition.createPhysicalStorage({}),
     storage = new MemoryStorageDriver();
   const metadata = new Uint8Array(9).fill(255),
     payload = new Uint8Array(4).fill(254);
@@ -215,9 +215,48 @@ it("requires context in generic node propagation while retaining historical publ
     read: async () => ({ type: "leaf" as const, keys: [], values: [] }),
     write: async () => "node",
   };
-  expect(() => indexStorage(io)).toThrow("Missing physical index storage context");
-  expect(legacyIndexes.legacyIndexStorage(io).resolvePagePolicy()).toEqual({
+  expect(() => new BPlusTreeBatchStore(io, undefined as never)).toThrow(
+    "Missing physical index storage context",
+  );
+  expect(createPhysicalStorage({}).physical.indexes.resolvePagePolicy()).toEqual({
     maxKeys: 32,
     maxNodeBytes: 65536,
   });
+});
+
+it("rejects missing internal dependencies without resolving another strategy", () => {
+  const storage = new MemoryStorageDriver(),
+    resources = new ResourceScope({});
+  const root = vi.spyOn(composition, "createPhysicalStorage").mockImplementation(() => {
+    throw Error("Unexpected strategy resolution");
+  });
+  try {
+    expect(() => new CommitCoordinator(storage, undefined as never)).toThrow(
+      "Missing physical storage context",
+    );
+    expect(() => new OwnershipTables(storage, undefined as never)).toThrow(
+      "Missing physical storage context",
+    );
+    expect(
+      () => new QueryPlanningService(undefined, resources, undefined, undefined as never),
+    ).toThrow("Missing physical metadata storage context");
+    expect(() => normalizePhysicalStorage({} as never)).toThrow("Missing physical storage context");
+    const nodes = {
+      read: async () => ({ type: "leaf" as const, keys: [], values: [] }),
+      write: async () => "node",
+    };
+    expect(() => new BPlusTree(nodes, {}, undefined as never)).toThrow(
+      "Missing physical index storage context",
+    );
+    expect(() => new BPlusTreeNodeCache(nodes, 256, 65536, resources, undefined as never)).toThrow(
+      "Missing physical index storage context",
+    );
+    expect(() => new BPlusTreeValidator(nodes, undefined, undefined, undefined as never)).toThrow(
+      "Missing physical index storage context",
+    );
+    expect(root).not.toHaveBeenCalled();
+  } finally {
+    resources.close();
+    vi.restoreAllMocks();
+  }
 });

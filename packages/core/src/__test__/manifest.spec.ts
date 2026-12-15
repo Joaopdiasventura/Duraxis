@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 
-import { emptyManifest, encodeManifest, decodeManifest, MANIFEST_KEY } from "../commit/manifest.js";
+import {
+  emptyManifest,
+  encodeManifest,
+  decodeManifest,
+  MANIFEST_KEY,
+} from "../__test__/physical-fixtures.js";
 
 import { sha256 } from "../integrity/integrity.js";
 

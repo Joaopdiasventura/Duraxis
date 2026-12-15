@@ -1,4 +1,3 @@
-import { legacyPhysicalContext } from "../physical/compatibility/legacy-physical-storage.js";
 import { BPlusTreeNodeCache } from "../indexes/bptree/bptree-node-cache.js";
 import { ResourceScope } from "../resources/resource-manager.js";
 import type { StorageDriver } from "@duraxis/storage";
@@ -9,8 +8,10 @@ import { PrimaryKeyCodec, type PrimaryKeyValue } from "../generation/primary-key
 
 import type { OwnershipLock, OwnershipLease } from "../commit/metadata-models.js";
 export type { OwnershipLock, OwnershipLease } from "../commit/metadata-models.js";
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const sequence = /^[1-9][0-9]{0,77}$/;
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
@@ -67,7 +68,7 @@ export class OwnershipTables {
 
   public constructor(
     storage: StorageDriver,
-    private readonly keys = legacyPhysicalContext(),
+    private readonly keys: PhysicalStorageContext,
     resources?: ResourceScope,
   ) {
     this.cache = new BPlusTreeNodeCache(
@@ -75,9 +76,10 @@ export class OwnershipTables {
       256,
       4 * 1024 * 1024,
       resources,
+      keys.physical.indexes,
     );
 
-    this.tree = new BPlusTree(this.cache);
+    this.tree = new BPlusTree(this.cache, {}, keys.physical.indexes);
   }
 
   public resource(collection: string, id: PrimaryKeyValue): string {

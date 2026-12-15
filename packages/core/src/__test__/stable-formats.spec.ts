@@ -1,11 +1,12 @@
+import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
 import { expect, it } from "vitest";
 import {
   encodeManifest,
   decodeManifest,
   decodeControlHead,
   emptyManifest,
-} from "../commit/manifest.js";
-import { encodeNode, decodeNode } from "../indexes/bptree/bptree-codec.js";
+} from "../__test__/physical-fixtures.js";
+import { encodeNode, decodeNode } from "../physical/strategies/classic/indexes/page-codec.js";
 import { encodeQueryCursor, decodeQueryCursor } from "../query/model/cursor.js";
 
 it("uses distinct stable V1 control, data manifest and B+Tree identities", () => {
@@ -87,7 +88,7 @@ it("tags stable V1 lock, lease and terminal outcome values and rejects beta repr
   const { BPlusTreeNodeStore } = await import("../indexes/bptree/bptree-node-store.js");
   const storage = new MemoryStorageDriver(),
     keys = new StorageKeyManager();
-  const tables = new OwnershipTables(storage),
+  const tables = new OwnershipTables(storage, createPhysicalStorage({})),
     tree = new BPlusTree(new BPlusTreeNodeStore(storage, keys));
   const ownerId = "00000000-0000-4000-8000-000000000001",
     lock = { ownerId, fencingToken: "1" };
@@ -109,7 +110,7 @@ it("tags stable V1 lock, lease and terminal outcome values and rejects beta repr
   await expect(tables.lock(betaLockRoot, resource)).rejects.toThrow(
     "Unsupported ownership record format",
   );
-  const outcomes = new OutcomeTable(storage, keys);
+  const outcomes = new OutcomeTable(storage, createPhysicalStorage({ namespace: keys.namespace }));
   const outcomeRoot = await outcomes.record(null, ownerId);
   expect(Buffer.from((await tree.get(outcomeRoot, Buffer.from(ownerId)))!).toString()).toBe(
     `duraxis.stable.outcome:1|committed|${ownerId}`,
