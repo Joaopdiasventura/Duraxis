@@ -1,0 +1,261 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+
+export const MAX_BINARY_BYTES = 16 * 1024 * 1024;
+export const MAX_BINARY_ITEMS = 65_536;
+export const MAX_BINARY_DEPTH = 64;
+const loneSurrogate = /[\uD800-\uDFFF]/u;
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+export function digest(bytes: Uint8Array): Uint8Array {
+  return createHash("sha256").update(bytes).digest();
+}
+
+export function authenticate(bytes: Uint8Array, expected: Uint8Array): void {
+  if (expected.length !== 32 || !timingSafeEqual(digest(bytes), expected))
+    throw new Error("APSE integrity failure");
+}
+
+export function bounded(value: number, max = MAX_BINARY_BYTES): number {
+  if (!Number.isSafeInteger(value) || value < 0 || value > max)
+    throw new Error("APSE binary limit exceeded");
+
+  return value;
+}
+
+export class BinaryWriter {
+  private position = 0;
+
+  private readonly data: Uint8Array;
+  private readonly view: DataView;
+
+  public constructor(size: number) {
+    this.data = new Uint8Array(bounded(size));
+    this.view = new DataView(this.data.buffer);
+  }
+
+  private claim(size: number): number {
+    bounded(size);
+
+    if (size > this.data.length - this.position) throw new Error("APSE writer overflow");
+
+    const offset = this.position;
+    this.position += size;
+
+    return offset;
+  }
+
+  public u8(value: number): void {
+    this.view.setUint8(this.claim(1), bounded(value, 255));
+  }
+
+  public u16(value: number): void {
+    this.view.setUint16(this.claim(2), bounded(value, 65535), true);
+  }
+
+  public u32(value: number): void {
+    this.view.setUint32(this.claim(4), bounded(value, 0xffffffff), true);
+  }
+
+  public f64(value: number): void {
+    if (!Number.isFinite(value)) throw new Error("APSE nonfinite number");
+    this.view.setFloat64(this.claim(8), value, true);
+  }
+
+  public bytes(value: Uint8Array): void {
+    this.data.set(value, this.claim(value.length));
+  }
+
+  public varint(value: number): void {
+    bounded(value, Number.MAX_SAFE_INTEGER);
+
+    while (value >= 128) {
+      this.u8((value % 128) + 128);
+      value = Math.floor(value / 128);
+    }
+
+    this.u8(value);
+  }
+
+  public string(value: string): void {
+    if (loneSurrogate.test(value)) {
+      this.u8(1);
+      this.varint(value.length);
+
+      for (let i = 0; i < value.length; i++) this.u16(value.charCodeAt(i));
+    } else {
+      this.u8(0);
+
+      const bytes = Buffer.from(value, "utf8");
+
+      this.varint(bytes.length);
+      this.bytes(bytes);
+    }
+  }
+
+  public finish(): Uint8Array {
+    if (this.position !== this.data.length) throw new Error("APSE writer size mismatch");
+    return this.data;
+  }
+
+  public appendDigest(): void {
+    this.bytes(digest(this.data.subarray(0, this.position)));
+  }
+}
+
+export class BinaryReader {
+  private position = 0;
+
+  private readonly view: DataView;
+
+  public constructor(
+    private readonly data: Uint8Array,
+    maxBytes = MAX_BINARY_BYTES,
+  ) {
+    bounded(data.length, bounded(maxBytes));
+
+    this.view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  }
+
+  public get remaining(): number {
+    return this.data.length - this.position;
+  }
+
+  private claim(size: number): number {
+    bounded(size);
+
+    if (size > this.remaining) throw new Error("APSE truncated binary input");
+
+    const offset = this.position;
+    this.position += size;
+
+    return offset;
+  }
+
+  public u8(): number {
+    return this.view.getUint8(this.claim(1));
+  }
+
+  public u16(): number {
+    return this.view.getUint16(this.claim(2), true);
+  }
+
+  public u32(): number {
+    return this.view.getUint32(this.claim(4), true);
+  }
+
+  public f64(): number {
+    const value = this.view.getFloat64(this.claim(8), true);
+
+    if (!Number.isFinite(value)) throw new Error("APSE nonfinite number");
+
+    return value;
+  }
+
+  public bytes(size: number): Uint8Array {
+    const offset = this.claim(size);
+    return this.data.subarray(offset, offset + size);
+  }
+
+  public varint(max = Number.MAX_SAFE_INTEGER): number {
+    let value = 0,
+      scale = 1;
+
+    for (let i = 0; i < 8; i++) {
+      const byte = this.u8();
+
+      value += (byte & 127) * scale;
+      bounded(value, max);
+
+      if (byte < 128) {
+        if (i && byte === 0) throw new Error("APSE noncanonical varint");
+        return value;
+      }
+
+      scale *= 128;
+    }
+
+    throw new Error("APSE overflowing varint");
+  }
+
+  public string(): string {
+    const encoding = this.u8();
+
+    if (encoding === 0) return utf8.decode(this.bytes(this.varint(this.remaining)));
+    if (encoding !== 1) throw new Error("Invalid APSE string encoding");
+
+    const size = this.varint(Math.floor(this.remaining / 2));
+    const chunks: string[] = [];
+
+    for (let offset = 0; offset < size; offset += 4096) {
+      const units: number[] = [];
+      for (let i = offset; i < Math.min(offset + 4096, size); i++) units.push(this.u16());
+      chunks.push(String.fromCharCode(...units));
+    }
+
+    const value = chunks.join("");
+
+    if (!loneSurrogate.test(value)) throw new Error("Noncanonical APSE string encoding");
+
+    return value;
+  }
+
+  public end(): void {
+    if (this.remaining) throw new Error("APSE trailing binary bytes");
+  }
+}
+
+export function varintSize(value: number): number {
+  bounded(value, Number.MAX_SAFE_INTEGER);
+
+  let size = 1;
+
+  while (value >= 128) {
+    size++;
+    value = Math.floor(value / 128);
+  }
+
+  return size;
+}
+
+export function stringSize(value: string): number {
+  const size = loneSurrogate.test(value) ? value.length * 2 : Buffer.byteLength(value);
+  return bounded(1 + varintSize(loneSurrogate.test(value) ? value.length : size) + size);
+}
+
+export function frame(identity: "DBM1" | "DBP1", payload: Uint8Array): Uint8Array {
+  const writer = new BinaryWriter(bounded(payload.length + 48));
+
+  writer.bytes(Buffer.from(identity, "ascii"));
+  writer.u16(1);
+  writer.u16(0);
+  writer.u32(payload.length + 48);
+  writer.u32(payload.length);
+  writer.bytes(payload);
+  writer.appendDigest();
+
+  return writer.finish();
+}
+
+export function unframe(identity: "DBM1" | "DBP1", bytes: Uint8Array): Uint8Array {
+  const reader = new BinaryReader(bytes);
+
+  if (
+    !Buffer.from(reader.bytes(4)).equals(Buffer.from(identity, "ascii")) ||
+    reader.u16() !== 1 ||
+    reader.u16() !== 0 ||
+    reader.u32() !== bytes.length
+  )
+    throw new Error("Invalid APSE family header");
+
+  const length = reader.u32();
+
+  if (length !== reader.remaining - 32) throw new Error("Invalid APSE payload length");
+
+  const payload = reader.bytes(length);
+
+  authenticate(bytes.subarray(0, bytes.length - 32), reader.bytes(32));
+
+  reader.end();
+
+  return payload;
+}

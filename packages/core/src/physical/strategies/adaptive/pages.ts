@@ -1,0 +1,107 @@
+import type { IndexPageCodec } from "../../contracts/index-storage-strategy.js";
+import type { BPlusTreeNode } from "../../../indexes/bptree/bptree-node.js";
+import {
+  decodeIndexKey,
+  decodeIndexValue,
+  encodeIndexKey,
+  encodeIndexValue,
+  validateNode,
+} from "../../../indexes/bptree/bptree-keys.js";
+import {
+  BinaryReader,
+  BinaryWriter,
+  bounded,
+  frame,
+  stringSize,
+  unframe,
+  varintSize,
+} from "./binary.js";
+
+const MAX_PAGE_BYTES = 1024 * 1024;
+
+function payloadSize(node: BPlusTreeNode): number {
+  validateNode(node);
+
+  let size = 1 + varintSize(node.keys.length);
+
+  for (const key of node.keys) {
+    const length = key.length / 2;
+    size += varintSize(length) + length;
+  }
+
+  if (node.type === "leaf")
+    for (const value of node.values) {
+      const length =
+        (value.length / 4) * 3 - (value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0);
+      size += varintSize(length) + length;
+    }
+  else for (const reference of node.children) size += stringSize(reference);
+
+  bounded(size + 48, MAX_PAGE_BYTES);
+
+  return size;
+}
+
+export const adaptivePages: IndexPageCodec = Object.freeze({
+  maxBytes: MAX_PAGE_BYTES,
+  measure: (node: BPlusTreeNode) => payloadSize(node) + 48,
+  encode(node: BPlusTreeNode) {
+    const writer = new BinaryWriter(payloadSize(node));
+
+    writer.u8(node.type === "leaf" ? 0 : 1);
+    writer.varint(node.keys.length);
+
+    for (const key of node.keys) {
+      const bytes = decodeIndexKey(key);
+
+      writer.varint(bytes.length);
+      writer.bytes(bytes);
+    }
+
+    if (node.type === "leaf")
+      for (const value of node.values) {
+        const bytes = decodeIndexValue(value);
+
+        writer.varint(bytes.length);
+        writer.bytes(bytes);
+      }
+    else for (const reference of node.children) writer.string(reference);
+
+    return frame("DBP1", writer.finish());
+  },
+  decode(bytes: Uint8Array): BPlusTreeNode {
+    bounded(bytes.length, MAX_PAGE_BYTES);
+
+    const reader = new BinaryReader(unframe("DBP1", bytes));
+    const type = reader.u8(),
+      count = reader.varint(4096);
+
+    if (type > 1) throw new Error("Invalid APSE page type");
+
+    const keys: string[] = [],
+      values: string[] = [],
+      children: string[] = [];
+
+    for (let i = 0; i < count; i++) keys.push(encodeIndexKey(reader.bytes(reader.varint(1024))));
+
+    if (type === 0)
+      for (let i = 0; i < count; i++)
+        values.push(encodeIndexValue(reader.bytes(reader.varint(256 * 1024))));
+    else for (let i = 0; i <= count; i++) children.push(reader.string());
+
+    reader.end();
+
+    const node: BPlusTreeNode =
+      type === 0 ? { type: "leaf", keys, values } : { type: "internal", keys, children };
+
+    validateNode(node);
+
+    return node;
+  },
+  cloneForStaging(node: BPlusTreeNode): BPlusTreeNode {
+    validateNode(node);
+    return node.type === "leaf"
+      ? { type: "leaf", keys: [...node.keys], values: [...node.values] }
+      : { type: "internal", keys: [...node.keys], children: [...node.children] };
+  },
+});

@@ -1,0 +1,189 @@
+import { describe, expect, it } from "vitest";
+import {
+  BinaryReader,
+  BinaryWriter,
+  digest,
+  frame,
+  unframe,
+} from "../physical/strategies/adaptive/binary.js";
+import { encodeValue, decodeValue } from "../physical/strategies/adaptive/values.js";
+import {
+  compileLayout,
+  decodeLayout,
+  encodeLayout,
+  LayoutSnapshot,
+  layoutIdentity,
+} from "../physical/strategies/adaptive/layout.js";
+import { adaptivePages } from "../physical/strategies/adaptive/pages.js";
+import type { CollectionDefinition } from "../catalog/collection-schema-model.js";
+
+const schema: CollectionDefinition = {
+  name: "items",
+  fields: {
+    id: { type: "string", primary: true },
+    count: { type: "number" },
+    enabled: { type: "boolean" },
+    data: { type: "json", nullable: true },
+  },
+  indexes: [],
+};
+
+describe("APSE bounded binary foundation", () => {
+  it("matches independently assembled empty-page and empty-layout golden bytes", () => {
+    const page = Buffer.from(
+      "444250310100000032000000020000000000adca26ea0a07b867776d91065c4bbc664a791e730a7d36e0583b3b382b14c866",
+      "hex",
+    );
+    expect(Buffer.from(adaptivePages.encode({ type: "leaf", keys: [], values: [] }))).toEqual(page);
+    expect(adaptivePages.decode(page)).toEqual({ type: "leaf", keys: [], values: [] });
+    const layout = Buffer.from(
+      "44424d31010000003a0000000a00000000017801000000000000714c39b14d589a7d8f6a8d52a5f2853e2d7f0b14c970ec81118ed8fdd12b96ec",
+      "hex",
+    );
+    expect(
+      Buffer.from(encodeLayout(compileLayout({ name: "x", fields: {}, indexes: [] }))),
+    ).toEqual(layout);
+    expect(decodeLayout(layout).entity).toBe("x");
+    const badMagic = page.slice();
+    badMagic[0] = badMagic[0]! | 128;
+    badMagic.set(digest(badMagic.subarray(0, badMagic.length - 32)), badMagic.length - 32);
+    expect(() => adaptivePages.decode(badMagic)).toThrow("header");
+  });
+  it("has stable primitive bytes and canonical safe-integer varints", () => {
+    const writer = new BinaryWriter(16);
+    writer.u16(0x1234);
+    writer.u32(0x12345678);
+    writer.f64(1);
+    writer.varint(128);
+    expect(Buffer.from(writer.finish()).toString("hex")).toBe("341278563412000000000000f03f8001");
+    for (const value of [0, 127, 128, 16384, Number.MAX_SAFE_INTEGER]) {
+      const size = value === Number.MAX_SAFE_INTEGER ? 8 : value < 128 ? 1 : value < 16384 ? 2 : 3;
+      const w = new BinaryWriter(size);
+      w.varint(value);
+      const reader = new BinaryReader(w.finish());
+      expect(reader.varint()).toBe(value);
+      reader.end();
+    }
+    for (const data of [[128, 0], [255, 255, 255, 255, 255, 255, 255, 127], [128]])
+      expect(() => new BinaryReader(Uint8Array.from(data)).varint()).toThrow();
+    expect(() => new BinaryWriter(1).u32(1)).toThrow();
+    expect(() => new BinaryReader(new Uint8Array()).u8()).toThrow();
+  });
+  it("round trips canonical binary JSON including exact UTF-16 and dangerous keys", () => {
+    const inputs = [
+      null,
+      false,
+      true,
+      -0,
+      Number.MIN_VALUE,
+      Number.MAX_VALUE,
+      "a\ud800\u0000😀é",
+      [],
+      {},
+      { z: [null, 5, { a: true }], a: "x" },
+      JSON.parse('{"__proto__":{"x":1}}'),
+    ];
+    for (const value of inputs) {
+      const encoded = encodeValue(value);
+      expect(decodeValue(encoded)).toEqual(value);
+      expect(encodeValue(decodeValue(encoded))).toEqual(encoded);
+      for (let i = 0; i < encoded.length; i++)
+        expect(() => decodeValue(encoded.subarray(0, i))).toThrow();
+    }
+    expect(encodeValue({ b: 1, a: 2 })).toEqual(encodeValue({ a: 2, b: 1 }));
+    expect(Buffer.from(encodeValue({ a: true })).toString("hex")).toBe("060100016102");
+    const cycle: unknown[] = [];
+    cycle.push(cycle);
+    for (const value of [
+      cycle,
+      NaN,
+      Infinity,
+      undefined,
+      new Date(),
+      [, 1],
+      {
+        get x() {
+          throw Error("getter ran");
+        },
+      },
+    ])
+      expect(() => encodeValue(value)).toThrow();
+  });
+  it("rejects corrupt, cross-family, unsupported and trailing frames", () => {
+    const bytes = frame("DBM1", encodeValue({ a: 1 }));
+    expect(unframe("DBM1", bytes)).toEqual(encodeValue({ a: 1 }));
+    expect(() => unframe("DBP1", bytes)).toThrow();
+    for (let i = 0; i < bytes.length; i++) {
+      const bad = bytes.slice();
+      bad[i] = bad[i]! ^ 1;
+      expect(() => unframe("DBM1", bad)).toThrow();
+    }
+  });
+  it("rejects malformed strings, nesting and bounded deterministic fuzz inputs", () => {
+    const budget = { remaining: 4 };
+    expect(decodeValue(encodeValue([1, 2]), budget)).toEqual([1, 2]);
+    expect(() => decodeValue(encodeValue([3]), budget)).toThrow("limit");
+    // Strict UTF-8, canonical UTF-16 selection, unknown tag, oversized array count.
+    for (const input of [[4, 0, 1, 255], [4, 1, 1, 97, 0], [255], [5, 255, 255, 255, 127]])
+      expect(() => decodeValue(Uint8Array.from(input))).toThrow();
+    let deep: unknown = null;
+    for (let i = 0; i < 66; i++) deep = [deep];
+    expect(() => encodeValue(deep)).toThrow("depth");
+    let seed = 27;
+    for (let i = 0; i < 300; i++) {
+      const data = new Uint8Array((i % 127) + 1);
+      for (let j = 0; j < data.length; j++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        data[j] = seed & 255;
+      }
+      let value: unknown;
+      try {
+        value = decodeValue(data);
+      } catch (error) {
+        expect(error).toBeInstanceOf(Error);
+        continue;
+      }
+      expect(encodeValue(value)).toEqual(data);
+    }
+  });
+  it("retains field IDs across reordering, removal and reintroduction", () => {
+    const first = compileLayout(schema);
+    const second = compileLayout(
+      { ...schema, fields: { id: schema.fields!.id!, extra: { type: "string" } } },
+      first,
+    );
+    const third = compileLayout(schema, second);
+    expect(third.fields.map((f) => [f.name, f.id])).toEqual(
+      first.fields.map((f) => [f.name, f.id]),
+    );
+    expect(second.identities.find((f) => f.name === "extra")!.id).toBeGreaterThan(
+      first.identities.length,
+    );
+    expect(decodeLayout(encodeLayout(first))).toEqual(first);
+    expect(first.fixedBytes).toBe(9);
+    expect(first.variableSlots).toBe(2);
+    const snapshot = new LayoutSnapshot([first, second]);
+    expect(snapshot.resolve(layoutIdentity(first))).toEqual(first);
+    expect(() => snapshot.resolve(layoutIdentity(third))).toThrow("absent from snapshot");
+    expect(Object.isFrozen(snapshot.resolve(layoutIdentity(first)).fields[0])).toBe(true);
+  });
+  it("stores ordered keys and values as raw bytes in independent DBP pages", () => {
+    const nodes = [
+      { type: "leaf" as const, keys: ["00", "ff"], values: ["AQID", ""] },
+      { type: "internal" as const, keys: ["01"], children: ["left", "right"] },
+    ];
+    for (const node of nodes) {
+      const bytes = adaptivePages.encode(node);
+      expect(bytes.length).toBe(adaptivePages.measure(node));
+      expect(adaptivePages.decode(bytes)).toEqual(node);
+      for (let i = 0; i < bytes.length; i++) {
+        const bad = bytes.slice();
+        bad[i] = bad[i]! ^ 1;
+        expect(() => adaptivePages.decode(bad)).toThrow();
+      }
+    }
+    expect(() =>
+      adaptivePages.encode({ type: "leaf", keys: ["ff", "00"], values: ["", ""] }),
+    ).toThrow();
+  });
+});

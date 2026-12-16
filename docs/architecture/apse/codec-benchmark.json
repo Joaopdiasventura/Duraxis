@@ -1,0 +1,93 @@
+{
+  "sources": {
+    "packages/core/src/physical/strategies/adaptive/binary.ts": "cbafed7c55ce8283b514ff548145cd60b7e709b31f4f5f1d3b1a0c1d34d5be92",
+    "packages/core/src/physical/strategies/adaptive/values.ts": "4b3f94f1133848fbbc6f6f5bfd079c3c262c73cbc623e960aacdeecc25ca61ef",
+    "packages/core/src/physical/strategies/adaptive/layout.ts": "95a47c0b4256e8b11953f98972994e1296a13e170849417c5bf75aea28f45dc8",
+    "packages/core/src/physical/strategies/adaptive/records.ts": "dde5392649a97a94b4029c6344d781cb13e2352b21d2202adefe08ba5dd40746",
+    "packages/core/src/physical/strategies/adaptive/pages.ts": "060fc549b790088c758bd8d06fbfec60b44e587f225b92ee3e7e270bfc936cc1"
+  },
+  "measuredAt": "2026-12-16T14:14:09.474Z",
+  "node": "v24.21.0",
+  "platform": "win32",
+  "architecture": "x64",
+  "cpu": "Intel(R) Core(TM) 5 120U",
+  "methodology": "Single-process Vite SSR module microbenchmark, 200 warmup and 2000 timed operations each; performance.now wall time; no driver I/O. CPSE record operations exclude outer reference integrity while DBF includes integrity and layout work. These costs differ and are labeled. No database latency, billing or end-to-end throughput claims.",
+  "bytes": {
+    "classicRecord": 2094,
+    "adaptiveRecord": 2369,
+    "classicPage": 3345,
+    "adaptivePage": 2354
+  },
+  "results": [
+    {
+      "name": "CPSE JSON record encode",
+      "iterations": 2000,
+      "p50Us": 4.300000000512227,
+      "p95Us": 8.099999999103602,
+      "p99Us": 19.400000001041917,
+      "operationsPerSecond": 185205.76360335507
+    },
+    {
+      "name": "APSE DBF record encode including layout identity and integrity",
+      "iterations": 2000,
+      "p50Us": 104.4000000001688,
+      "p95Us": 159.80000000126893,
+      "p99Us": 218.89999999984866,
+      "operationsPerSecond": 9302.559227069038
+    },
+    {
+      "name": "CPSE JSON record decode",
+      "iterations": 2000,
+      "p50Us": 4.499999999097781,
+      "p95Us": 4.999999997380655,
+      "p99Us": 6.600000000617001,
+      "operationsPerSecond": 200986.8454109715
+    },
+    {
+      "name": "APSE DBF record decode including snapshot resolution and integrity",
+      "iterations": 2000,
+      "p50Us": 90.59999999954016,
+      "p95Us": 133.39999999880092,
+      "p99Us": 183.19999999948777,
+      "operationsPerSecond": 10100.148017669264
+    },
+    {
+      "name": "CPSE page encode",
+      "iterations": 2000,
+      "p50Us": 86.20000000155414,
+      "p95Us": 137.60000000183936,
+      "p99Us": 204.60000000093714,
+      "operationsPerSecond": 11674.244224021824
+    },
+    {
+      "name": "APSE DBP page encode",
+      "iterations": 2000,
+      "p50Us": 176.59999999887077,
+      "p95Us": 270.40000000124564,
+      "p99Us": 380.4000000018277,
+      "operationsPerSecond": 6278.626613214605
+    },
+    {
+      "name": "CPSE page decode",
+      "iterations": 2000,
+      "p50Us": 86.60000000236323,
+      "p95Us": 132.3000000011234,
+      "p99Us": 184.79999999908614,
+      "operationsPerSecond": 13766.889391991952
+    },
+    {
+      "name": "APSE DBP page decode",
+      "iterations": 2000,
+      "p50Us": 113.00000000119326,
+      "p95Us": 173.8999999979569,
+      "p99Us": 227.2000000011758,
+      "operationsPerSecond": 8573.37717758414
+    }
+  ],
+  "limitations": [
+    "One ASCII-heavy synthetic document and one leaf page",
+    "No database, storage requests, transfer, memory, migrations, reorganization or workload qualification",
+    "No production defaults established",
+    "Runtime JIT, sequential execution and host load can affect timings"
+  ]
+}
