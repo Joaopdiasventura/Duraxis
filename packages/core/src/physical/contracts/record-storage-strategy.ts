@@ -9,6 +9,8 @@ export interface RecordWritePlan {
 }
 
 export interface RecordFieldRange {
+  readonly valueOffset?: number;
+  readonly valueLength?: number;
   readonly field: string;
   readonly offset: number;
   readonly length: number;
@@ -16,6 +18,8 @@ export interface RecordFieldRange {
 }
 
 export interface RecordProjection {
+  readonly inlineFields?: readonly { readonly field: string; readonly value: unknown }[];
+  readonly missingFields?: readonly string[];
   readonly logicalBytes: number;
   readonly recordBytes: number;
   readonly fields: readonly RecordFieldRange[];

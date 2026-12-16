@@ -18,6 +18,25 @@ import {
 } from "./binary.js";
 
 const MAX_PAGE_BYTES = 1024 * 1024;
+const NODE_SUFFIX = "/adaptive/v1/indexes/nodes/";
+
+function referencePrefix(children: readonly string[]): string | undefined {
+  const first = children[0]!;
+  const prefix = first.slice(0, -64);
+
+  if (
+    !prefix.endsWith(NODE_SUFFIX) ||
+    Buffer.byteLength(prefix.slice(0, -NODE_SUFFIX.length)) > 256 ||
+    !/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\/$/.test(prefix)
+  )
+    return undefined;
+
+  return children.every(
+    (key) => key.startsWith(prefix) && /^[A-Za-z0-9_-]{64}$/.test(key.slice(prefix.length)),
+  )
+    ? prefix
+    : undefined;
+}
 
 function payloadSize(node: BPlusTreeNode): number {
   validateNode(node);
@@ -35,7 +54,14 @@ function payloadSize(node: BPlusTreeNode): number {
         (value.length / 4) * 3 - (value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0);
       size += varintSize(length) + length;
     }
-  else for (const reference of node.children) size += stringSize(reference);
+  else {
+    const prefix = referencePrefix(node.children);
+
+    size += 1;
+
+    if (prefix) size += stringSize(prefix) + node.children.length * 48;
+    else for (const reference of node.children) size += stringSize(reference);
+  }
 
   bounded(size + 48, MAX_PAGE_BYTES);
 
@@ -65,7 +91,18 @@ export const adaptivePages: IndexPageCodec = Object.freeze({
         writer.varint(bytes.length);
         writer.bytes(bytes);
       }
-    else for (const reference of node.children) writer.string(reference);
+    else {
+      const prefix = referencePrefix(node.children);
+
+      writer.u8(prefix ? 1 : 0);
+
+      if (prefix) {
+        writer.string(prefix);
+
+        for (const key of node.children)
+          writer.bytes(Buffer.from(key.slice(prefix.length), "base64url"));
+      } else for (const reference of node.children) writer.string(reference);
+    }
 
     return frame("DBP1", writer.finish());
   },
@@ -87,7 +124,23 @@ export const adaptivePages: IndexPageCodec = Object.freeze({
     if (type === 0)
       for (let i = 0; i < count; i++)
         values.push(encodeIndexValue(reader.bytes(reader.varint(256 * 1024))));
-    else for (let i = 0; i <= count; i++) children.push(reader.string());
+    else {
+      const mode = reader.u8();
+
+      if (mode === 1) {
+        const prefix = reader.string();
+
+        for (let i = 0; i <= count; i++)
+          children.push(prefix + Buffer.from(reader.bytes(48)).toString("base64url"));
+
+        if (referencePrefix(children) !== prefix)
+          throw new Error("Invalid APSE compact reference prefix");
+      } else if (mode === 0) {
+        for (let i = 0; i <= count; i++) children.push(reader.string());
+
+        if (referencePrefix(children)) throw new Error("Noncanonical APSE page references");
+      } else throw new Error("Invalid APSE page reference encoding");
+    }
 
     reader.end();
 

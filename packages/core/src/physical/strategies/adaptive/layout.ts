@@ -26,6 +26,8 @@ export interface LayoutField {
 }
 
 export interface EntityLayout {
+  readonly recordPolicy: "compact" | "grouped" | "selective";
+  readonly groupFields: number;
   readonly entity: string;
   readonly revision: number;
   readonly allowAdditionalFields: boolean;
@@ -35,7 +37,14 @@ export interface EntityLayout {
   readonly variableSlots: number;
 }
 
-export function compileLayout(schema: CollectionDefinition, previous?: EntityLayout): EntityLayout {
+export function compileLayout(
+  schema: CollectionDefinition,
+  previous?: EntityLayout,
+  policy: EntityLayout["recordPolicy"] = previous?.recordPolicy ?? "selective",
+): EntityLayout {
+  if (!["compact", "grouped", "selective"].includes(policy))
+    throw new Error("Invalid APSE record policy");
+
   if (previous && previous.entity !== schema.name) throw new Error("APSE layout entity mismatch");
 
   const identities = new Map(previous?.identities.map((field) => [field.name, field.id]));
@@ -73,6 +82,8 @@ export function compileLayout(schema: CollectionDefinition, previous?: EntityLay
     });
 
   const layout: EntityLayout = {
+    recordPolicy: policy,
+    groupFields: policy === "compact" ? 0 : policy === "selective" ? 1 : 4,
     entity: schema.name,
     revision: bounded((previous?.revision ?? 0) + 1, 0xffffffff),
     allowAdditionalFields: schema.allowAdditionalFields === true,
@@ -88,7 +99,7 @@ export function compileLayout(schema: CollectionDefinition, previous?: EntityLay
 export function encodeLayout(layout: EntityLayout): Uint8Array {
   let size =
     stringSize(layout.entity) +
-    4 +
+    6 +
     1 +
     varintSize(layout.identities.length) +
     varintSize(layout.fields.length);
@@ -101,6 +112,8 @@ export function encodeLayout(layout: EntityLayout): Uint8Array {
 
   writer.string(layout.entity);
   writer.u32(layout.revision);
+  writer.u8(["compact", "grouped", "selective"].indexOf(layout.recordPolicy));
+  writer.u8(layout.groupFields);
   writer.u8(Number(layout.allowAdditionalFields));
   writer.varint(layout.identities.length);
 
@@ -124,8 +137,18 @@ export function decodeLayout(bytes: Uint8Array): EntityLayout {
   const reader = new BinaryReader(unframe("DBM1", bytes));
 
   const entity = reader.string(),
-    revision = reader.u32(),
-    additional = reader.u8();
+    revision = reader.u32();
+
+  const recordPolicy = (["compact", "grouped", "selective"] as const)[reader.u8()],
+    groupFields = reader.u8();
+
+  if (
+    !recordPolicy ||
+    groupFields !== (recordPolicy === "compact" ? 0 : recordPolicy === "selective" ? 1 : 4)
+  )
+    throw new Error("Invalid APSE record policy");
+
+  const additional = reader.u8();
 
   if (!entity || !revision || additional > 1) throw new Error("Invalid APSE layout header");
 
@@ -181,6 +204,8 @@ export function decodeLayout(bytes: Uint8Array): EntityLayout {
   reader.end();
 
   const layout = Object.freeze({
+    recordPolicy,
+    groupFields,
     entity,
     revision,
     allowAdditionalFields: additional === 1,
@@ -209,12 +234,15 @@ export function layoutIdentity(layout: EntityLayout): string {
 export class LayoutSnapshot {
   private readonly layouts: ReadonlyMap<string, EntityLayout>;
 
-  public constructor(layouts: readonly EntityLayout[], maxLayouts = 1024) {
+  public constructor(layouts: readonly EntityLayout[], maxLayouts = Number.MAX_SAFE_INTEGER) {
+    bounded(maxLayouts, Number.MAX_SAFE_INTEGER);
     bounded(layouts.length, maxLayouts);
 
     this.layouts = new Map(
       layouts.map((layout) => {
-        const immutable = decodeLayout(encodeLayout(layout));
+        const immutable = immutableLayouts.has(layout)
+          ? layout
+          : decodeLayout(encodeLayout(layout));
         return [layoutIdentity(immutable), immutable];
       }),
     );

@@ -37,7 +37,7 @@ describe("APSE bounded binary foundation", () => {
     expect(Buffer.from(adaptivePages.encode({ type: "leaf", keys: [], values: [] }))).toEqual(page);
     expect(adaptivePages.decode(page)).toEqual({ type: "leaf", keys: [], values: [] });
     const layout = Buffer.from(
-      "44424d31010000003a0000000a00000000017801000000000000714c39b14d589a7d8f6a8d52a5f2853e2d7f0b14c970ec81118ed8fdd12b96ec",
+      "44424d31010000003c0000000c0000000001780100000002010000004ee143e22341450fd61697bc33d858180830af7557320b22163d3eb839e3bbb5",
       "hex",
     );
     expect(

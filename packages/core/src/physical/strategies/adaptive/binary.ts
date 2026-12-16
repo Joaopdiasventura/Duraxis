@@ -6,6 +6,27 @@ export const MAX_BINARY_DEPTH = 64;
 const loneSurrogate = /[\uD800-\uDFFF]/u;
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
+// DBM supplies the field type and DBF supplies the byte length, so known string
+// fields need neither a JSON value tag nor a repeated string length.
+export function encodeText(value: string): Uint8Array {
+  const wide = loneSurrogate.test(value),
+    size = bounded(1 + (wide ? value.length * 2 : Buffer.byteLength(value)));
+  const bytes = Buffer.allocUnsafe(size);
+  bytes[0] = wide ? 1 : 0;
+  bytes.write(value, 1, wide ? "utf16le" : "utf8");
+  return bytes;
+}
+export function decodeText(bytes: Uint8Array): string {
+  if (!bytes.length) throw new Error("Missing APSE text encoding");
+  if (bytes[0] === 0) return utf8.decode(bytes.subarray(1));
+  if (bytes[0] !== 1 || (bytes.length - 1) % 2) throw new Error("Invalid APSE text encoding");
+  const text = Buffer.from(bytes.buffer, bytes.byteOffset + 1, bytes.length - 1).toString(
+    "utf16le",
+  );
+  if (!loneSurrogate.test(text)) throw new Error("Noncanonical APSE text encoding");
+  return text;
+}
+
 export function digest(bytes: Uint8Array): Uint8Array {
   return createHash("sha256").update(bytes).digest();
 }
@@ -222,7 +243,9 @@ export function stringSize(value: string): number {
   return bounded(1 + varintSize(loneSurrogate.test(value) ? value.length : size) + size);
 }
 
-export function frame(identity: "DBM1" | "DBP1", payload: Uint8Array): Uint8Array {
+export type BinaryFamily =
+  "DBM1" | "DBP1" | "DBH1" | "DBC1" | "DBS1" | "DBL1" | "DBE1" | "DBO1" | "DBI1" | "DBQ1" | "DBT1";
+export function frame(identity: BinaryFamily, payload: Uint8Array): Uint8Array {
   const writer = new BinaryWriter(bounded(payload.length + 48));
 
   writer.bytes(Buffer.from(identity, "ascii"));
@@ -236,7 +259,7 @@ export function frame(identity: "DBM1" | "DBP1", payload: Uint8Array): Uint8Arra
   return writer.finish();
 }
 
-export function unframe(identity: "DBM1" | "DBP1", bytes: Uint8Array): Uint8Array {
+export function unframe(identity: BinaryFamily, bytes: Uint8Array): Uint8Array {
   const reader = new BinaryReader(bytes);
 
   if (

@@ -94,7 +94,8 @@ export class ImmutableSnapshotCache {
         if (object) keys.physical.references.verifyObject(key, value.data);
         else {
           keys.physical.references.validateIndexNodeKey(key);
-          assertDigest(value.data, key.slice(-64));
+
+          assertDigest(value.data, keys.physical.references.nodeDigest(key));
         }
 
         const size = key.length * 2 + 128 + value.data.byteLength;

@@ -1,127 +1,259 @@
-// Codec microbenchmark only. This does not measure a composed APSE database.
-import { createServer } from "vite";
-import { writeFileSync, readFileSync } from "node:fs";
+// Bundled codec microbenchmark. No database or driver performance claims.
+import { build } from "vite";
+import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { cpus } from "node:os";
-
-const server = await createServer({
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+const directory = resolve(".cache/apse-benchmark");
+mkdirSync(directory, { recursive: true });
+const bundle = await build({
   configFile: false,
-  server: { middlewareMode: true },
-  appType: "custom",
+  logLevel: "error",
+  build: {
+    write: false,
+    minify: false,
+    target: "node24",
+    lib: { entry: "scripts/apse-benchmark-entry.ts", formats: ["es"] },
+    rollupOptions: { external: (id) => id.startsWith("node:") },
+  },
 });
-try {
-  const { compileLayout, LayoutSnapshot } = await server.ssrLoadModule(
-    "/packages/core/src/physical/strategies/adaptive/layout.ts",
-  );
-  const { encodeBinaryRecord, decodeBinaryRecord } = await server.ssrLoadModule(
-    "/packages/core/src/physical/strategies/adaptive/records.ts",
-  );
-  const { adaptivePages } = await server.ssrLoadModule(
-    "/packages/core/src/physical/strategies/adaptive/pages.ts",
-  );
-  const { encodeNode, decodeNode } = await server.ssrLoadModule(
-    "/packages/core/src/physical/strategies/classic/indexes/page-codec.ts",
-  );
-  const schema = {
-    name: "items",
-    fields: {
-      id: { type: "string", primary: true },
-      count: { type: "number" },
-      active: { type: "boolean" },
-      text: { type: "string" },
-      data: { type: "json" },
-    },
-    indexes: [],
-  };
-  const layout = compileLayout(schema),
-    snapshot = new LayoutSnapshot([layout]);
-  const document = {
-    id: "item-0001",
-    count: 15,
-    active: true,
-    text: "ASCII workload text ".repeat(100),
-    data: { category: "a", tags: ["x", "y"] },
-  };
-  const classic = Buffer.from(JSON.stringify(document)),
-    adaptive = encodeBinaryRecord(layout, document);
-  const node = {
-    type: "leaf",
-    keys: Array.from({ length: 32 }, (_, i) => i.toString(16).padStart(8, "0")),
-    values: Array.from({ length: 32 }, () =>
-      Buffer.from("index value".repeat(6)).toString("base64"),
-    ),
-  };
-  const classicPage = encodeNode(node),
-    adaptivePage = adaptivePages.encode(node);
-  const iterations = 2000;
-  let sink;
-  function measure(name, operation) {
-    for (let i = 0; i < 200; i++) sink = operation();
-    const samples = [];
-    const started = performance.now();
-    for (let i = 0; i < iterations; i++) {
-      const start = performance.now();
-      sink = operation();
-      samples.push((performance.now() - start) * 1000);
-    }
-    const elapsed = performance.now() - started;
-    samples.sort((a, b) => a - b);
-    return {
-      name,
-      iterations,
-      p50Us: samples[Math.floor(iterations * 0.5)],
-      p95Us: samples[Math.floor(iterations * 0.95)],
-      p99Us: samples[Math.floor(iterations * 0.99)],
-      operationsPerSecond: iterations / (elapsed / 1000),
-    };
+const entry = resolve(directory, "entry.mjs");
+const outputs = Array.isArray(bundle) ? bundle.flatMap((result) => result.output) : bundle.output;
+writeFileSync(entry, outputs.find((output) => output.type === "chunk" && output.isEntry).code);
+const {
+  compileLayout,
+  LayoutSnapshot,
+  encodeBinaryRecord,
+  decodeBinaryRecord,
+  binaryRecordProjection,
+  adaptivePages,
+  encodeSegmentedRecord,
+  decodeSegmentedRecord,
+  encodeNode,
+  decodeNode,
+  validateNode,
+} = await import(pathToFileURL(entry).href);
+const hash = (bytes) => createHash("sha256").update(bytes).digest();
+const verify = (bytes, expected) => {
+  if (!hash(bytes).equals(expected)) throw Error("Integrity failure");
+};
+const iterations = Number(process.env.APSE_BENCH_ITERATIONS ?? 1000);
+if (!Number.isSafeInteger(iterations) || iterations < 100 || iterations > 100000)
+  throw Error("Invalid benchmark iterations");
+let sink;
+function measure(name, operation) {
+  for (let i = 0; i < 100; i++) sink = operation();
+  const samples = [],
+    start = performance.now();
+  const cpu = process.cpuUsage();
+  for (let i = 0; i < iterations; i++) {
+    const before = performance.now();
+    sink = operation();
+    samples.push((performance.now() - before) * 1000);
   }
-  const results = [
-    measure("CPSE JSON record encode", () => Buffer.from(JSON.stringify(document))),
-    measure("APSE DBF record encode including layout identity and integrity", () =>
-      encodeBinaryRecord(layout, document),
-    ),
-    measure("CPSE JSON record decode", () => JSON.parse(classic.toString("utf8"))),
-    measure("APSE DBF record decode including snapshot resolution and integrity", () =>
-      decodeBinaryRecord(adaptive.bytes, adaptive.reference, snapshot),
-    ),
-    measure("CPSE page encode", () => encodeNode(node)),
-    measure("APSE DBP page encode", () => adaptivePages.encode(node)),
-    measure("CPSE page decode", () => decodeNode(classicPage)),
-    measure("APSE DBP page decode", () => adaptivePages.decode(adaptivePage)),
-  ];
-  const report = {
-    sources: Object.fromEntries(
-      ["binary", "values", "layout", "records", "pages"].map((name) => {
-        const path = `packages/core/src/physical/strategies/adaptive/${name}.ts`;
-        return [path, createHash("sha256").update(readFileSync(path)).digest("hex")];
-      }),
-    ),
-    measuredAt: new Date().toISOString(),
-    node: process.version,
-    platform: process.platform,
-    architecture: process.arch,
-    cpu: cpus()[0]?.model,
-    methodology:
-      "Single-process Vite SSR module microbenchmark, 200 warmup and 2000 timed operations each; performance.now wall time; no driver I/O. CPSE record operations exclude outer reference integrity while DBF includes integrity and layout work. These costs differ and are labeled. No database latency, billing or end-to-end throughput claims.",
-    bytes: {
-      classicRecord: classic.length,
-      adaptiveRecord: adaptive.bytes.length,
-      classicPage: classicPage.length,
-      adaptivePage: adaptivePage.length,
-    },
-    results,
-    limitations: [
-      "One ASCII-heavy synthetic document and one leaf page",
-      "No database, storage requests, transfer, memory, migrations, reorganization or workload qualification",
-      "No production defaults established",
-      "Runtime JIT, sequential execution and host load can affect timings",
-    ],
+  const elapsed = performance.now() - start,
+    used = process.cpuUsage(cpu);
+  samples.sort((a, b) => a - b);
+  return {
+    name,
+    iterations,
+    p50Us: samples[Math.floor(iterations * 0.5)],
+    p95Us: samples[Math.floor(iterations * 0.95)],
+    p99Us: samples[Math.floor(iterations * 0.99)],
+    operationsPerSecond: iterations / (elapsed / 1000),
+    cpuUsPerOperation: (used.user + used.system) / iterations,
   };
-  if (!sink) throw Error("Missing benchmark result");
-  const output = process.argv[2];
-  if (output) writeFileSync(output, JSON.stringify(report, null, 2) + "\n");
-  console.log(JSON.stringify(report, null, 2));
-} finally {
-  await server.close();
 }
+const schema = {
+  name: "items",
+  fields: {
+    id: { type: "string", primary: true },
+    count: { type: "number", nullable: true },
+    active: { type: "boolean" },
+    text: { type: "string", nullable: true },
+    data: { type: "json" },
+  },
+  indexes: [],
+};
+const workloads = [
+  {
+    name: "ascii",
+    document: {
+      id: "item-0001",
+      count: 15,
+      active: true,
+      text: "ASCII workload text ".repeat(100),
+      data: { category: "a", tags: ["x", "y"] },
+    },
+  },
+  { name: "sparse", document: { id: "item-0001", count: null, text: null } },
+  {
+    name: "unicode",
+    document: {
+      id: "é😀",
+      count: -0,
+      active: false,
+      text: "é😀\ud800".repeat(100),
+      data: [null, true, 1e30],
+    },
+  },
+  {
+    name: "wide-projection",
+    document: {
+      id: "a",
+      count: 7,
+      active: true,
+      text: "x".repeat(65536),
+      data: { nested: [1, 2, 3] },
+    },
+  },
+];
+const results = [];
+for (const workload of workloads) {
+  const json = Buffer.from(JSON.stringify(workload.document)),
+    segmented = encodeSegmentedRecord(json);
+  const jsonHash = hash(json),
+    segmentedHash = hash(segmented);
+  const codecs = [
+    {
+      name: "CPSE JSON",
+      bytes: json.length,
+      metadataBytes: 0,
+      encode: () => {
+        const bytes = Buffer.from(JSON.stringify(workload.document));
+        return { bytes, digest: hash(bytes) };
+      },
+      decode: () => {
+        verify(json, jsonHash);
+        return JSON.parse(json.toString("utf8"));
+      },
+    },
+    {
+      name: "CPSE segmented",
+      bytes: segmented.length,
+      metadataBytes: new DataView(segmented.buffer, segmented.byteOffset).getUint32(8, false),
+      encode: () => {
+        const bytes = encodeSegmentedRecord(Buffer.from(JSON.stringify(workload.document)));
+        return { bytes, digest: hash(bytes) };
+      },
+      decode: () => {
+        verify(segmented, segmentedHash);
+        return decodeSegmentedRecord(segmented);
+      },
+    },
+  ];
+  for (const policy of ["compact", "grouped", "selective"]) {
+    const layout = compileLayout(schema, undefined, policy),
+      snapshot = new LayoutSnapshot([layout]);
+    const record = encodeBinaryRecord(layout, workload.document),
+      plan = binaryRecordProjection(record.reference, snapshot);
+    let projection;
+    if (plan) {
+      const metadata = plan.decodeMetadata({
+        offset: 0,
+        data: record.bytes.subarray(0, plan.range.length),
+        objectSize: record.bytes.length,
+        version: "benchmark",
+        physicalBytesRead: plan.range.length,
+      });
+      const ranges = [
+        ...new Map(
+          metadata.fields
+            .filter((field) => ["id", "count"].includes(field.field))
+            .map((field) => [`${field.offset}:${field.length}`, field]),
+        ).values(),
+      ];
+      projection = {
+        requestsBeforeCoalescing: 1 + ranges.length,
+        bytesBeforeCoalescing:
+          plan.range.length + ranges.reduce((sum, field) => sum + field.length, 0),
+      };
+    }
+    codecs.push({
+      name: `APSE ${policy}`,
+      bytes: record.bytes.length,
+      metadataBytes: record.reference.metadataBytes,
+      projection,
+      encode: () => encodeBinaryRecord(layout, workload.document),
+      decode: () => decodeBinaryRecord(record.bytes, record.reference, snapshot),
+    });
+  }
+  results.push({
+    workload: workload.name,
+    codecs: codecs.map((codec) => ({
+      name: codec.name,
+      bytes: codec.bytes,
+      metadataBytes: codec.metadataBytes,
+      ...(codec.projection ? { projection: codec.projection } : {}),
+      encode: measure(`${codec.name} encode`, codec.encode),
+      decode: measure(`${codec.name} decode`, codec.decode),
+    })),
+  });
+}
+const node = {
+  type: "leaf",
+  keys: Array.from({ length: 32 }, (_, i) => i.toString(16).padStart(8, "0")),
+  values: Array.from({ length: 32 }, () => Buffer.from("index value".repeat(6)).toString("base64")),
+};
+const classicPage = encodeNode(node),
+  binaryPage = adaptivePages.encode(node),
+  classicHash = hash(classicPage),
+  binaryHash = hash(binaryPage);
+const pages = {
+  bytes: { classic: classicPage.length, adaptive: binaryPage.length },
+  measurements: [
+    measure("CPSE page encode plus reference digest", () => {
+      const bytes = encodeNode(node);
+      return hash(bytes);
+    }),
+    measure("APSE page encode plus reference digest", () => {
+      const bytes = adaptivePages.encode(node);
+      return hash(bytes);
+    }),
+    measure("CPSE page verified decode", () => {
+      verify(classicPage, classicHash);
+      return decodeNode(classicPage);
+    }),
+    measure("APSE page verified decode", () => {
+      verify(binaryPage, binaryHash);
+      return adaptivePages.decode(binaryPage);
+    }),
+    measure("shared node validation", () => {
+      validateNode(node);
+      return true;
+    }),
+    measure("32 hexadecimal key conversions", () =>
+      node.keys.map((key) => Buffer.from(key, "hex").toString("hex")),
+    ),
+    measure("32 Base64 value conversions", () =>
+      node.values.map((value) => Buffer.from(value, "base64").toString("base64")),
+    ),
+    measure("one binary-page SHA256", () => hash(binaryPage)),
+  ],
+};
+const report = {
+  measuredAt: new Date().toISOString(),
+  node: process.version,
+  platform: process.platform,
+  cpu: cpus()[0]?.model,
+  sources: Object.fromEntries(
+    ["binary", "values", "layout", "records", "pages", "references"].map((name) => {
+      const path = `packages/core/src/physical/strategies/adaptive/${name}.ts`;
+      return [path, hash(readFileSync(path)).toString("hex")];
+    }),
+  ),
+  methodology:
+    "Bundled, unminified Node ESM codecs; 100 warmup operations then timed operations. Every encode includes a trusted complete-object SHA256; every complete decode verifies that digest. Segmented/APSE projections additionally authenticate directories and segments/groups. APSE includes schema checks and exact logical-byte accounting. No I/O or database operations. Projection bytes/requests are codec plans, not measured driver traffic. CPU process usage and latency distributions are descriptive single-host measurements.",
+  results,
+  pages,
+  limitations: [
+    "No database, Memory/Disk/S3 driver I/O, memory allocation profiling, maintenance or currency measurements",
+    "Whole-record integrity is equivalent; APSE and segmented codecs additionally validate their internal integrity structures",
+    "Sequential execution, host load and JIT affect timings; no production defaults established",
+  ],
+};
+if (!sink) throw Error("Missing benchmark result");
+if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(report, null, 2) + "\n");
+console.log(JSON.stringify(report, null, 2));

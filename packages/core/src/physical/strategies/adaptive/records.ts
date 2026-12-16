@@ -1,6 +1,8 @@
-import { types } from "node:util";
 import type { DocumentRecord } from "../../../catalog/collection-schema-model.js";
-import type { RecordProjectionRead } from "../../contracts/record-storage-strategy.js";
+import type {
+  RecordProjectionRead,
+  RecordFieldRange,
+} from "../../contracts/record-storage-strategy.js";
 import {
   BinaryReader,
   BinaryWriter,
@@ -8,35 +10,39 @@ import {
   bounded,
   digest,
   MAX_BINARY_ITEMS,
+  varintSize,
+  encodeText,
+  decodeText,
 } from "./binary.js";
 import { type EntityLayout, type LayoutField, LayoutSnapshot, layoutIdentity } from "./layout.js";
 import { decodeValue, encodeValue, logicalValueBytes, type ValueDecodeBudget } from "./values.js";
 
-const HEADER_BYTES = 68,
-  ENTRY_BYTES = 40,
+const HEADER_BYTES = 52,
   MAX_METADATA_BYTES = 256 * 1024;
-
-const EMPTY_DIGEST = new Uint8Array(32);
-
 export interface BinaryRecordReference {
   readonly layout: string;
   readonly recordBytes: number;
   readonly metadataBytes: number;
-  readonly metadataDigest: string;
+  readonly metadataDigest?: string;
   readonly recordDigest: string;
 }
-
 interface Entry {
-  readonly offset: number;
-  readonly length: number;
-  readonly digest: Uint8Array;
+  offset: number;
+  length: number;
+  field?: number;
 }
-
+interface Group {
+  offset: number;
+  length: number;
+  entries: readonly Entry[];
+  digest?: Uint8Array;
+}
 interface Directory {
-  readonly layout: EntityLayout;
-  readonly logicalBytes: number;
-  readonly states: readonly number[];
-  readonly entries: readonly Entry[];
+  layout: EntityLayout;
+  logicalBytes: number;
+  states: readonly number[];
+  entries: readonly Entry[];
+  groups: readonly Group[];
 }
 
 function fromDigest(value: string): Uint8Array {
@@ -48,45 +54,35 @@ function hex(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString("hex");
 }
 
-function fixedWidth(field: LayoutField): number {
+function width(field: LayoutField): number {
   return field.type === "number" ? 8 : field.type === "boolean" ? 1 : 0;
 }
 
 function encodeField(field: LayoutField, value: unknown): Uint8Array {
-  if (field.type === "number") {
-    if (typeof value !== "number") throw new Error("APSE field type mismatch");
-
-    const w = new BinaryWriter(8);
-
-    w.f64(value);
-
-    return w.finish();
-  }
-
-  if (field.type === "boolean") {
-    if (typeof value !== "boolean") throw new Error("APSE field type mismatch");
-    return Uint8Array.of(Number(value));
-  }
-
   if ((field.type === "string" || field.type === "date") && typeof value !== "string")
     throw new Error("APSE requires normalized string/date fields");
 
-  return encodeValue(value);
+  return field.type === "string" || field.type === "date"
+    ? encodeText(value as string)
+    : encodeValue(value);
 }
 
 function decodeField(field: LayoutField, bytes: Uint8Array, budget?: ValueDecodeBudget): unknown {
-  if (budget && fixedWidth(field)) bounded(--budget.remaining, MAX_BINARY_ITEMS);
+  if (budget && width(field)) bounded(--budget.remaining, MAX_BINARY_ITEMS);
 
   const reader = new BinaryReader(bytes);
 
   if (field.type === "number") {
     const value = reader.f64();
+
     reader.end();
+
     return value;
   }
 
   if (field.type === "boolean") {
     const value = reader.u8();
+
     reader.end();
 
     if (value > 1) throw new Error("Invalid APSE boolean");
@@ -94,12 +90,35 @@ function decodeField(field: LayoutField, bytes: Uint8Array, budget?: ValueDecode
     return value === 1;
   }
 
+  if (field.type === "string" || field.type === "date") {
+    if (budget) bounded(--budget.remaining, MAX_BINARY_ITEMS);
+    return decodeText(bytes);
+  }
+
   const value = decodeValue(bytes, budget);
 
-  if ((field.type === "string" || field.type === "date") && typeof value !== "string")
-    throw new Error("Invalid APSE string/date field");
-
   return value;
+}
+
+function groupsFor(layout: EntityLayout, entries: readonly Entry[]): Group[] {
+  if (!layout.groupFields) return [];
+
+  const sorted = entries.filter((entry) => entry.length > 0).sort((a, b) => a.offset - b.offset);
+  const groups: Group[] = [];
+
+  for (let i = 0; i < sorted.length; i += layout.groupFields) {
+    const chunk = sorted.slice(i, i + layout.groupFields),
+      first = chunk[0]!,
+      last = chunk.at(-1)!;
+
+    groups.push({
+      offset: first.offset,
+      length: last.offset + last.length - first.offset,
+      entries: chunk,
+    });
+  }
+
+  return groups;
 }
 
 export function encodeBinaryRecord(
@@ -108,27 +127,15 @@ export function encodeBinaryRecord(
 ): { readonly bytes: Uint8Array; readonly reference: BinaryRecordReference } {
   const logicalBytes = logicalValueBytes(document);
 
-  if (
-    !document ||
-    types.isProxy(document) ||
-    (Object.getPrototypeOf(document) !== Object.prototype &&
-      Object.getPrototypeOf(document) !== null) ||
-    Object.getOwnPropertySymbols(document).length
-  )
+  if (!document || Array.isArray(document) || typeof document !== "object")
     throw new Error("Invalid APSE document");
 
-  const keys = Object.keys(document);
+  const known = new Set(layout.fields.map((field) => field.name)),
+    extras: DocumentRecord = {};
 
-  bounded(keys.length, 4096);
+  bounded(Object.keys(document).length, 4096);
 
-  for (const key of keys)
-    if (!("value" in Object.getOwnPropertyDescriptor(document, key)!))
-      throw new Error("APSE document accessor");
-
-  const known = new Set(layout.fields.map((field) => field.name));
-  const extras: DocumentRecord = {};
-
-  for (const name of keys)
+  for (const name of Object.keys(document))
     if (!known.has(name)) {
       if (!layout.allowAdditionalFields) throw new Error("APSE additional field is not allowed");
       Object.defineProperty(extras, name, { value: document[name], enumerable: true });
@@ -140,90 +147,111 @@ export function encodeBinaryRecord(
 
   const payloads = layout.fields.map((field, i) => {
     if (states[i] === 1 && !field.nullable) throw new Error("APSE nonnullable field");
-    return states[i] === 2 ? encodeField(field, document[field.name]) : new Uint8Array();
+    if (states[i] !== 2) return undefined;
+
+    if (width(field)) {
+      if (typeof document[field.name] !== field.type) throw new Error("APSE field type mismatch");
+      return undefined;
+    }
+
+    return encodeField(field, document[field.name]);
   });
 
-  const additional = encodeValue(extras);
+  const additional = Object.keys(extras).length ? encodeValue(extras) : undefined;
 
+  let lengthsBytes = additional ? varintSize(additional.length) : 0;
+  let payloadBytes = layout.fixedBytes;
+
+  const relative: Entry[] = layout.fields.map((field, i) => {
+    const length = states[i] === 2 ? width(field) || payloads[i]!.length : 0;
+
+    if (width(field)) return { offset: field.fixedOffset!, length, field: i };
+
+    const offset = payloadBytes;
+
+    if (length) {
+      lengthsBytes += varintSize(length);
+      payloadBytes = bounded(payloadBytes + length);
+    }
+
+    return { offset, length, field: i };
+  });
+
+  if (additional) {
+    relative.push({ offset: payloadBytes, length: additional.length });
+    payloadBytes = bounded(payloadBytes + additional.length);
+  }
+
+  const groups = groupsFor(layout, relative);
   const metadataBytes = bounded(
-    HEADER_BYTES + Math.ceil(layout.fields.length / 4) + ENTRY_BYTES * (layout.fields.length + 1),
+    HEADER_BYTES + Math.ceil(states.length / 4) + lengthsBytes + groups.length * 32,
     MAX_METADATA_BYTES,
   );
 
-  const fixed = new Uint8Array(layout.fixedBytes);
-  const entries: Entry[] = [];
+  const recordBytes = bounded(metadataBytes + payloadBytes),
+    identity = layoutIdentity(layout);
 
-  let offset = metadataBytes + fixed.length;
+  const bytes = new Uint8Array(recordBytes);
+  const view = new DataView(bytes.buffer);
 
-  for (let i = 0; i < layout.fields.length; i++) {
-    const field = layout.fields[i]!,
-      payload = payloads[i]!;
+  for (const entry of relative) {
+    if (entry.field !== undefined && entry.length && width(layout.fields[entry.field]!)) {
+      const field = layout.fields[entry.field]!,
+        value = document[field.name];
 
-    if (states[i] !== 2) entries.push({ offset: 0, length: 0, digest: EMPTY_DIGEST });
-    else if (fixedWidth(field)) {
-      fixed.set(payload, field.fixedOffset!);
-      entries.push({
-        offset: metadataBytes + field.fixedOffset!,
-        length: payload.length,
-        digest: digest(payload),
-      });
-    } else {
-      entries.push({ offset, length: payload.length, digest: digest(payload) });
-      offset = bounded(offset + payload.length);
+      if (field.type === "number")
+        view.setFloat64(metadataBytes + entry.offset, value as number, true);
+      else bytes[metadataBytes + entry.offset] = Number(value);
+
+      continue;
     }
+
+    const data = entry.field === undefined ? additional : payloads[entry.field];
+
+    if (data) bytes.set(data, metadataBytes + entry.offset);
   }
 
-  entries.push({ offset, length: additional.length, digest: digest(additional) });
-
-  const recordBytes = bounded(offset + additional.length);
   const metadata = new BinaryWriter(metadataBytes);
 
   metadata.bytes(Buffer.from("DBF1"));
   metadata.u16(1);
-  metadata.u16(0);
+  metadata.u16(Number(Boolean(additional)));
   metadata.u32(recordBytes);
   metadata.u32(metadataBytes);
-
-  metadata.bytes(fromDigest(layoutIdentity(layout)));
-
-  metadata.u32(layout.revision);
-  metadata.u32(layout.fields.length);
-  metadata.u32(layout.fixedBytes);
-  metadata.u32(layout.variableSlots);
+  metadata.bytes(fromDigest(identity));
   metadata.u32(logicalBytes);
 
   for (let i = 0; i < states.length; i += 4) {
     let byte = 0;
+
     for (let j = 0; j < 4; j++) byte |= (states[i + j] ?? 0) << (j * 2);
+
     metadata.u8(byte);
   }
 
-  for (const entry of entries) {
-    metadata.u32(entry.offset);
-    metadata.u32(entry.length);
-    metadata.bytes(entry.digest);
-  }
-
-  const directory = metadata.finish();
-  const writer = new BinaryWriter(recordBytes);
-
-  writer.bytes(directory);
-  writer.bytes(fixed);
-
   for (let i = 0; i < layout.fields.length; i++)
-    if (!fixedWidth(layout.fields[i]!)) writer.bytes(payloads[i]!);
+    if (!width(layout.fields[i]!) && states[i] === 2) metadata.varint(payloads[i]!.length);
 
-  writer.bytes(additional);
+  if (additional) metadata.varint(additional.length);
 
-  const bytes = writer.finish();
+  for (const group of groups)
+    metadata.bytes(
+      digest(
+        bytes.subarray(metadataBytes + group.offset, metadataBytes + group.offset + group.length),
+      ),
+    );
+
+  bytes.set(metadata.finish());
 
   return {
     bytes,
     reference: Object.freeze({
-      layout: layoutIdentity(layout),
+      layout: identity,
       recordBytes,
       metadataBytes,
-      metadataDigest: hex(digest(directory)),
+      ...(layout.groupFields
+        ? { metadataDigest: hex(digest(bytes.subarray(0, metadataBytes))) }
+        : {}),
       recordDigest: hex(digest(bytes)),
     }),
   };
@@ -237,25 +265,34 @@ function directory(
   bounded(reference.recordBytes);
   bounded(reference.metadataBytes, MAX_METADATA_BYTES);
 
-  if (reference.metadataBytes > reference.recordBytes || bytes.length !== reference.metadataBytes)
+  if (
+    reference.metadataBytes < HEADER_BYTES ||
+    reference.metadataBytes > reference.recordBytes ||
+    bytes.length !== reference.metadataBytes
+  )
     throw new Error("Invalid APSE directory length");
 
-  authenticate(bytes, fromDigest(reference.metadataDigest));
+  const layout = snapshot.resolve(reference.layout);
 
-  const layout = snapshot.resolve(reference.layout),
-    reader = new BinaryReader(bytes, MAX_METADATA_BYTES);
+  if (layout.groupFields) {
+    if (!reference.metadataDigest) throw new Error("Missing APSE metadata digest");
+    authenticate(bytes, fromDigest(reference.metadataDigest));
+  } else if (reference.metadataDigest !== undefined)
+    throw new Error("Unexpected APSE compact metadata digest");
+
+  const reader = new BinaryReader(bytes, MAX_METADATA_BYTES);
+
+  if (!Buffer.from(reader.bytes(4)).equals(Buffer.from("DBF1")) || reader.u16() !== 1)
+    throw new Error("Invalid APSE record identity/version");
+
+  const flags = reader.u16();
 
   if (
-    !Buffer.from(reader.bytes(4)).equals(Buffer.from("DBF1")) ||
-    reader.u16() !== 1 ||
-    reader.u16() !== 0 ||
+    flags > 1 ||
+    (flags && !layout.allowAdditionalFields) ||
     reader.u32() !== reference.recordBytes ||
     reader.u32() !== reference.metadataBytes ||
-    hex(reader.bytes(32)) !== reference.layout ||
-    reader.u32() !== layout.revision ||
-    reader.u32() !== layout.fields.length ||
-    reader.u32() !== layout.fixedBytes ||
-    reader.u32() !== layout.variableSlots
+    hex(reader.bytes(32)) !== reference.layout
   )
     throw new Error("Invalid APSE record header/layout");
 
@@ -282,38 +319,51 @@ function directory(
     }
   }
 
-  const entries: Entry[] = [];
   let nextVariable = bounded(reference.metadataBytes + layout.fixedBytes);
 
-  for (let i = 0; i <= layout.fields.length; i++) {
-    const offset = reader.u32(),
-      length = reader.u32(),
-      hash = reader.bytes(32);
+  const entries: Entry[] = layout.fields.map((field, i) => {
+    if (states[i] !== 2)
+      return {
+        offset: width(field) ? reference.metadataBytes + field.fixedOffset! : nextVariable,
+        length: 0,
+        field: i,
+      };
 
-    if (length > reference.recordBytes || offset > reference.recordBytes - length)
-      throw new Error("APSE field range overflow");
+    if (width(field))
+      return {
+        offset: reference.metadataBytes + field.fixedOffset!,
+        length: width(field),
+        field: i,
+      };
 
-    const field = layout.fields[i];
+    const length = reader.varint(reference.recordBytes),
+      offset = nextVariable;
 
-    if (field && states[i] !== 2) {
-      if (offset || length || hash.some((byte) => byte !== 0))
-        throw new Error("Invalid APSE absent field directory");
-    } else if (field && fixedWidth(field)) {
-      if (offset !== reference.metadataBytes + field.fixedOffset! || length !== fixedWidth(field))
-        throw new Error("Invalid APSE fixed field range");
-    } else {
-      if (offset !== nextVariable || !length) throw new Error("Invalid APSE variable field range");
-      nextVariable += length;
-    }
+    if (!length) throw new Error("Invalid APSE variable field length");
 
-    entries.push({ offset, length, digest: hash.slice() });
+    nextVariable = bounded(nextVariable + length);
+
+    return { offset, length, field: i };
+  });
+
+  if (flags) {
+    const length = reader.varint(reference.recordBytes);
+
+    if (!length) throw new Error("Invalid APSE additional field length");
+
+    entries.push({ offset: nextVariable, length });
+    nextVariable = bounded(nextVariable + length);
   }
 
   if (nextVariable !== reference.recordBytes) throw new Error("Invalid APSE payload coverage");
 
+  const groups = groupsFor(layout, entries);
+
+  for (const group of groups) group.digest = reader.bytes(32).slice();
+
   reader.end();
 
-  return { layout, logicalBytes, states, entries };
+  return { layout, logicalBytes, states, entries, groups };
 }
 
 export function decodeBinaryRecord(
@@ -322,7 +372,6 @@ export function decodeBinaryRecord(
   snapshot: LayoutSnapshot,
 ): DocumentRecord {
   bounded(bytes.length);
-
   if (bytes.length !== reference.recordBytes) throw new Error("APSE record length mismatch");
 
   authenticate(bytes, fromDigest(reference.recordDigest));
@@ -332,70 +381,64 @@ export function decodeBinaryRecord(
 
   const budget = { remaining: MAX_BINARY_ITEMS };
 
+  for (const group of parsed.groups)
+    authenticate(bytes.subarray(group.offset, group.offset + group.length), group.digest!);
+
   for (let i = 0; i < parsed.layout.fields.length; i++) {
     const field = parsed.layout.fields[i]!,
       entry = parsed.entries[i]!,
       state = parsed.states[i];
 
-    if (state === 0 || state === 1) {
-      if (state === 1) bounded(--budget.remaining, MAX_BINARY_ITEMS);
+    if (state !== 2) {
       if (
-        fixedWidth(field) &&
-        bytes
-          .subarray(
-            reference.metadataBytes + field.fixedOffset!,
-            reference.metadataBytes + field.fixedOffset! + fixedWidth(field),
-          )
-          .some((byte) => byte !== 0)
+        width(field) &&
+        bytes.subarray(entry.offset, entry.offset + width(field)).some((byte) => byte !== 0)
       )
         throw new Error("Invalid APSE unused fixed bytes");
 
-      if (state === 1)
-        Object.defineProperty(document, field.name, {
-          value: null,
-          enumerable: true,
-          writable: true,
-          configurable: true,
-        });
+      if (state === 0) continue;
 
-      continue;
+      bounded(--budget.remaining, MAX_BINARY_ITEMS);
     }
-
-    const data = bytes.subarray(entry.offset, entry.offset + entry.length);
-
-    authenticate(data, entry.digest);
     Object.defineProperty(document, field.name, {
-      value: decodeField(field, data, budget),
+      value:
+        state === 1
+          ? null
+          : decodeField(field, bytes.subarray(entry.offset, entry.offset + entry.length), budget),
       enumerable: true,
       writable: true,
       configurable: true,
     });
   }
 
-  const entry = parsed.entries.at(-1)!,
-    data = bytes.subarray(entry.offset, entry.offset + entry.length);
+  const extra = parsed.entries[parsed.layout.fields.length];
 
-  authenticate(data, entry.digest);
+  if (extra) {
+    const additional = decodeValue(
+      bytes.subarray(extra.offset, extra.offset + extra.length),
+      budget,
+    );
 
-  const additional = decodeValue(data, budget);
+    if (
+      !additional ||
+      typeof additional !== "object" ||
+      Array.isArray(additional) ||
+      !Object.keys(additional).length
+    )
+      throw new Error("Invalid APSE additional fields");
 
-  if (!additional || typeof additional !== "object" || Array.isArray(additional))
-    throw new Error("Invalid APSE additional fields");
+    const known = new Set(parsed.layout.fields.map((field) => field.name));
 
-  const known = new Set(parsed.layout.fields.map((field) => field.name));
+    for (const [name, value] of Object.entries(additional)) {
+      if (known.has(name)) throw new Error("APSE additional field collides with layout");
 
-  if (!parsed.layout.allowAdditionalFields && Object.keys(additional).length)
-    throw new Error("Invalid APSE additional fields");
-
-  for (const [name, value] of Object.entries(additional)) {
-    if (known.has(name)) throw new Error("APSE additional field collides with layout");
-
-    Object.defineProperty(document, name, {
-      value,
-      enumerable: true,
-      writable: true,
-      configurable: true,
-    });
+      Object.defineProperty(document, name, {
+        value,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    }
   }
 
   if (logicalValueBytes(document) !== parsed.logicalBytes)
@@ -407,57 +450,76 @@ export function decodeBinaryRecord(
 export function binaryRecordProjection(
   reference: BinaryRecordReference,
   snapshot: LayoutSnapshot,
-): RecordProjectionRead {
+): RecordProjectionRead | undefined {
   reference = Object.freeze({ ...reference });
+
+  const layout = snapshot.resolve(reference.layout);
+
+  if (!layout.groupFields || layout.allowAdditionalFields) return undefined;
 
   bounded(reference.recordBytes);
   bounded(reference.metadataBytes, MAX_METADATA_BYTES);
 
   fromDigest(reference.recordDigest);
-  fromDigest(reference.metadataDigest);
+  fromDigest(reference.metadataDigest ?? "");
 
   if (reference.metadataBytes < HEADER_BYTES || reference.metadataBytes > reference.recordBytes)
     throw new Error("Invalid APSE projection reference");
 
-  const layout = snapshot.resolve(reference.layout);
-
-  if (layout.allowAdditionalFields)
-    throw new Error("APSE additional-field projection requires complete record decoding");
-
   return {
     range: { offset: 0, length: reference.metadataBytes },
-    expectedDigest: reference.metadataDigest,
+    expectedDigest: reference.metadataDigest!,
     recordBytes: reference.recordBytes,
-    workingBytes: () => reference.metadataBytes * 8,
+    workingBytes: () => reference.metadataBytes * 8 + layout.fields.length * 256,
     decodeMetadata(response) {
       if (response.offset !== 0 || response.objectSize !== reference.recordBytes)
         throw new Error("Invalid APSE metadata range response");
 
       const parsed = directory(response.data, reference, snapshot);
 
+      const fields: RecordFieldRange[] = [],
+        inlineFields: { field: string; value: null }[] = [],
+        missingFields: string[] = [];
+
+      for (let i = 0; i < layout.fields.length; i++) {
+        const field = layout.fields[i]!,
+          entry = parsed.entries[i]!;
+
+        if (parsed.states[i] === 0) {
+          missingFields.push(field.name);
+          continue;
+        }
+
+        if (parsed.states[i] === 1) {
+          inlineFields.push({ field: field.name, value: null });
+          continue;
+        }
+
+        const group = parsed.groups.find((group) => group.entries.includes(entry))!;
+
+        fields.push({
+          field: field.name,
+          offset: group.offset,
+          length: group.length,
+          digest: hex(group.digest!),
+          valueOffset: entry.offset - group.offset,
+          valueLength: entry.length,
+        });
+      }
+
       return {
         logicalBytes: parsed.logicalBytes,
         recordBytes: reference.recordBytes,
-        cacheBytes: reference.metadataBytes * 8,
-        fields: parsed.layout.fields.flatMap((field, i) => {
-          const entry = parsed.entries[i]!;
-
-          return parsed.states[i] === 0
-            ? []
-            : [
-                {
-                  field: field.name,
-                  offset: entry.offset,
-                  length: entry.length,
-                  digest: parsed.states[i] === 1 ? "null" : hex(entry.digest),
-                },
-              ];
-        }),
+        cacheBytes: reference.metadataBytes * 8 + layout.fields.length * 256,
+        fields,
+        inlineFields,
+        missingFields,
       };
     },
     validateFieldResponse(response, range, version) {
       if (
         !response ||
+        !range.length ||
         response.offset !== range.offset ||
         response.data.length !== range.length ||
         response.objectSize !== reference.recordBytes ||
@@ -468,18 +530,25 @@ export function binaryRecordProjection(
       return response;
     },
     decodeField(bytes, range) {
-      if (range.digest === "null") {
-        if (bytes.length) throw new Error("Invalid APSE null range");
-        return null;
-      }
-
       const field = layout.fields.find((field) => field.name === range.field);
 
-      if (!field) throw new Error("Unknown APSE projection field");
+      if (
+        !field ||
+        range.length !== bytes.length ||
+        range.valueOffset === undefined ||
+        range.valueLength === undefined
+      )
+        throw new Error("Invalid APSE projection field");
+
+      bounded(range.valueOffset, bytes.length);
+      bounded(range.valueLength, bytes.length - range.valueOffset);
 
       authenticate(bytes, fromDigest(range.digest));
 
-      return decodeField(field, bytes);
+      return decodeField(
+        field,
+        bytes.subarray(range.valueOffset, range.valueOffset + range.valueLength),
+      );
     },
   };
 }

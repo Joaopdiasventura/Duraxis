@@ -75,6 +75,8 @@ export class RecordMaterializer {
     sizes?: readonly { readonly field: string; readonly averageBytes: number }[],
     readPlan: RecordReadPlan | undefined = undefined,
   ): Promise<DocumentRecord> {
+    context.assertActive();
+
     const complete = async (reason: string, fallback = false) => {
       context.metrics.fullDocumentReads++;
 
@@ -202,13 +204,36 @@ export class RecordMaterializer {
         throw new ResourceExhaustedError("documentBytes", context.limits.maxDocumentBytes);
 
       const wanted = new Set(fields);
-      const selected = layout.fields.filter((f) => wanted.has(f.field));
 
-      let ranges: ProjectionRange[] = selected.map((f) => ({
-        offset: f.offset,
-        length: f.length,
-        fields: [f],
-      }));
+      const unique = new Map<string, ProjectionRange>();
+
+      const selected = layout.fields
+        .filter((f) => wanted.has(f.field))
+        .sort((a, b) => a.offset - b.offset || a.length - b.length);
+
+      for (const field of selected) {
+        if (
+          !Number.isSafeInteger(field.offset) ||
+          !Number.isSafeInteger(field.length) ||
+          field.offset < 0 ||
+          field.length <= 0 ||
+          field.length > layout.recordBytes - field.offset ||
+          !/^[a-f0-9]{64}$/.test(field.digest)
+        )
+          throw new Error("Invalid physical projection range");
+
+        const key = `${field.offset}:${field.length}`;
+        const previous = unique.get(key);
+
+        if (previous) {
+          if (previous.fields[0]!.digest !== field.digest)
+            throw new Error("Inconsistent physical group digest");
+
+          unique.set(key, { ...previous, fields: [...previous.fields, field] });
+        } else unique.set(key, { offset: field.offset, length: field.length, fields: [field] });
+      }
+
+      let ranges: ProjectionRange[] = [...unique.values()];
 
       const profile = this.options.storageProfile;
 
@@ -218,6 +243,8 @@ export class RecordMaterializer {
         const previous = merged.at(-1);
 
         const gap = previous ? range.offset - previous.offset - previous.length : Infinity;
+
+        if (gap < 0) throw new Error("Overlapping physical projection ranges");
 
         if (
           previous &&
@@ -264,6 +291,25 @@ export class RecordMaterializer {
         );
 
       const result: DocumentRecord = {};
+
+      for (const field of layout.inlineFields ?? [])
+        if (wanted.has(field.field)) {
+          if (
+            selected.some((range) => range.field === field.field) ||
+            Object.hasOwn(result, field.field)
+          )
+            throw new Error("Duplicate physical projection field");
+
+          Object.defineProperty(result, field.field, {
+            value: field.value,
+            enumerable: true,
+            writable: true,
+            configurable: true,
+          });
+
+          context.metrics.fieldsDecoded++;
+        }
+
       const lease = context.resources.reserve({ workingBytes: selectedBytes * 3 + 256 });
 
       try {
@@ -274,11 +320,18 @@ export class RecordMaterializer {
             ref,
             { offset: range.offset, length: range.length },
             {
-              segments: range.fields.map((f) => ({
-                offset: f.offset - range.offset,
-                length: f.length,
-                digest: f.digest,
-              })),
+              segments: [
+                ...new Map(
+                  range.fields.map((f) => [
+                    `${f.offset}:${f.length}`,
+                    {
+                      offset: f.offset - range.offset,
+                      length: f.length,
+                      digest: f.digest,
+                    },
+                  ]),
+                ).values(),
+              ],
               expectedVersion: version,
               maxBytes: Math.min(context.limits.maxStorageReadBytes, range.length),
               signal: context.signal,
@@ -291,7 +344,10 @@ export class RecordMaterializer {
           context.metrics.projectedPhysicalBytesRead += verified.physicalBytesRead;
 
           context.metrics.coalescedBytes +=
-            range.length - range.fields.reduce((n, f) => n + f.length, 0);
+            range.length -
+            [
+              ...new Map(range.fields.map((f) => [`${f.offset}:${f.length}`, f.length])).values(),
+            ].reduce((n, length) => n + length, 0);
 
           for (const field of range.fields) {
             const offset = field.offset - range.offset;

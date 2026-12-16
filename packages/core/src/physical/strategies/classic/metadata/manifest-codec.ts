@@ -6,9 +6,14 @@ import {
   validateCollection,
   serializeDocumentJson,
   normalizeCollection,
-  indexId,
   type CollectionDefinition,
 } from "../../../../catalog/collection-schema-model.js";
+
+import {
+  TRANSACTION_ID,
+  validateManifest,
+  validateControlOwnership,
+} from "../../../../commit/metadata-validation.js";
 
 export const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
 
@@ -16,8 +21,6 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
 const json = (value: unknown) => serializeDocumentJson(value, MAX_MANIFEST_BYTES, true);
-
-const TRANSACTION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value == "object" && value != null && !Array.isArray(value);
@@ -41,46 +44,6 @@ function normalizedCatalog(
   }
 
   return sorted(normalized);
-}
-
-function validateManifest(manifest: Manifest, keys: PhysicalReferenceStrategy): void {
-  if (manifest.format !== 1) throw new Error("Invalid Duraxis manifest format");
-
-  if (manifest.transactionId != "" && !TRANSACTION_ID.test(manifest.transactionId))
-    throw new Error("Invalid manifest transaction ID");
-
-  if (manifest.transactionId == "") {
-    if (manifest.commitHead != null) throw new Error("Unexpected commit head");
-  } else {
-    if (manifest.commitHead == null) throw new Error("Missing commit head");
-
-    keys.validateCommitKey(manifest.commitHead);
-  }
-
-  if (manifest.primaryRoot != null) keys.validateIndexNodeKey(manifest.primaryRoot);
-
-  const expected = new Set<string>();
-
-  for (const [name, schema] of manifest.catalog) {
-    validateCollection(schema);
-
-    if (name != schema.name) throw new Error("Collection catalog name mismatch");
-    for (const index of schema.indexes) expected.add(indexId(name, index.name));
-  }
-
-  for (const [name, root] of manifest.indexRoots) {
-    if (!expected.has(name)) throw new Error(`Undeclared index root: ${name}`);
-
-    if (root != null) {
-      keys.validateIndexNodeKey(root);
-
-      if (manifest.primaryRoot == null)
-        throw new Error("Secondary index cannot contain data without a primary root");
-    }
-  }
-
-  for (const name of expected)
-    if (!manifest.indexRoots.has(name)) throw new Error(`Missing index root: ${name}`);
 }
 
 function payload(manifest: Manifest) {
@@ -230,24 +193,6 @@ export function decodeControlHead(
     throw new Error("Control data generation mismatch");
 
   return data as AtomicControlHead;
-}
-
-function validateControlOwnership(
-  head: { lockRoot: unknown; leaseRoot: unknown; fencingSequence: unknown; outcomeRoot: unknown },
-  keys: PhysicalReferenceStrategy,
-): void {
-  for (const root of [head.lockRoot, head.leaseRoot, head.outcomeRoot])
-    if (root !== null) {
-      if (typeof root !== "string") throw new Error("Invalid control root");
-
-      keys.validateIndexNodeKey(root);
-    }
-
-  if (
-    typeof head.fencingSequence !== "string" ||
-    !/^(0|[1-9][0-9]{0,77})$/.test(head.fencingSequence)
-  )
-    throw new Error("Invalid fencing sequence");
 }
 
 export function encodeControlHead(

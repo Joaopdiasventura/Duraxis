@@ -1,0 +1,180 @@
+import { expect, it, vi } from "vitest";
+import { MemoryStorageDriver } from "@duraxis/storage-memory";
+import { createClassicEngine } from "../physical/strategies/classic/classic-engine.js";
+import { createAdaptiveReferences } from "../physical/strategies/adaptive/references.js";
+import { compileLayout, LayoutSnapshot } from "../physical/strategies/adaptive/layout.js";
+import {
+  encodeBinaryRecord,
+  decodeBinaryRecord,
+  binaryRecordProjection,
+} from "../physical/strategies/adaptive/records.js";
+import { adaptivePages } from "../physical/strategies/adaptive/pages.js";
+import { RecordMaterializer } from "../query/context/record-materializer.js";
+import { QueryContext } from "../query/context/query-context.js";
+import { emptyManifest } from "../commit/metadata-models.js";
+import { resolveOptimizerOptions } from "../query/planner/optimizer-options.js";
+import { ImmutableSnapshotCache } from "../snapshots/snapshot-reader.js";
+import { ResourceScope } from "../resources/resource-manager.js";
+
+it.for(["selective", "grouped"] as const)(
+  "materializes %s fields through actual Memory ranges, cache and resource accounting",
+  async (policy) => {
+    const storage = new MemoryStorageDriver(),
+      keys = createClassicEngine({});
+    const layout = compileLayout(
+      {
+        name: "items",
+        fields: {
+          id: { type: "string", primary: true },
+          a: { type: "boolean" },
+          b: { type: "boolean" },
+          n: { type: "number", nullable: true },
+          text: { type: "string", nullable: true },
+          zbody: { type: "string" },
+        },
+        indexes: [],
+      },
+      undefined,
+      policy,
+    );
+    const snapshot = new LayoutSnapshot([layout]),
+      record = encodeBinaryRecord(layout, {
+        id: "a",
+        a: true,
+        b: false,
+        n: 7,
+        text: null,
+        zbody: "x".repeat(100000),
+      });
+    const refs = createAdaptiveReferences(keys.namespace),
+      ref = refs.recordKey(record.bytes, record.reference);
+    await storage.put(ref, record.bytes, { condition: { type: "if-absent" } });
+    const plan = {
+      maxBytes: record.bytes.length,
+      projection: binaryRecordProjection(record.reference, snapshot)!,
+    };
+    const context = new QueryContext(
+      storage,
+      { manifest: emptyManifest(), storageVersion: null },
+      keys,
+    );
+    const materializer = new RecordMaterializer(
+      resolveOptimizerOptions({
+        storageProfile: {
+          requestCost: 0,
+          sequentialReadCost: 0,
+          randomReadCost: 0,
+          readByteCost: 1,
+          cpuUnitCost: 0,
+          effectiveReadConcurrency: 1,
+          pageBytes: 4096,
+          entriesPerPage: 32,
+        },
+      }),
+      context.resources,
+    );
+    const full = vi.fn(async () => record.bytes);
+    const decode = (bytes: Uint8Array) => decodeBinaryRecord(bytes, record.reference, snapshot);
+    const physical = {
+      ...keys,
+      physical: { ...keys.physical, records: { ...keys.physical.records, decode } },
+    };
+    const ranges: { offset: number; length: number }[] = [],
+      getRange = storage.getRange.bind(storage);
+    storage.getRange = async (key, range, options) => {
+      expect(range.length).toBeGreaterThan(0);
+      ranges.push(range);
+      return getRange(key, range, options);
+    };
+    try {
+      // Null-only selection reads authenticated metadata once and no payload ranges.
+      expect(
+        await materializer.readPhysical(
+          ref,
+          ["text"],
+          storage,
+          physical,
+          context,
+          full,
+          undefined,
+          plan,
+        ),
+      ).toEqual({ text: null });
+      expect(ranges.length).toBe(1);
+      expect(full).not.toHaveBeenCalled();
+      {
+        expect(
+          await materializer.readPhysical(
+            ref,
+            ["id", "n", "text"],
+            storage,
+            physical,
+            context,
+            full,
+            undefined,
+            plan,
+          ),
+        ).toEqual({ id: "a", n: 7, text: null });
+        expect(full).not.toHaveBeenCalled();
+        expect(context.metrics.directoryCacheHits).toBe(1);
+        const payload = ranges.slice(1);
+        expect(payload).toEqual([...payload].sort((a, b) => a.offset - b.offset));
+        expect(payload).toHaveLength(1);
+      }
+    } finally {
+      materializer.close();
+      context.close();
+    }
+  },
+);
+
+it("rejects foreign, corrupt and noncanonical references and compacts internal child references", () => {
+  const refs = createAdaptiveReferences("test"),
+    other = createAdaptiveReferences("other");
+  const bytes = Uint8Array.of(1, 2, 3),
+    node = refs.nodeReference(bytes);
+  refs.validateNodeReference(node);
+  expect(() => other.validateNodeReference(node)).toThrow("Foreign");
+  expect(() => refs.validateNodeReference(node + "=")).toThrow();
+  const key = refs.objectKey(bytes);
+  refs.verifyObject(key, bytes);
+  expect(() => refs.verifyObject(key, Uint8Array.of(2))).toThrow();
+  const internal = {
+    type: "internal" as const,
+    keys: ["01"],
+    children: [node, refs.nodeReference(bytes)],
+  };
+  const encoded = adaptivePages.encode(internal);
+  expect(adaptivePages.decode(encoded)).toEqual(internal);
+  expect(encoded.length).toBeLessThan(internal.children.join("").length + 48);
+  const layout = compileLayout({ name: "x", fields: {}, indexes: [] });
+  const record = encodeBinaryRecord(layout, {}),
+    ref = refs.recordKey(record.bytes, record.reference);
+  expect(refs.recordReference(ref)).toEqual(record.reference);
+  expect(() => refs.recordKey(record.bytes, { ...record.reference, recordBytes: 1 })).toThrow();
+});
+
+it("verifies compact binary page references through the shared immutable snapshot cache", async () => {
+  const storage = new MemoryStorageDriver(),
+    classic = createClassicEngine({ namespace: "test" }),
+    references = createAdaptiveReferences("test");
+  const keys = {
+    ...classic,
+    objectPrefix: references.objectPrefix,
+    indexNodePrefix: references.indexNodePrefix,
+    physical: { ...classic.physical, references },
+  };
+  const bytes = adaptivePages.encode({ type: "leaf", keys: [], values: [] }),
+    ref = references.nodeReference(bytes);
+  await storage.put(ref, bytes, { condition: { type: "if-absent" } });
+  const scope = new ResourceScope({ workingBytes: 1024 * 1024 }),
+    cache = new ImmutableSnapshotCache(storage, keys, scope);
+  try {
+    expect((await cache.storage.get(ref))?.data).toEqual(bytes);
+    expect((await cache.storage.get(ref))?.data).toEqual(bytes);
+  } finally {
+    cache.dispose();
+    expect(scope.metrics().current.workingBytes).toBe(0);
+    scope.close();
+  }
+});

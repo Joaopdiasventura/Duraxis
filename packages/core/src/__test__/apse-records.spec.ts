@@ -30,10 +30,14 @@ describe("APSE DBF records", () => {
   it("matches an independently assembled empty-record golden fixture", () => {
     const layout = compileLayout({ name: "x", fields: {}, indexes: [] });
     const record = encodeBinaryRecord(layout, {});
-    const golden = Buffer.from(
-      "44424631010000006e0000006c0000003818584cc3e12daf18d90d0886a51758ae14075744743aed005042df3490950601000000000000000000000000000000020000006c00000002000000ceb827ad3d3884fd4d50ae6099d6d50c09a21e72ebd309708e8b69d93df19e550600",
-      "hex",
-    );
+    // Assemble header independently; its layout digest is anchored by the DBM fixture.
+    const golden = Buffer.alloc(52);
+    golden.write("DBF1");
+    golden.writeUInt16LE(1, 4);
+    golden.writeUInt32LE(52, 8);
+    golden.writeUInt32LE(52, 12);
+    Buffer.from(record.reference.layout, "hex").copy(golden, 16);
+    golden.writeUInt32LE(2, 48);
     expect(Buffer.from(record.bytes)).toEqual(golden);
     expect(decodeBinaryRecord(golden, record.reference, new LayoutSnapshot([layout]))).toEqual({});
   });
@@ -43,17 +47,13 @@ describe("APSE DBF records", () => {
     const record = encodeBinaryRecord(layout, { id: "x", n: 7 });
     const corruptions = [
       (data: Uint8Array) => {
-        data[68] = data[68]! | 3;
+        data[52] = data[52]! | 3;
       },
       (data: Uint8Array) => {
-        new DataView(data.buffer).setUint32(
-          68 + Math.ceil(layout.fields.length / 4),
-          data.length + 1,
-          true,
-        );
+        data[54] = 127;
       },
       (data: Uint8Array) => {
-        new DataView(data.buffer).setUint32(64, 2, true);
+        new DataView(data.buffer).setUint32(48, 2, true);
       },
     ];
     for (const corrupt of corruptions) {
@@ -126,7 +126,7 @@ describe("APSE DBF records", () => {
       text: null,
       data: "x".repeat(20000),
     });
-    const plan = binaryRecordProjection(record.reference, snapshot);
+    const plan = binaryRecordProjection(record.reference, snapshot)!;
     const metadata = plan.decodeMetadata({
       data: record.bytes.subarray(0, plan.range.length),
       offset: 0,
@@ -135,7 +135,9 @@ describe("APSE DBF records", () => {
       physicalBytesRead: plan.range.length,
     });
     let readBytes = plan.range.length;
-    for (const name of ["id", "n", "text"]) {
+    expect(metadata.inlineFields).toEqual([{ field: "text", value: null }]);
+    expect(metadata.missingFields).toContain("b");
+    for (const name of ["id", "n"]) {
       const range = metadata.fields.find((f) => f.field === name)!;
       const data = record.bytes.subarray(range.offset, range.offset + range.length);
       readBytes += data.length;
@@ -187,14 +189,47 @@ describe("APSE DBF records", () => {
     expect(() =>
       decodeBinaryRecord(record.bytes, record.reference, new LayoutSnapshot([second])),
     ).toThrow();
-    expect(() => binaryRecordProjection(record.reference, new LayoutSnapshot([first]))).toThrow(
-      "complete record decoding",
-    );
+    expect(binaryRecordProjection(record.reference, new LayoutSnapshot([first]))).toBeUndefined();
     expect(() => encodeBinaryRecord(second, { id: "x", extra: 1 })).toThrow();
     expect(() => encodeBinaryRecord(second, { id: "x", b: null })).toThrow();
     expect(() => encodeBinaryRecord(second, { id: "x", n: "1" })).toThrow();
   });
 });
+
+it.for(["compact", "grouped", "selective"] as const)(
+  "persists and authenticates the %s policy",
+  (policy) => {
+    const layout = compileLayout(schema, undefined, policy),
+      snapshot = new LayoutSnapshot([layout]);
+    const input = { id: "a", n: 7, b: true, data: [1, 2], text: null };
+    const record = encodeBinaryRecord(layout, input);
+    expect(snapshot.resolve(record.reference.layout).recordPolicy).toBe(policy);
+    expect(decodeBinaryRecord(record.bytes, record.reference, snapshot)).toEqual(input);
+    const plan = binaryRecordProjection(record.reference, snapshot);
+    if (policy === "compact") {
+      expect(plan).toBeUndefined();
+      expect(record.reference.metadataDigest).toBeUndefined();
+      return;
+    }
+    const metadata = plan!.decodeMetadata({
+      offset: 0,
+      data: record.bytes.subarray(0, record.reference.metadataBytes),
+      objectSize: record.bytes.length,
+      version: "v",
+      physicalBytesRead: record.reference.metadataBytes,
+    });
+    for (const range of metadata.fields) {
+      expect(range.length).toBeGreaterThan(0);
+      expect(range.digest).toMatch(/^[a-f0-9]{64}$/);
+      expect(
+        plan!.decodeField(record.bytes.subarray(range.offset, range.offset + range.length), range),
+      ).toEqual(input[range.field as keyof typeof input]);
+    }
+    const bad = record.bytes.slice();
+    bad[bad.length - 1] = bad[bad.length - 1]! ^ 1;
+    expect(() => decodeBinaryRecord(bad, record.reference, snapshot)).toThrow();
+  },
+);
 
 it("uses shared B+Tree algorithms with binary byte capacity, retaining historical roots", async () => {
   const indexes = createBinaryIndexes({ maxKeys: 4096, maxNodeBytes: 512 });
