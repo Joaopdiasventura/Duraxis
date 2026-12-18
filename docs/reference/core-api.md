@@ -918,9 +918,7 @@ class DuraxisDatabase {
   getCommitStatus(
     transactionId: string,
     options?: TraversalOptions,
-  ): Promise<
-    import("C:/Users/Jo\u00E3oVentura/projects/duraxis/packages/core/src/recovery/recovery-manager").CommitStatus
-  >;
+  ): Promise<import("packages/core/src/recovery/recovery-manager").CommitStatus>;
   verifyHistory(options?: TraversalOptions): Promise<number>;
   verifyHistoryPage(options?: HistoryPageOptions): Promise<HistoryPage>;
   checkpointHistory(): Promise<string>;
@@ -1901,7 +1899,7 @@ function normalizeDuraxisConnection(options: DuraxisConnectionOptions): {
   database: {
     namespace?: string;
     accessScope?: { readonly tenant: string; readonly currentTenant: () => string | undefined };
-    physicalStorage?: import("C:/Users/Jo\u00E3oVentura/projects/duraxis/packages/core/src/physical/physical-storage-options").PhysicalStorageOptions;
+    physicalStorage?: import("packages/core/src/physical/physical-storage-options").PhysicalStorageOptions;
     recordFormat?: "json" | "segmented";
     optimizer?: import("packages/core/src/index").OptimizerOptions;
     transactions?: import("packages/core/src/index").LockOptions & {
@@ -3465,7 +3463,7 @@ class Transaction {
     predicate: QueryPredicate,
     operation?: "update" | "delete",
     lock?: LockOptions,
-  ): import("C:/Users/Jo\u00E3oVentura/projects/duraxis/packages/core/src/mutations/mutation-explain").MutationExplainResult;
+  ): import("packages/core/src/mutations/mutation-explain").MutationExplainResult;
   updateOne(
     collection: string,
     predicate: QueryPredicate,

@@ -14,7 +14,13 @@ import {
   encodeText,
   decodeText,
 } from "./binary.js";
-import { type EntityLayout, type LayoutField, LayoutSnapshot, layoutIdentity } from "./layout.js";
+import {
+  type EntityLayout,
+  type LayoutField,
+  LayoutSnapshot,
+  layoutField,
+  layoutIdentity,
+} from "./layout.js";
 import { decodeValue, encodeValue, logicalValueBytes, type ValueDecodeBudget } from "./values.js";
 
 const HEADER_BYTES = 52,
@@ -479,7 +485,11 @@ export function binaryRecordProjection(
 
       const fields: RecordFieldRange[] = [],
         inlineFields: { field: string; value: null }[] = [],
-        missingFields: string[] = [];
+        missingFields: string[] = [],
+        groupByEntry = new Map<Entry, Group>();
+
+      for (const group of parsed.groups)
+        for (const entry of group.entries) groupByEntry.set(entry, group);
 
       for (let i = 0; i < layout.fields.length; i++) {
         const field = layout.fields[i]!,
@@ -495,7 +505,7 @@ export function binaryRecordProjection(
           continue;
         }
 
-        const group = parsed.groups.find((group) => group.entries.includes(entry))!;
+        const group = groupByEntry.get(entry)!;
 
         fields.push({
           field: field.name,
@@ -530,7 +540,7 @@ export function binaryRecordProjection(
       return response;
     },
     decodeField(bytes, range) {
-      const field = layout.fields.find((field) => field.name === range.field);
+      const field = layoutField(layout, range.field);
 
       if (
         !field ||
@@ -549,6 +559,47 @@ export function binaryRecordProjection(
         field,
         bytes.subarray(range.valueOffset, range.valueOffset + range.valueLength),
       );
+    },
+    decodeFields(bytes, ranges) {
+      if (!ranges.length) return new Map();
+
+      const first = ranges[0]!;
+
+      if (
+        bytes.length !== first.length ||
+        ranges.some(
+          (range) =>
+            range.offset !== first.offset ||
+            range.length !== first.length ||
+            range.digest !== first.digest ||
+            range.valueOffset === undefined ||
+            range.valueLength === undefined,
+        )
+      )
+        throw new Error("Invalid APSE projection group");
+
+      authenticate(bytes, fromDigest(first.digest));
+
+      const decoded = new Map<string, unknown>();
+
+      for (const range of ranges) {
+        const field = layoutField(layout, range.field);
+
+        if (!field) throw new Error("Invalid APSE projection field");
+
+        bounded(range.valueOffset!, bytes.length);
+        bounded(range.valueLength!, bytes.length - range.valueOffset!);
+
+        decoded.set(
+          range.field,
+          decodeField(
+            field,
+            bytes.subarray(range.valueOffset!, range.valueOffset! + range.valueLength!),
+          ),
+        );
+      }
+
+      return decoded;
     },
   };
 }

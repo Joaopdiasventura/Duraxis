@@ -369,12 +369,33 @@ export class RecordMaterializer {
               ...new Map(range.fields.map((f) => [`${f.offset}:${f.length}`, f.length])).values(),
             ].reduce((n, length) => n + length, 0);
 
-          for (const field of range.fields) {
-            const offset = field.offset - range.offset;
-            const data = verified.data.subarray(offset, offset + field.length);
+          const fieldsByRange = new Map<string, RecordFieldRange[]>();
 
+          for (const field of range.fields) {
+            const key = `${field.offset}:${field.length}:${field.digest}`,
+              group = fieldsByRange.get(key) ?? [];
+
+            group.push(field);
+            fieldsByRange.set(key, group);
+          }
+
+          const decoded = new Map<string, unknown>();
+          for (const group of fieldsByRange.values()) {
+            const first = group[0]!,
+              data = verified.data.subarray(
+                first.offset - range.offset,
+                first.offset - range.offset + first.length,
+              ),
+              values = reference.decodeFields
+                ? reference.decodeFields(data, group)
+                : new Map(group.map((field) => [field.field, reference.decodeField(data, field)]));
+
+            for (const [field, value] of values) decoded.set(field, value);
+          }
+
+          for (const field of range.fields) {
             Object.defineProperty(result, field.field, {
-              value: reference.decodeField(data, field),
+              value: decoded.get(field.field),
               enumerable: true,
               writable: true,
               configurable: true,

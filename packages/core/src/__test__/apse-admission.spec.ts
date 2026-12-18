@@ -16,9 +16,10 @@ it("captures index configuration independently of later caller mutation", async 
     await db.transaction((tx) => tx.insertDocument("items", { id: "captured" }));
     const physical = db.getMetrics().physical!.decisions as Record<
       string,
-      { policy: { maxNodeBytes: number } }
+      { policy: { maxNodeBytes: number; leafBytes: number } }
     >;
-    expect(physical.primary!.policy.maxNodeBytes).toBe(8192);
+    expect(physical.primary!.policy.maxNodeBytes).toBe(262144);
+    expect(physical.primary!.policy.leafBytes).toBe(8192);
   } finally {
     await db.close();
   }

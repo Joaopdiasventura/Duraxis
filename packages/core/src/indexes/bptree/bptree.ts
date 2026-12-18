@@ -12,6 +12,7 @@ import type {
   ScanOptions,
   ScanMetrics,
 } from "./bptree-node.js";
+import { BPlusTreeCapacityError } from "./bptree-node.js";
 
 import {
   decodeIndexKey,
@@ -391,13 +392,15 @@ export class BPlusTree {
 
       return size <= this.maxNodeBytes && (!target || size <= target || node.keys.length <= 1);
     } catch (error) {
-      if (error instanceof Error && error.message.includes("size limit")) return false;
+      if (error instanceof BPlusTreeCapacityError) return false;
       throw error;
     }
   }
 
-  private async persist(node: BPlusTreeNode): Promise<NodeId> {
-    if (!this.fits(node)) throw new Error("B+tree node exceeds configured page capacity");
+  private async persist(node: BPlusTreeNode, knownToFit = false): Promise<NodeId> {
+    if (!knownToFit && !this.fits(node))
+      throw new Error("B+tree node exceeds configured page capacity");
+
     return this.nodes.writeWithPolicy
       ? this.nodes.writeWithPolicy(node, this.pagePolicy)
       : this.nodes.write(node);
@@ -461,7 +464,7 @@ export class BPlusTree {
 
         if (this.fits(updated))
           return {
-            ref: await this.persist(updated),
+            ref: await this.persist(updated, true),
             changed: true,
           };
 
@@ -486,10 +489,10 @@ export class BPlusTree {
 
           return {
             changed: true,
-            ref: await this.persist(left),
+            ref: await this.persist(left, true),
             split: {
               separator: right.keys[0]!,
-              right: await this.persist(right),
+              right: await this.persist(right, true),
             },
           };
         }
@@ -524,7 +527,7 @@ export class BPlusTree {
 
       if (this.fits(updated))
         return {
-          ref: await this.persist(updated),
+          ref: await this.persist(updated, true),
           changed: true,
         };
 
@@ -549,10 +552,10 @@ export class BPlusTree {
 
         return {
           changed: true,
-          ref: await this.persist(left),
+          ref: await this.persist(left, true),
           split: {
             separator: keys[cut]!,
-            right: await this.persist(right),
+            right: await this.persist(right, true),
           },
         };
       }

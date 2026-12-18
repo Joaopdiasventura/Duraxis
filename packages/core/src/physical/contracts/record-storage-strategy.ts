@@ -48,6 +48,10 @@ export interface RecordProjectionRead {
     version: string,
   ): StorageRangeObject;
   decodeField(bytes: Uint8Array, field: RecordFieldRange): unknown;
+  decodeFields?(
+    bytes: Uint8Array,
+    fields: readonly RecordFieldRange[],
+  ): ReadonlyMap<string, unknown>;
 }
 
 export interface RecordReadPlan {

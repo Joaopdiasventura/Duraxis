@@ -187,3 +187,84 @@ reported as real AWS S3 evidence. Each mode uses a generated isolated driver pre
 the physical S3 prefix is printed before writes and retained in the artifact. The
 runtime ownership lease is closed, while test objects remain for operator
 inspection and cleanup. This command was not run against a live provider here.
+
+## Binary and runtime measurements
+
+The M6 codec evidence consists of isolated-process runs on Node `v26.13.1`, Linux
+x64, AMD Ryzen 5 4600G. Each run used 100 warmups and 300 timed operations for
+each codec/workload. Process CPU usage is reported in microseconds per operation;
+latencies are empirical p50 values. The complete machine-readable runs, including
+all codecs, workloads, source fingerprints and methodology, are
+[before](codec-benchmark-m6-before.json) and
+[after](codec-benchmark-m6-after.json). These are single runs, so small changes
+are directional and not release-grade confidence intervals.
+
+| Workload / codec    | Bytes before → after | Encode CPU µs/op before → after | Decode CPU µs/op before → after |
+| ------------------- | -------------------: | ------------------------------: | ------------------------------: |
+| Sparse CPSE JSON    |              43 → 43 |                     5.15 → 4.14 |                     4.40 → 6.72 |
+| Sparse APSE compact |              74 → 74 |                   28.73 → 29.01 |                   22.19 → 13.75 |
+| Wide CPSE JSON      |      65,606 → 65,606 |                   98.13 → 94.79 |                   85.12 → 89.40 |
+| Wide APSE compact   |      65,646 → 65,646 |                 210.21 → 174.61 |                 166.46 → 139.43 |
+
+APSE wide-record process CPU fell in this run, while sparse encoding stayed flat;
+the APSE sparse object remained 72% larger than CPSE JSON. The measured p50s varied
+more than some CPU deltas. No binary format change passed the compatibility and
+total-cost bar, so DBM/DBF/DBP v1 bytes remain frozen. The codec harness does not
+measure allocations, driver I/O or projection latency.
+
+The integrated runtime harness was also run on the actual Memory driver with all
+six modes at 64 rows (five operation samples), 1K rows (five samples) and 10K rows
+(five samples). The runs are [64](runtime-benchmark-m6-after.json),
+[1K](runtime-benchmark-m6-1k.json) and [10K](runtime-benchmark-m6-10k.json). Each
+record count produced identical logical state hashes across all six modes. A V8
+profile from the 64-row Memory run is summarized in
+[runtime-profile-m6.json](runtime-profile-m6.json); its compressed raw profile is
+stored beside it. The profile is from the isolated 64-row APSE grouped process.
+Five operation samples are too small for tail-latency claims.
+Disk and S3 SDK test transport were not included in these M6 after-runs; existing
+M5 integration evidence covers those drivers. No real AWS service was used.
+
+The Memory inventory shows APSE compact retains 11.7% more Core bytes than CPSE
+JSON at 1K rows (2.23 MB vs 2.00 MB), and 15.4% more at 10K rows (21.44 MB vs
+18.59 MB). APSE compact page bytes were 17.1% and 22.9% higher, respectively.
+These scale runs use the documented bounded large-record mix and exclude
+reorganization for counts above 64 because the existing maintenance query path
+exceeds default query working-set limits. They are actual storage observations,
+not evidence that APSE meets the storage target.
+
+The 10K retained inventory by mode is:
+
+| Mode           | Core bytes | Page bytes | Pages |
+| -------------- | ---------: | ---------: | ----: |
+| CPSE JSON      |   18.59 MB |   12.55 MB | 3,700 |
+| CPSE segmented |   29.62 MB |   14.07 MB | 3,701 |
+| APSE compact   |   21.44 MB |   15.41 MB | 1,657 |
+| APSE grouped   |   22.77 MB |   15.90 MB | 1,729 |
+| APSE selective |   24.44 MB |   15.90 MB | 1,729 |
+| APSE adaptive  |   21.44 MB |   15.42 MB | 1,657 |
+
+The existing runtime benchmark script now accepts 1K, 10K and 100K record counts;
+1M requires `APSE_RUNTIME_STRESS=1`. The 100K and 1M workloads were not run in
+this session. Repeated warm/cold runs, workload-specific physical-policy
+comparison, allocation accounting, retained object category inventory at scale,
+and full tree occupancy/write-amplification comparison were not completed. This
+is a qualification blocker.
+
+## M6 changes and release gate
+
+M6 changes cache compiled layout fingerprints and field lookups, resolve projection
+groups in one pass, authenticate each fetched APSE group once for batched field
+decoding, remove the repeated full-object check during an already-authenticated
+primary-index document binding, preserve the configured B+Tree byte maximum apart
+from its leaf/internal targets, and use a typed codec capacity condition for tree
+splits. The optimizer now estimates transfer and resident bytes from workload
+entry sizes and candidate targets instead of multiplying every request by the
+maximum page size. The CPSE encoding branch and APSE v1 wire bytes are unchanged.
+
+The full serial suite, published-runtime admission, CPSE cross-version comparison,
+documentation validation and external package consumer checks passed. Production
+qualification still needs 100K/1M scale measurements, repeated cold/warm samples,
+workload-specific page calibration and broader fault, concurrency, recovery and
+resource-exhaustion coverage. Live AWS validation is explicitly outside the
+release gate and no real AWS qualification is claimed. APSE therefore stays an
+experimental, opt-in runtime; CPSE stays the default.

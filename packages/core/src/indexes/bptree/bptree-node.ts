@@ -19,6 +19,13 @@ export interface InternalNode {
 
 export type BPlusTreeNode = LeafNode | InternalNode;
 
+export class BPlusTreeCapacityError extends Error {
+  public constructor(message = "B+tree page exceeds codec capacity") {
+    super(message);
+    this.name = "BPlusTreeCapacityError";
+  }
+}
+
 export interface IndexEntry {
   readonly key: Uint8Array;
   readonly value: Uint8Array;

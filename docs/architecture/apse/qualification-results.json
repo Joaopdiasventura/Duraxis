@@ -133,6 +133,73 @@
       }
     ]
   },
+  "m6Session": {
+    "recordedAt": "2026-12-18",
+    "runtime": "v26.13.1",
+    "platform": "linux/x64",
+    "cpu": "AMD Ryzen 5 4600G with Radeon Graphics",
+    "build": "passed",
+    "typecheck": "passed",
+    "serialTests": {
+      "result": "passed",
+      "filesPassed": 119,
+      "filesSkipped": 2,
+      "testsPassed": 1204,
+      "testsSkipped": 49
+    },
+    "cpsePublicApi": "passed; 231 baseline declaration exports and runtime exports unchanged",
+    "cpseCrossVersion": "passed on Memory, Disk and S3 SDK test transport",
+    "historicalRuntimeAdmission": "passed against published Core 1.1.2; existing APSE protected and 10 races qualified",
+    "externalPackageConsumers": "passed; 9 tarballs; ESM, CommonJS, TypeScript, NestJS and CLI consumers; not published",
+    "documentation": "API/catalog regenerated; validation passed",
+    "codecBenchmark": {
+      "before": "codec-benchmark-m6-before.json",
+      "after": "codec-benchmark-m6-after.json",
+      "samplesPerWorkload": 300,
+      "isolatedProcesses": true,
+      "formatV1Changed": false
+    },
+    "runtimeBenchmarks": [
+      {
+        "records": 64,
+        "artifact": "runtime-benchmark-m6-after.json",
+        "processIsolated": true,
+        "modes": 6,
+        "operationSamples": 5,
+        "matchingLogicalStates": true
+      },
+      {
+        "records": 1000,
+        "artifact": "runtime-benchmark-m6-1k.json",
+        "processIsolated": true,
+        "driver": "Memory",
+        "modes": 6,
+        "operationSamples": 5,
+        "matchingLogicalStates": true,
+        "recordAndIndexReorganization": "skipped due default query working-set bounds"
+      },
+      {
+        "records": 10000,
+        "artifact": "runtime-benchmark-m6-10k.json",
+        "processIsolated": true,
+        "driver": "Memory",
+        "modes": 6,
+        "operationSamples": 5,
+        "matchingLogicalStates": true,
+        "recordAndIndexReorganization": "skipped due default query working-set bounds"
+      }
+    ],
+    "profile": "runtime-profile-m6.json",
+    "releaseVerdict": "experimental; CPSE remains default",
+    "unmetGates": [
+      "100K and opt-in 1M runtime workloads",
+      "repeated warm/cold isolated-process runs with enough samples for tail claims",
+      "workload-specific physical policies and complete page occupancy/write amplification evidence",
+      "scale reorganization costs and allocation/resource profiles",
+      "broader exhaustive failure, cancellation, recovery and concurrency qualification"
+    ],
+    "aws": "Live AWS validation is outside the release gate and was not performed. S3 SDK test transport is the only S3 evidence."
+  },
   "limitations": [
     "No real S3 credentials, target bucket or live-provider evidence supplied; reproducible opt-in command documented.",
     "S3 migrations reject: no verified-exclusive driver capability or qualified distributed exclusion protocol.",

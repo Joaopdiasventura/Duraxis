@@ -34,7 +34,9 @@ entries, 75% target occupancy; these are conservative implementation defaults,
 not claims of optimality. Page limits must be within 256 bytes..1 MiB and ordered
 min ≤ target ≤ max; field/key/value codec bounds still apply. Occupancy must be
 0.5..0.95. `leafBytes` and `internalBytes` can independently lower byte targets.
-Existing roots retain their persisted policies, even after changing these options.
+`pageBytes.max` is persisted as the hard page limit; `pageBytes.target` supplies
+the default leaf and internal fill targets. Existing roots retain their persisted
+policies, even after changing these options.
 An index name is `primary` or `collection/index`; coordination trees use their
 captured policy. Record policies are compact, grouped (four present fields per
 group) and selective. Additional-field layouts use complete reads.

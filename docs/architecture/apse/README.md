@@ -17,12 +17,16 @@ experimental. No existing namespace is converted automatically.
 - [x] M3: integrated transactional catalog, direct normalized binary writes, historical layout reads, projections, sequences, foreign keys, indexes, recovery, integrity/GC traversal, authoritative admission and factory selection. Differential database operations and Memory/Disk/S3 test-transport integration pass.
 - [x] M4 implementation: immutable per-root page policies and independent index overrides; bounded deterministic PDO ranking; persisted physical observations; manual CoW index rebuilds and bounded record-policy conversion. Restart, historical snapshot, policy override, failed rebuild, cooldown and statistics invalidation tests pass. Cost calibration and broader workload qualification remain M6 work.
 - [x] M5 implementation for supported sources: resumable isolated CPSE/APSE and APSE/APSE migration, schema/index reconstruction, sequences, receipt remapping, two-way row verification and explicit cutover. CPSE → APSE → CPSE round trips, schema evolution, failed publication, interruption and Disk CLI process resumption pass. Restrictions below are enforced.
-- [ ] M6 production qualification: automated tests, compatibility and benchmark commands are provided, but the complete requested fault/concurrency/performance matrix and real S3 qualification are not complete. Do not interpret the delivered implementation gates as production qualification.
+- [ ] M6 production qualification: runtime hot paths, projection group authentication and B+Tree policy/capacity handling were improved and measured. The complete requested fault/concurrency/performance matrix, repeated scale benchmarks and production calibration are not complete. APSE remains experimental pending the gates in the [qualification report](qualification.md).
 
-Final local evidence: 1,196 tests passed (56 skipped), builds/type checks passed,
-231 baseline public exports retained, published-runtime admission passed, and 18
-integrated benchmark configurations produced identical logical states. See the
-[qualification report](qualification.md) and [machine-readable evidence](qualification-results.json).
+Previous M1–M5 evidence recorded 1,196 tests passed and 56 skipped. In the M6
+session, builds/type checks, 1,204 serial tests (49 skipped), the 231-export CPSE
+API comparison, CPSE cross-version checks, published-runtime admission,
+documentation validation and nine packed-package consumer checks passed. New
+isolated Memory benchmark artifacts at 64, 1K and 10K rows produced identical
+logical states across six modes. The 100K/1M scale runs and full release matrix
+remain open; APSE remains experimental. See the [qualification report](qualification.md)
+and [machine-readable evidence](qualification-results.json).
 
 ## Runtime and transaction decisions
 
@@ -58,10 +62,11 @@ current layouts and layouts referenced by historical records.
 
 ## Physical policies and optimizer
 
-Each APSE node reference carries immutable page policy version/limits; roots and
-children must agree. Primary, secondary and coordination trees share the B+Tree
-algorithms. Actual encoded bytes and entry limits control page formation; leaf and
-internal targets are independent. Staged references have their final encoded size.
+Each APSE node reference carries an immutable page policy version, a configured
+hard byte maximum and independent leaf/internal fill targets; roots and children
+must agree. Primary, secondary and coordination trees share the B+Tree algorithms.
+Actual encoded bytes and entry limits control page formation. Staged references
+have their final encoded size. Codec capacity failures use a typed split signal.
 Changing runtime configuration never changes the policy of an existing root.
 
 The PDO reuses CBO objectives and storage profiles without choosing the engine.
@@ -100,4 +105,5 @@ See [configuration and operations](operations.md), [formats](formats.md) and
 - Only live idempotency receipts transfer; they point to a committed destination migration transaction. Locks, leases, fencing, historical outcomes and ownership do not transfer. Logical sequence high-water marks do transfer. Query statistics are rebuilt.
 - APSE → APSE reconstructs layouts/policies supported by this runtime. Unsupported future format versions are rejected; no speculative historical readers exist.
 - Binary bounds are 16 MiB, 65,536 values, 64 nesting levels and 4,096 historical field IDs per layout. Normal resource limits still apply. Historical layout count is not capped at 1,024.
+- DBM/DBF/DBP v1 bytes are unchanged by M6. Sparse-field omission, integer specialization and page-key prefix compression need a separately versioned format and migration evidence; the current measured sparse APSE record (74 bytes) is larger than CPSE JSON (43 bytes), so no v1 reinterpretation is justified.
 - Real S3, distributed migration exclusion, larger-than-budget cycles, CPU/authentication calibration and exhaustive failure qualification remain open. APSE is not production-qualified.

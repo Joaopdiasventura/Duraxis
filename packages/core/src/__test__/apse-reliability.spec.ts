@@ -94,7 +94,10 @@ it("qualifies pessimistic APSE leases, fencing, rollback, outcomes and independe
         (await storage.get(refs.manifestKey))!.data,
       );
     for (const root of [head.leaseRoot, head.outcomeRoot])
-      if (root) expect(rootPolicy(root).maxNodeBytes).toBe(4096);
+      if (root) {
+        expect(rootPolicy(root).maxNodeBytes).toBe(262144);
+        expect(rootPolicy(root).leafBytes).toBe(4096);
+      }
     expect((await db.cleanupOwnership()).removedLocks).toBeGreaterThan(0);
     await db.verifyIntegrity();
     await db.close();
@@ -161,8 +164,10 @@ it("maintains byte-sized trees across deterministic mixed inserts, updates and d
       manifest = createAdaptiveMetadata("__duraxis/v1", refs).decodeManifest(
         (await storage.get(refs.manifestKey))!.data,
       );
-    expect(rootPolicy(manifest.primaryRoot!).maxNodeBytes).toBe(2048);
-    expect(rootPolicy(manifest.indexRoots.get("items/rank")!).maxNodeBytes).toBe(1024);
+    expect(rootPolicy(manifest.primaryRoot!).maxNodeBytes).toBe(8192);
+    expect(rootPolicy(manifest.primaryRoot!).leafBytes).toBe(2048);
+    expect(rootPolicy(manifest.indexRoots.get("items/rank")!).maxNodeBytes).toBe(4096);
+    expect(rootPolicy(manifest.indexRoots.get("items/rank")!).leafBytes).toBe(1024);
     expect(deletes).toBeGreaterThan(0);
     const remaining = [...expected.keys()];
     for (let start = 0; start < remaining.length; start += 20) {

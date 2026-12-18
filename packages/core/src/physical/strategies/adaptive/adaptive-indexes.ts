@@ -49,7 +49,7 @@ export function createAdaptiveIndexes(
   const policy = decodePagePolicy(
     encodePagePolicy({
       maxKeys: options.maxEntries ?? 4096,
-      maxNodeBytes: target,
+      maxNodeBytes: max,
       leafBytes: options.leafBytes ?? target,
       internalBytes: options.internalBytes ?? target,
       targetOccupancy: options.targetOccupancy ?? 0.75,
@@ -147,7 +147,6 @@ export function createAdaptiveIndexes(
               decodePagePolicy(
                 encodePagePolicy({
                   ...policy,
-                  maxNodeBytes: size,
                   leafBytes: Math.min(size, options.leafBytes ?? size),
                   internalBytes: Math.min(size, options.internalBytes ?? size),
                 }),

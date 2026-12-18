@@ -198,6 +198,9 @@ it("rebuilds a qualified index with CoW, persists its policy and cooldown, and p
       meta = createAdaptiveMetadata("__duraxis/v1", refs);
     const before = meta.decodeManifest((await storage.get(refs.manifestKey))!.data),
       oldRoot = before.primaryRoot!;
+    expect(rootPolicy(oldRoot).maxNodeBytes).toBe(65536);
+    expect(rootPolicy(oldRoot).leafBytes).toBe(16384);
+    expect(rootPolicy(oldRoot).internalBytes).toBe(16384);
     const put = storage.put.bind(storage),
       failed = vi.spyOn(storage, "put").mockImplementation((key, bytes, options) => {
         if (key.includes("/indexes/nodes/")) throw Error("rebuild storage fault");
@@ -223,8 +226,11 @@ it("rebuilds a qualified index with CoW, persists its policy and cooldown, and p
     });
     expect(result.changed).toBe(true);
     const after = meta.decodeManifest((await storage.get(refs.manifestKey))!.data);
-    expect(rootPolicy(after.primaryRoot!).maxNodeBytes).toBe(4096);
-    expect(rootPolicy(oldRoot).maxNodeBytes).toBe(16384);
+    expect(rootPolicy(after.primaryRoot!).maxNodeBytes).toBe(65536);
+    expect(rootPolicy(after.primaryRoot!).leafBytes).toBe(4096);
+    expect(rootPolicy(after.primaryRoot!).internalBytes).toBe(4096);
+    expect(rootPolicy(oldRoot).maxNodeBytes).toBe(65536);
+    expect(rootPolicy(oldRoot).leafBytes).toBe(16384);
     expect(after.physicalMaintenance?.get("primary")).toBeGreaterThan(0);
     expect(await db.getDocument("items", 42)).toEqual({ value: 42 });
     await db.verifyIntegrity();
@@ -238,7 +244,8 @@ it("rebuilds a qualified index with CoW, persists its policy and cooldown, and p
     });
     await db.transaction((tx) => tx.insertDocument("items", { id: 200, value: 200 }));
     const reopened = meta.decodeManifest((await storage.get(refs.manifestKey))!.data);
-    expect(rootPolicy(reopened.primaryRoot!).maxNodeBytes).toBe(4096);
+    expect(rootPolicy(reopened.primaryRoot!).maxNodeBytes).toBe(65536);
+    expect(rootPolicy(reopened.primaryRoot!).leafBytes).toBe(4096);
     await db.verifyIntegrity();
   } finally {
     await db.close();

@@ -15,6 +15,7 @@ const TYPES = ["string", "number", "boolean", "date", "json"] as const;
 
 const immutableLayouts = new WeakSet<EntityLayout>();
 const layoutIdentities = new WeakMap<EntityLayout, string>();
+const layoutFieldsByName = new WeakMap<EntityLayout, ReadonlyMap<string, LayoutField>>();
 
 export interface LayoutField {
   readonly id: number;
@@ -35,6 +36,12 @@ export interface EntityLayout {
   readonly fields: readonly LayoutField[];
   readonly fixedBytes: number;
   readonly variableSlots: number;
+}
+
+export function layoutField(layout: EntityLayout, name: string): LayoutField | undefined {
+  return (
+    layoutFieldsByName.get(layout)?.get(name) ?? layout.fields.find((field) => field.name === name)
+  );
 }
 
 export function compileLayout(
@@ -93,7 +100,12 @@ export function compileLayout(
     variableSlots,
   };
 
-  return decodeLayout(encodeLayout(layout));
+  const encoded = encodeLayout(layout);
+  const compiled = decodeLayout(encoded);
+
+  layoutIdentities.set(compiled, Buffer.from(digest(encoded)).toString("hex"));
+
+  return compiled;
 }
 
 export function encodeLayout(layout: EntityLayout): Uint8Array {
@@ -216,6 +228,7 @@ export function decodeLayout(bytes: Uint8Array): EntityLayout {
   });
 
   immutableLayouts.add(layout);
+  layoutFieldsByName.set(layout, new Map(fields.map((field) => [field.name, field])));
 
   return layout;
 }
@@ -224,7 +237,10 @@ export function layoutIdentity(layout: EntityLayout): string {
   let identity = layoutIdentities.get(layout);
 
   if (identity === undefined) {
-    identity = Buffer.from(digest(encodeLayout(layout))).toString("hex");
+    const encoded = encodeLayout(layout);
+
+    identity = Buffer.from(digest(encoded)).toString("hex");
+
     if (immutableLayouts.has(layout)) layoutIdentities.set(layout, identity);
   }
 

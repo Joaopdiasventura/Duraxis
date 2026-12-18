@@ -166,9 +166,8 @@ export function createAdaptiveRecords(
       };
     },
     async verifyReference(key, bytes, context) {
+      // PrimaryIndex verifies the complete object reference immediately before this binding step.
       const bound = await resolve(key, context);
-
-      references.verifyObject(key, bytes);
 
       if (
         bytes.length < 52 ||

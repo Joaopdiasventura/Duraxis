@@ -1232,9 +1232,7 @@
               "bytes": 10726,
               "decodedBytes": 10336,
               "cacheHits": 0,
-              "fields": [
-                "name"
-              ]
+              "fields": ["name"]
             }
           ]
         ],
@@ -1826,9 +1824,7 @@
               "bytes": 10726,
               "decodedBytes": 10336,
               "cacheHits": 0,
-              "fields": [
-                "name"
-              ]
+              "fields": ["name"]
             }
           ]
         ],
@@ -2420,9 +2416,7 @@
               "bytes": 10726,
               "decodedBytes": 10336,
               "cacheHits": 0,
-              "fields": [
-                "name"
-              ]
+              "fields": ["name"]
             }
           ]
         ],
@@ -3014,9 +3008,7 @@
               "bytes": 24536,
               "decodedBytes": 10336,
               "cacheHits": 0,
-              "fields": [
-                "name"
-              ]
+              "fields": ["name"]
             }
           ]
         ],
@@ -4330,9 +4322,7 @@
               "bytes": 37102,
               "decodedBytes": 20128,
               "cacheHits": 0,
-              "fields": [
-                "name"
-              ]
+              "fields": ["name"]
             }
           ]
         ],
@@ -4938,9 +4928,7 @@
               "bytes": 71714,
               "decodedBytes": 38996,
               "cacheHits": 0,
-              "fields": [
-                "name"
-              ]
+              "fields": ["name"]
             }
           ],
           [
@@ -4951,10 +4939,7 @@
               "bytes": 1470760,
               "decodedBytes": 335646,
               "cacheHits": 858,
-              "fields": [
-                "group",
-                "name"
-              ]
+              "fields": ["group", "name"]
             }
           ],
           [
@@ -4965,9 +4950,7 @@
               "bytes": 1600470,
               "decodedBytes": 1208520,
               "cacheHits": 750,
-              "fields": [
-                "a"
-              ]
+              "fields": ["a"]
             }
           ]
         ],
@@ -5596,9 +5579,7 @@
               "bytes": 37102,
               "decodedBytes": 20128,
               "cacheHits": 0,
-              "fields": [
-                "name"
-              ]
+              "fields": ["name"]
             }
           ]
         ],
@@ -6193,9 +6174,7 @@
               "bytes": 51206,
               "decodedBytes": 20128,
               "cacheHits": 0,
-              "fields": [
-                "name"
-              ]
+              "fields": ["name"]
             }
           ]
         ],
@@ -7542,9 +7521,7 @@
               "bytes": 18460,
               "decodedBytes": 20128,
               "cacheHits": 0,
-              "fields": [
-                "name"
-              ]
+              "fields": ["name"]
             }
           ]
         ],
@@ -8162,9 +8139,7 @@
               "bytes": 36468,
               "decodedBytes": 38996,
               "cacheHits": 0,
-              "fields": [
-                "name"
-              ]
+              "fields": ["name"]
             }
           ],
           [
@@ -8175,10 +8150,7 @@
               "bytes": 1318629,
               "decodedBytes": 335646,
               "cacheHits": 858,
-              "fields": [
-                "group",
-                "name"
-              ]
+              "fields": ["group", "name"]
             }
           ],
           [
@@ -8189,9 +8161,7 @@
               "bytes": 801450,
               "decodedBytes": 1208520,
               "cacheHits": 750,
-              "fields": [
-                "a"
-              ]
+              "fields": ["a"]
             }
           ]
         ],
@@ -8843,9 +8813,7 @@
               "bytes": 64306,
               "decodedBytes": 38996,
               "cacheHits": 0,
-              "fields": [
-                "name"
-              ]
+              "fields": ["name"]
             }
           ],
           [
@@ -8856,10 +8824,7 @@
               "bytes": 1071167,
               "decodedBytes": 335646,
               "cacheHits": 858,
-              "fields": [
-                "group",
-                "name"
-              ]
+              "fields": ["group", "name"]
             }
           ],
           [
@@ -8870,9 +8835,7 @@
               "bytes": 941850,
               "decodedBytes": 1208520,
               "cacheHits": 750,
-              "fields": [
-                "a"
-              ]
+              "fields": ["a"]
             }
           ]
         ],
@@ -9513,9 +9476,7 @@
               "bytes": 32552,
               "decodedBytes": 20128,
               "cacheHits": 0,
-              "fields": [
-                "name"
-              ]
+              "fields": ["name"]
             }
           ]
         ],

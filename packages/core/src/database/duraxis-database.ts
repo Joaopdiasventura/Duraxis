@@ -2517,7 +2517,6 @@ export class DuraxisDatabase {
             root,
             {
               ...current,
-              maxNodeBytes: options.targetPageBytes,
               leafBytes: options.targetPageBytes,
               internalBytes: options.targetPageBytes,
             },

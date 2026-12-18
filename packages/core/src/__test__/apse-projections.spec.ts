@@ -9,6 +9,7 @@ import {
   binaryRecordProjection,
 } from "../physical/strategies/adaptive/records.js";
 import { adaptivePages } from "../physical/strategies/adaptive/pages.js";
+import { BPlusTreeCapacityError } from "../indexes/bptree/bptree-node.js";
 import { RecordMaterializer } from "../query/context/record-materializer.js";
 import { QueryContext } from "../query/context/query-context.js";
 import { emptyManifest } from "../commit/metadata-models.js";
@@ -49,9 +50,11 @@ it.for(["selective", "grouped"] as const)(
     const refs = createAdaptiveReferences(keys.namespace),
       ref = refs.recordKey(record.bytes, record.reference);
     await storage.put(ref, record.bytes, { condition: { type: "if-absent" } });
+    const projection = binaryRecordProjection(record.reference, snapshot)!;
+    const decodeGroup = vi.spyOn(projection, "decodeFields");
     const plan = {
       maxBytes: record.bytes.length,
-      projection: binaryRecordProjection(record.reference, snapshot)!,
+      projection,
     };
     const context = new QueryContext(
       storage,
@@ -121,6 +124,23 @@ it.for(["selective", "grouped"] as const)(
         expect(payload).toEqual([...payload].sort((a, b) => a.offset - b.offset));
         expect(payload).toHaveLength(1);
       }
+      decodeGroup.mockClear();
+      expect(
+        await materializer.readPhysical(
+          ref,
+          ["a", "b"],
+          storage,
+          physical,
+          context,
+          full,
+          undefined,
+          plan,
+        ),
+      ).toEqual({ a: true, b: false });
+      expect(decodeGroup).toHaveBeenCalledTimes(policy === "grouped" ? 1 : 2);
+      expect(decodeGroup.mock.calls.flatMap((call) => call[1].map((field) => field.field))).toEqual(
+        ["a", "b"],
+      );
     } finally {
       materializer.close();
       context.close();
@@ -152,6 +172,15 @@ it("rejects foreign, corrupt and noncanonical references and compacts internal c
     ref = refs.recordKey(record.bytes, record.reference);
   expect(refs.recordReference(ref)).toEqual(record.reference);
   expect(() => refs.recordKey(record.bytes, { ...record.reference, recordBytes: 1 })).toThrow();
+});
+
+it("reports APSE codec page overflow as a typed capacity condition", () => {
+  const node = {
+    type: "leaf" as const,
+    keys: Array.from({ length: 8 }, (_, index) => index.toString(16).padStart(2, "0")),
+    values: Array.from({ length: 8 }, () => Buffer.alloc(200_000).toString("base64")),
+  };
+  expect(() => adaptivePages.measure(node)).toThrow(BPlusTreeCapacityError);
 });
 
 it("verifies compact binary page references through the shared immutable snapshot cache", async () => {

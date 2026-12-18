@@ -1,6 +1,6 @@
 import { POLICY_BYTES, decodePagePolicy } from "./page-policy.js";
 import type { IndexPageCodec } from "../../contracts/index-storage-strategy.js";
-import type { BPlusTreeNode } from "../../../indexes/bptree/bptree-node.js";
+import { BPlusTreeCapacityError, type BPlusTreeNode } from "../../../indexes/bptree/bptree-node.js";
 import {
   decodeIndexKey,
   decodeIndexValue,
@@ -64,6 +64,7 @@ function payloadSize(node: BPlusTreeNode): number {
     else for (const reference of node.children) size += stringSize(reference);
   }
 
+  if (size + 48 > MAX_PAGE_BYTES) throw new BPlusTreeCapacityError();
   bounded(size + 48, MAX_PAGE_BYTES);
 
   return size;

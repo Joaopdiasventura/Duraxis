@@ -95,20 +95,40 @@ export function choosePhysicalDesign(
     const height = 1 + Math.max(0, Math.ceil(Math.log(leaves) / Math.log(fanout)));
 
     const persistedBytes =
-      leaves * (policy.leafBytes ?? policy.maxNodeBytes) +
-      Math.ceil((leaves - 1) / (fanout - 1)) * (policy.internalBytes ?? policy.maxNodeBytes);
+      leaves *
+        Math.min(
+          policy.leafBytes ?? policy.maxNodeBytes,
+          Math.max(256, Math.ceil(capacity * workload.entryBytes)),
+        ) +
+      Math.ceil((leaves - 1) / (fanout - 1)) *
+        Math.min(
+          policy.internalBytes ?? policy.maxNodeBytes,
+          Math.max(256, Math.ceil(fanout * ((workload.keyBytes ?? workload.entryBytes / 2) + 68))),
+        );
 
     const readRequests =
       (workload.pointReads * height + Math.ceil(workload.rangeRows / capacity)) *
       (1 - workload.cacheHitRate);
 
     const writeRequests = workload.writes * height,
-      bytes = (readRequests + writeRequests) * policy.maxNodeBytes;
+      leafPageBytes = Math.min(
+        policy.leafBytes ?? policy.maxNodeBytes,
+        Math.max(256, Math.ceil(capacity * workload.entryBytes)),
+      ),
+      internalPageBytes = Math.min(
+        policy.internalBytes ?? policy.maxNodeBytes,
+        Math.max(256, Math.ceil(fanout * ((workload.keyBytes ?? workload.entryBytes / 2) + 68))),
+      ),
+      pathBytes = Math.max(0, height - 1) * internalPageBytes + leafPageBytes,
+      bytes =
+        (workload.pointReads * pathBytes + (workload.rangeRows * leafPageBytes) / capacity) *
+          (1 - workload.cacheHitRate) +
+        workload.writes * pathBytes;
 
     const cpuWork =
       (workload.pointReads + workload.writes) * height * Math.log2(capacity) + workload.rangeRows;
 
-    const memoryBytes = policy.maxNodeBytes * height * 2;
+    const memoryBytes = Math.max(leafPageBytes, internalPageBytes) * height * 2;
 
     const retentionCostUsd =
       profile.storagePricePerGbMonthUsd === undefined

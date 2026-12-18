@@ -44,7 +44,8 @@ const names = {
 const self = new Map();
 for (let index = 0; index < profile.samples.length; index++) {
   const delta = profile.timeDeltas[index];
-  if (!Number.isFinite(delta) || delta < 0) throw Error("Invalid sampling duration");
+  if (!Number.isFinite(delta) || delta < -10) throw Error("Invalid sampling duration");
+  const sampledUs = Math.max(0, delta);
   let id = profile.samples[index];
   const seen = new Set(),
     included = new Set();
@@ -58,7 +59,7 @@ for (let index = 0; index < profile.samples.length; index++) {
         selfSampledUsEstimate: 0,
       };
     value.selfSamples++;
-    value.selfSampledUsEstimate += delta;
+    value.selfSampledUsEstimate += sampledUs;
     self.set(key, value);
   }
   while (id !== undefined && !seen.has(id)) {
@@ -70,7 +71,7 @@ for (let index = 0; index < profile.samples.length; index++) {
   }
   for (const phase of included) {
     phases[phase].inclusiveSamples++;
-    phases[phase].inclusiveSampledUsEstimate += delta;
+    phases[phase].inclusiveSampledUsEstimate += sampledUs;
   }
 }
 const report = {
@@ -85,7 +86,7 @@ const report = {
   samples: profile.samples.length,
   durationUs: profile.endTime - profile.startTime,
   methodology:
-    "Actual V8 CPU sampling across integrated Memory benchmark modes. Inclusive phases overlap; sampling durations estimate time associated with sampled stacks and are not independent encode/decode CPU timers. Setup/loading is included in the original profile. Hot functions are Core self samples only.",
+    "Actual V8 CPU sampling across integrated Memory benchmark modes. Inclusive phases overlap; sampling durations estimate time associated with sampled stacks and are not independent encode/decode CPU timers. Setup/loading is included in the original profile. Hot functions are Core self samples only. Tiny negative V8 sample deltas from runtime clock jitter (>-10 microseconds) contribute zero.",
   phases,
   hotCoreFunctions: [...self.values()].sort((a, b) => b.selfSamples - a.selfSamples).slice(0, 30),
 };
