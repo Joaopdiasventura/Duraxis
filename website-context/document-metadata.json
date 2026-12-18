@@ -2772,6 +2772,10 @@
     "docs/queries/join-specification.md": "technical-specification",
     "docs/transactions/distributed-specification.md": "technical-specification",
     "docs/architecture/cpse-implementation.md": "technical-specification",
-    "docs/architecture/physical-storage-strategies.md": "architectural-decision"
+    "docs/architecture/physical-storage-strategies.md": "architectural-decision",
+    "docs/architecture/apse/README.md": "technical-specification",
+    "docs/architecture/apse/formats.md": "technical-specification",
+    "docs/architecture/apse/operations.md": "technical-specification",
+    "docs/architecture/apse/qualification.md": "technical-specification"
   }
 }

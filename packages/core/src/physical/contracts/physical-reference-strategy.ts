@@ -1,4 +1,11 @@
+import type { BPlusTreeOptions } from "../../indexes/bptree/bptree-node.js";
+
 export interface PhysicalReferenceStrategy {
+  readonly auxiliaryPrefixes?: readonly string[];
+  validateAuxiliary?(reference: string): void;
+  verifyAuxiliary?(reference: string, bytes: Uint8Array): void;
+  encodeObjectReference(reference: string): Uint8Array;
+  decodeObjectReference(bytes: Uint8Array): string;
   readonly manifestKey: string;
   readonly statisticsKey: string;
   readonly objectPrefix: string;
@@ -14,5 +21,5 @@ export interface PhysicalReferenceStrategy {
   validateIndexNodeKey(reference: string): void;
   validateNodeReference(reference: string): void;
   nodeDigest(reference: string): string;
-  nodeReference(bytes: Uint8Array): string;
+  nodeReference(bytes: Uint8Array, policy?: BPlusTreeOptions): string;
 }

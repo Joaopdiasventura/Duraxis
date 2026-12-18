@@ -33,9 +33,16 @@ export class PrimaryIndex {
     nodes: BPlusTreeNodeIO | undefined = undefined,
   ) {
     keys = normalizePhysicalStorage(keys);
+
     this.keys = keys;
+
     if (nodes === undefined) nodes = new BPlusTreeNodeStore(storage, keys);
-    this.tree = new BPlusTree(nodes, {}, keys.physical.indexes);
+
+    this.tree = new BPlusTree(
+      nodes,
+      {},
+      keys.physical.indexes.forIndex?.("primary") ?? keys.physical.indexes,
+    );
   }
 
   public async getReference(
@@ -49,7 +56,7 @@ export class PrimaryIndex {
 
     if (value == null) return null;
 
-    const ref = decoder.decode(value);
+    const ref = this.keys.physical.references.decodeObjectReference(value);
     this.keys.physical.references.validateObjectKey(ref);
 
     return ref;
@@ -75,7 +82,7 @@ export class PrimaryIndex {
         operations.push({
           type: "put",
           key: encoder.encode(logicalKey),
-          value: encoder.encode(physicalRef),
+          value: this.keys.physical.references.encodeObjectReference(physicalRef),
         });
       }
     }
@@ -85,7 +92,11 @@ export class PrimaryIndex {
 
   public async readObject(
     ref: string,
-    options?: { readonly maxBytes?: number; readonly document?: boolean },
+    options?: {
+      readonly maxBytes?: number;
+      readonly document?: boolean;
+      /** @internal */ readonly entity?: string;
+    },
   ): Promise<Uint8Array> {
     this.keys.physical.references.validateObjectKey(ref);
 
@@ -95,9 +106,15 @@ export class PrimaryIndex {
 
     this.keys.physical.references.verifyObject(ref, object.data);
 
-    if (options?.document) this.keys.physical.records.verifyReference(ref, object.data);
+    const data = new Uint8Array(object.data);
 
-    return new Uint8Array(object.data);
+    if (options?.document)
+      await this.keys.physical.records.verifyReference(ref, data, {
+        storage: this.storage,
+        entity: options.entity,
+      });
+
+    return data;
   }
 
   public async *referencesMany(
@@ -110,10 +127,13 @@ export class PrimaryIndex {
       const encoded = encoder.encode(key);
       return { gte: encoded, lte: encoded };
     });
+
     for await (const entry of this.tree.scanMany(manifest.primaryRoot, ranges, options)) {
       const key = decoder.decode(entry.key),
-        ref = decoder.decode(entry.value);
+        ref = this.keys.physical.references.decodeObjectReference(entry.value);
+
       this.keys.physical.references.validateObjectKey(ref);
+
       yield { key, ref };
     }
   }
@@ -127,7 +147,10 @@ export class PrimaryIndex {
 
     return ref == null
       ? null
-      : this.readObject(ref, { document: parseRecordKey(logicalKey) !== null });
+      : this.readObject(ref, {
+          document: parseRecordKey(logicalKey) !== null,
+          entity: parseRecordKey(logicalKey)?.collection,
+        });
   }
 
   public async *scanReferences(
@@ -136,7 +159,7 @@ export class PrimaryIndex {
   ): AsyncIterable<{ key: string; ref: string }> {
     for await (const entry of this.tree.scan(root, options)) {
       const key = decoder.decode(entry.key);
-      const ref = decoder.decode(entry.value);
+      const ref = this.keys.physical.references.decodeObjectReference(entry.value);
 
       this.keys.validateIndexEntryKey(key);
       this.keys.physical.references.validateObjectKey(ref);

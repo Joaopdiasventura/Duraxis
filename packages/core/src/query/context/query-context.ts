@@ -116,14 +116,13 @@ export interface QueryContextOptions {
 
 function cloneWrites(
   source: ReadonlyMap<string, PendingWrite> | undefined,
+  copy: (data: Uint8Array) => Uint8Array,
 ): Map<string, PendingWrite> {
   const result = new Map<string, PendingWrite>();
   for (const [key, write] of source ?? [])
     result.set(
       key,
-      write.type == "delete"
-        ? { type: "delete" }
-        : { type: "put", data: new Uint8Array(write.data) },
+      write.type == "delete" ? { type: "delete" } : { type: "put", data: copy(write.data) },
     );
   return result;
 }
@@ -355,7 +354,7 @@ export class QueryContext {
 
     this.primary = new PrimaryIndex(queryStorage, keys, this.nodeCache);
     this.secondary = new SecondaryIndexManager(queryStorage, keys, this.nodeCache);
-    this.writes = cloneWrites(options.writes);
+    this.writes = cloneWrites(options.writes, (data) => this.keys.physical.records.copyBytes(data));
 
     for (const [name, definition] of options.catalog ?? snapshot.manifest.catalog)
       this.catalogValue.set(name, definition);
@@ -763,7 +762,7 @@ export class QueryContext {
         if (!parsed || parsed.collection !== collection)
           throw new Error("Invalid sampled collection entry");
 
-        const ref = new TextDecoder("utf-8", { fatal: true }).decode(entry.value);
+        const ref = this.keys.physical.references.decodeObjectReference(entry.value);
         const weight = Math.round(sample.entries.length / sample.probability);
 
         if (!Number.isSafeInteger(weight) || weight < 1)
@@ -786,16 +785,43 @@ export class QueryContext {
     available?: DocumentRecord,
     alias?: string,
   ): Promise<DocumentRecord> {
-    const readPlan = this.keys.physical.records.planRead(
+    const startBytes = this.metrics.physicalBytesRead,
+      startRequests = this.metrics.physicalStorageRequests,
+      startHits = this.metrics.directoryCacheHits;
+
+    const finish = (document: DocumentRecord, fields?: readonly string[]) => {
+      this.keys.physical.records.observeRead?.(collection, fields, {
+        requests: this.metrics.physicalStorageRequests - startRequests,
+        bytes: this.metrics.physicalBytesRead - startBytes,
+        decodedBytes: estimateBytes(
+          document,
+          this.limits.maxQueryWorkingBytes,
+          this.limits.maxDocumentDepth,
+        ),
+        cacheHits: this.metrics.directoryCacheHits - startHits,
+      });
+
+      return document;
+    };
+
+    const readPlan = await this.keys.physical.records.planRead(
       ref,
       this.limits.maxDocumentBytes,
       this.limits.maxStorageReadBytes,
+      {
+        storage: this.recordStorage,
+        resources: this.resources,
+        signal: this.signal,
+        entity: collection,
+      },
     );
+
     const reference = readPlan.projection;
 
     const full = () =>
       this.primary.readObject(ref, {
         document: true,
+        entity: collection,
         maxBytes: readPlan.maxBytes,
       });
 
@@ -818,7 +844,7 @@ export class QueryContext {
 
       if (missing && missing.length === 0 && usable) {
         this.metrics.indexOnlyExecutions++;
-        return usable;
+        return finish(usable, fields);
       }
 
       const before = this.metrics.projectedDocumentReads;
@@ -836,7 +862,7 @@ export class QueryContext {
       if (usable && Object.keys(usable).length && this.metrics.projectedDocumentReads > before)
         this.metrics.combinedMaterializations++;
 
-      return usable ? { ...result, ...usable } : result;
+      return finish(usable ? { ...result, ...usable } : result, fields);
     }
 
     this.metrics.fullDocumentReads++;
@@ -846,7 +872,7 @@ export class QueryContext {
     this.metrics.fieldsDecoded += Object.keys(result).length;
     this.metrics.lastMaterializationReason = "complete read selected by execution plan";
 
-    return result;
+    return finish(result);
   }
 
   public async getDocument(

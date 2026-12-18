@@ -2,6 +2,12 @@ import type { CollectionDefinition } from "../catalog/collection-schema-model.js
 export type IdempotencyLedger = Record<string, { id: string; expires: number }>;
 
 export interface Manifest {
+  /** @internal */
+  readonly physicalLayouts?: ReadonlyMap<string, string>;
+  /** @internal */
+  readonly physicalLineages?: ReadonlyMap<string, string>;
+  /** @internal */
+  readonly physicalMaintenance?: ReadonlyMap<string, number>;
   readonly format: 1;
   readonly transactionId: string;
   readonly commitHead: string | null;

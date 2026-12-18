@@ -1,3 +1,4 @@
+import { POLICY_BYTES, decodePagePolicy } from "./page-policy.js";
 import type { IndexPageCodec } from "../../contracts/index-storage-strategy.js";
 import type { BPlusTreeNode } from "../../../indexes/bptree/bptree-node.js";
 import {
@@ -22,7 +23,7 @@ const NODE_SUFFIX = "/adaptive/v1/indexes/nodes/";
 
 function referencePrefix(children: readonly string[]): string | undefined {
   const first = children[0]!;
-  const prefix = first.slice(0, -64);
+  const prefix = first.slice(0, -91);
 
   if (
     !prefix.endsWith(NODE_SUFFIX) ||
@@ -32,7 +33,7 @@ function referencePrefix(children: readonly string[]): string | undefined {
     return undefined;
 
   return children.every(
-    (key) => key.startsWith(prefix) && /^[A-Za-z0-9_-]{64}$/.test(key.slice(prefix.length)),
+    (key) => key.startsWith(prefix) && /^[A-Za-z0-9_-]{91}$/.test(key.slice(prefix.length)),
   )
     ? prefix
     : undefined;
@@ -59,7 +60,7 @@ function payloadSize(node: BPlusTreeNode): number {
 
     size += 1;
 
-    if (prefix) size += stringSize(prefix) + node.children.length * 48;
+    if (prefix) size += stringSize(prefix) + node.children.length * (48 + POLICY_BYTES);
     else for (const reference of node.children) size += stringSize(reference);
   }
 
@@ -131,7 +132,9 @@ export const adaptivePages: IndexPageCodec = Object.freeze({
         const prefix = reader.string();
 
         for (let i = 0; i <= count; i++)
-          children.push(prefix + Buffer.from(reader.bytes(48)).toString("base64url"));
+          children.push(
+            prefix + Buffer.from(reader.bytes(48 + POLICY_BYTES)).toString("base64url"),
+          );
 
         if (referencePrefix(children) !== prefix)
           throw new Error("Invalid APSE compact reference prefix");

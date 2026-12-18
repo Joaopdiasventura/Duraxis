@@ -10,10 +10,98 @@ import {
   normalizeCollection,
 } from "../catalog/collection-schema-model.js";
 import type { PersistedStatistics } from "../query/statistics/statistics.types.js";
+import { compileLayout, layoutIdentity } from "../physical/strategies/adaptive/layout.js";
+import { digest } from "../physical/strategies/adaptive/binary.js";
+import { encodePagePolicy } from "../physical/strategies/adaptive/page-policy.js";
 
 const id = "00000000-0000-4000-8000-000000000001";
 const refs = createAdaptiveReferences("test"),
   metadata = createAdaptiveMetadata("test", refs);
+
+it("pins deterministic wire digests for all Core binary metadata families and root policy bytes", () => {
+  const lock = { ownerId: id, fencingToken: "1" };
+  const head = {
+    ...metadata.decodeControlHead(metadata.encodeManifest(emptyManifest())),
+    controlRevision: id,
+  };
+  const families = {
+    DBH: metadata.encodeControlHead(head),
+    DBC: metadata.encodeCommitRecord({ format: 1, transactionId: id, previous: null }),
+    DBL: metadata.encodeOwnership(lock, false),
+    DBE: metadata.encodeOwnership(
+      { ...lock, priority: "1", expiresAt: 123, lockCount: 0, state: "active" },
+      true,
+    ),
+    DBO: metadata.encodeOutcome(id, "committed"),
+    DBI: metadata.encodeIdempotency({ once: { id, expires: 123 } }),
+    DBQ: metadata.encodeSequences({ "items/id": 42 }),
+    DBT: metadata.encodeIndexPolicy({ maxKeys: 64, maxNodeBytes: 4096 }),
+    DBS: metadata.encodeStatistics([]),
+    DBX: metadata.encodeMigration({ phase: "copy", source: "source", records: 0 }),
+    rootPolicy: encodePagePolicy({
+      maxKeys: 64,
+      maxNodeBytes: 4096,
+      leafBytes: 2048,
+      internalBytes: 4096,
+      targetOccupancy: 0.75,
+    }),
+  };
+  expect(
+    Object.fromEntries(
+      Object.entries(families).map(([family, bytes]) => [
+        family,
+        { bytes: bytes.length, sha256: Buffer.from(digest(bytes)).toString("hex") },
+      ]),
+    ),
+  ).toMatchInlineSnapshot(`
+    {
+      "DBC": {
+        "bytes": 99,
+        "sha256": "886e162e1b69fadc51d19cd1cbebc1fefd0cf0dde0ea16eddbeed821735c4eb2",
+      },
+      "DBE": {
+        "bytes": 195,
+        "sha256": "b03007e76f9a6338af6d10a99d66b1f2bf8d588ef1ac6915a1a6299534b41720",
+      },
+      "DBH": {
+        "bytes": 396,
+        "sha256": "7364f02c6b4d1bb1e4e190e0d14472e27046c21f94f3bed0537cdd4d7df2b84f",
+      },
+      "DBI": {
+        "bytes": 128,
+        "sha256": "23b2a8a3b673c45b6213f3b474d5def8d795ce5bb1bf00734494929168d00ea7",
+      },
+      "DBL": {
+        "bytes": 125,
+        "sha256": "f22643c245c1918a8d0dd7421096d9ee480ffc10d80ed55a4c11b330970eef87",
+      },
+      "DBO": {
+        "bytes": 107,
+        "sha256": "24f3a5b0977b909c1ea1d4b9ae18c40583858e74a64244e5f13aa14ce355456d",
+      },
+      "DBQ": {
+        "bytes": 78,
+        "sha256": "0dfe3e800bfc7420a2e67ef82a188becd3c2f0a4c4ccaa6fac474b0a50de64c6",
+      },
+      "DBS": {
+        "bytes": 81,
+        "sha256": "16efd87f0913449ccf2201ec27174f3562d85aa64b12503a75b13f6b55722068",
+      },
+      "DBT": {
+        "bytes": 77,
+        "sha256": "a84d5b6bd626b6a4c4b00cfcc3e220ee90ecedf47373fea68dfbe9b9d454b7b4",
+      },
+      "DBX": {
+        "bytes": 108,
+        "sha256": "7d25d1a1617de2b6d66577f1610881f61fd1f1fe9489b407f091e9e5d8d803d3",
+      },
+      "rootPolicy": {
+        "bytes": 20,
+        "sha256": "67788823380187fc7b9fb3875919f89d3342315d4e8397cf12081ea5c6ec5084",
+      },
+    }
+  `);
+});
 
 it("round trips all control, transaction and administrative metadata without JSON staging", () => {
   const json = vi.spyOn(JSON, "stringify").mockImplementation(() => {
@@ -76,7 +164,17 @@ it("binds schemas, generations, roots, identities, families and namespaces", () 
     fields: { id: { type: "string", primary: true } },
     indexes: [],
   });
-  const manifest = { ...emptyManifest(), catalog: new Map([[schema.name, schema]]) };
+  const manifest = {
+    ...emptyManifest(),
+    catalog: new Map([[schema.name, schema]]),
+    physicalLayouts: new Map([
+      [schema.name, refs.layoutKey(layoutIdentity(compileLayout(schema)))],
+    ]),
+    physicalLineages: new Map([[schema.name, id]]),
+  };
+  expect(() => metadata.encodeManifest({ ...manifest, physicalLayouts: new Map() })).toThrow(
+    "binding",
+  );
   const bytes = metadata.encodeManifest(manifest);
   expect(metadata.decodeManifest(bytes)).toEqual(manifest);
   expect(() =>
@@ -86,6 +184,19 @@ it("binds schemas, generations, roots, identities, families and namespaces", () 
     createClassicEngine({ namespace: "test" }).physical.metadata.decodeManifest(bytes),
   ).toThrow();
   const raw = decodeValue(unframe("DBH1", bytes)) as [string, Record<string, unknown>];
+  const model = raw[1].manifest as Record<string, unknown>,
+    reference = manifest.physicalLayouts.get(schema.name)!;
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_",
+    noncanonical = reference.slice(0, -1) + alphabet[alphabet.indexOf(reference.at(-1)!) | 1];
+  for (const changes of [
+    { layouts: { [schema.name]: noncanonical } },
+    { maintenance: { foreign: 1 } },
+  ])
+    expect(() =>
+      metadata.decodeManifest(
+        frame("DBH1", encodeValue([raw[0], { ...raw[1], manifest: { ...model, ...changes } }])),
+      ),
+    ).toThrow();
   for (const changes of [
     { engineVersion: 2 },
     { engine: "classic" },

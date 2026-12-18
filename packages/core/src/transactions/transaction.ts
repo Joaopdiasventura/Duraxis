@@ -75,13 +75,11 @@ import {
   collectionSchemaSignature,
   validateCollectionList,
   normalizeOwnedDocument,
-  encodeOwnedDocument,
   measureDocumentEncoding,
   normalizeCollection,
   fieldDefinition,
   recordKey,
   parseRecordKey,
-  encodeDocument,
   indexedValue,
   type CollectionDefinition,
   type SecondaryIndexDefinition,
@@ -104,6 +102,14 @@ import { PlanCompiler } from "../query/planner/plan-compiler.js";
 
 export const SCHEMA_TRANSFORMATION = Symbol("Duraxis administrative schema transformation");
 export const TRANSACTION_COMMIT_STORAGE = Symbol("Duraxis internal commit storage");
+/** @internal */
+export const PHYSICAL_IMPORT = Symbol("Duraxis physical migration import");
+/** @internal */
+export const PHYSICAL_IMPORT_SEQUENCES = Symbol("Duraxis physical sequence import");
+/** @internal */
+export const PHYSICAL_REORGANIZATION = Symbol("Duraxis physical index reorganization");
+/** @internal */
+export const PHYSICAL_RECORD_POLICY = Symbol("Duraxis physical record policy");
 
 export interface DocumentWriteResult {
   readonly id: PrimaryKeyValue;
@@ -130,9 +136,31 @@ export type PendingWrite =
     };
 
 export interface PreparedTransaction {
+  /** @internal */
+  readonly physicalRecordPolicies?: ReadonlyMap<string, "compact" | "grouped" | "selective">;
+  /** @internal */
+  readonly physicalReorganization?: {
+    readonly index: string;
+    readonly policy: import("../indexes/bptree/bptree-node.js").BPlusTreeOptions;
+    readonly maxEntries: number;
+    readonly maxBytes: number;
+    readonly at: number;
+  };
+  /** @internal */
+  readonly recreatedCollections?: ReadonlySet<string>;
   readonly snapshot: Snapshot;
   readonly writes: ReadonlyMap<string, PendingWrite>;
   readonly schemaChanges: ReadonlyMap<string, CollectionDefinition | null>;
+}
+
+function mapsEqual<T>(
+  before: ReadonlyMap<string, T> | undefined,
+  after: ReadonlyMap<string, T> | undefined,
+): boolean {
+  return (
+    (before?.size ?? 0) === (after?.size ?? 0) &&
+    [...(before ?? [])].every(([key, value]) => after?.get(key) === value)
+  );
 }
 
 function catalogsEqual(
@@ -158,6 +186,11 @@ function cloneSnapshot(snapshot: Snapshot): Snapshot {
   return {
     storageVersion: snapshot.storageVersion,
     manifest: {
+      ...(source.physicalLayouts ? { physicalLayouts: new Map(source.physicalLayouts) } : {}),
+      ...(source.physicalLineages ? { physicalLineages: new Map(source.physicalLineages) } : {}),
+      ...(source.physicalMaintenance
+        ? { physicalMaintenance: new Map(source.physicalMaintenance) }
+        : {}),
       format: source.format,
       transactionId: source.transactionId,
       commitHead: source.commitHead,
@@ -170,6 +203,26 @@ function cloneSnapshot(snapshot: Snapshot): Snapshot {
 
 export class Transaction {
   private readonly keys: PhysicalStorageContext;
+  private readonly recreatedCollections = new Set<string>();
+  private physicalReorganization?: NonNullable<PreparedTransaction["physicalReorganization"]>;
+  private readonly physicalRecordPolicies = new Map<string, "compact" | "grouped" | "selective">();
+  /** @internal */
+  public [PHYSICAL_RECORD_POLICY](
+    collection: string,
+    policy: "compact" | "grouped" | "selective",
+  ): void {
+    this.requireCollection(collection);
+    this.predicateObserved = true;
+    this.physicalRecordPolicies.set(collection, policy);
+  }
+  /** @internal */
+  public [PHYSICAL_REORGANIZATION](
+    request: NonNullable<PreparedTransaction["physicalReorganization"]>,
+  ): void {
+    this.assertActive();
+    this.predicateObserved = true;
+    this.physicalReorganization = request;
+  }
   public [TRANSACTION_COMMIT_STORAGE](): StorageDriver {
     this.assertActive();
     return this.storage;
@@ -405,7 +458,11 @@ export class Transaction {
 
   public get hasChanges(): boolean {
     this.assertActive();
-    return this.writes.size + this.schemas.size > 0;
+    return (
+      this.writes.size + this.schemas.size > 0 ||
+      this.physicalReorganization !== undefined ||
+      this.physicalRecordPolicies.size > 0
+    );
   }
 
   public get state(): TransactionState {
@@ -424,7 +481,8 @@ export class Transaction {
     try {
       const pending = this.writes.get(key);
 
-      if (pending) return pending.type == "delete" ? null : new Uint8Array(pending.data);
+      if (pending)
+        return pending.type == "delete" ? null : this.keys.physical.records.copyBytes(pending.data);
 
       this.observeKey(key);
       const result = await this.reader.get(key);
@@ -1237,7 +1295,10 @@ export class Transaction {
     const scope = this.resources.child({});
 
     try {
-      const prepared = new PreparedWrites(scope, this.limits, this.writes);
+      const prepared = new PreparedWrites(scope, this.limits, this.writes, (data) =>
+        this.keys.physical.records.logicalBytes(data),
+      );
+
       const manager = new ForeignKeyManager(this.storage, this.keys);
 
       await manager.prepare(
@@ -1579,6 +1640,39 @@ export class Transaction {
     });
   }
 
+  /** @internal */
+  public async [PHYSICAL_IMPORT](
+    collection: string,
+    id: PrimaryKeyValue,
+    document: DocumentRecord,
+  ): Promise<void> {
+    return this.captureDocument(document, async (input) => {
+      const schema = this.requireCollection(collection);
+
+      id = PrimaryKeyCodec.normalize(primaryType(schema), id);
+
+      if (await this.getDocument(collection, id))
+        throw new Error("Physical import would replace an existing record");
+
+      const normalized = normalizeOwnedDocument(schema, input, this.limits, true);
+
+      this.stageDocumentBatch(
+        new Map([
+          [
+            recordKey(collection, id),
+            { type: "put", data: await this.encodePhysicalDocument(normalized, schema) },
+          ],
+        ]),
+      );
+    });
+  }
+
+  /** @internal */
+  public [PHYSICAL_IMPORT_SEQUENCES](data: Uint8Array): void {
+    this.assertActive();
+    this.stagePut("__duraxis/metadata/sequences", data);
+  }
+
   public async [SCHEMA_TRANSFORMATION](
     collection: string,
     id: PrimaryKeyValue,
@@ -1617,7 +1711,7 @@ export class Transaction {
           new Map([
             [
               recordKey(collection, id),
-              { type: "put", data: encodeOwnedDocument(normalized, this.limits) },
+              { type: "put", data: await this.encodePhysicalDocument(normalized, schema) },
             ],
           ]),
         );
@@ -1762,12 +1856,15 @@ export class Transaction {
       const pending = new Map<string, PendingWrite>([
         [
           recordKey(collection, id),
-          { type: "put", data: encodeOwnedDocument(normalized, this.limits, encoding) },
+          { type: "put", data: await this.encodePhysicalDocument(normalized, schema, encoding) },
         ],
       ]);
 
       if (sequencesChanged)
-        pending.set(sequenceKey, { type: "put", data: encodeDocument(sequences!, this.limits) });
+        pending.set(sequenceKey, {
+          type: "put",
+          data: this.keys.physical.metadata.encodeSequences(sequences!),
+        });
 
       this.stageDocumentBatch(pending);
 
@@ -1887,7 +1984,7 @@ export class Transaction {
           new Map([
             [
               "__duraxis/metadata/sequences",
-              { type: "put", data: encodeDocument(sequences, this.limits) },
+              { type: "put", data: this.keys.physical.metadata.encodeSequences(sequences) },
             ],
           ]),
         );
@@ -1918,7 +2015,11 @@ export class Transaction {
 
         const oldBytes = previous?.type === "put" ? previous.data.byteLength : 0;
 
-        this.reserveWrite(key, operation.type === "put" ? operation.data.byteLength : 0);
+        this.reserveWrite(
+          key,
+          operation.type === "put" ? operation.data.byteLength : 0,
+          operation.type === "put" ? this.keys.physical.records.logicalBytes(operation.data) : 0,
+        );
 
         undo.push(
           current
@@ -1970,6 +2071,9 @@ export class Transaction {
         before.primaryRoot !== after.primaryRoot ||
         before.commitHead !== after.commitHead ||
         JSON.stringify([...before.indexRoots]) !== JSON.stringify([...after.indexRoots]) ||
+        !mapsEqual(before.physicalLayouts, after.physicalLayouts) ||
+        !mapsEqual(before.physicalLineages, after.physicalLineages) ||
+        !mapsEqual(before.physicalMaintenance, after.physicalMaintenance) ||
         !catalogsEqual(before.catalog, after.catalog)
       )
         throw new Error("Data generation reused with inconsistent snapshot");
@@ -1987,17 +2091,22 @@ export class Transaction {
     const catalogChanged = !catalogsEqual(beforeCatalog, afterCatalog);
 
     const dependentCatalogChanged =
-      catalogChanged &&
-      (this.schemas.size > 0 ||
-        this.catalogObserved ||
-        [...beforeCatalog.values(), ...afterCatalog.values()].some(
-          (schema) => schema.foreignKeys?.length,
-        ) ||
-        [...this.observedCollections].some(
-          (name) =>
-            collectionSchemaSignature(beforeCatalog.get(name)) !==
-            collectionSchemaSignature(afterCatalog.get(name)),
-        ));
+      [...this.observedCollections].some(
+        (name) =>
+          this.capturedSnapshot.manifest.physicalLineages?.get(name) !==
+          snapshot.manifest.physicalLineages?.get(name),
+      ) ||
+      (catalogChanged &&
+        (this.schemas.size > 0 ||
+          this.catalogObserved ||
+          [...beforeCatalog.values(), ...afterCatalog.values()].some(
+            (schema) => schema.foreignKeys?.length,
+          ) ||
+          [...this.observedCollections].some(
+            (name) =>
+              collectionSchemaSignature(beforeCatalog.get(name)) !==
+              collectionSchemaSignature(afterCatalog.get(name)),
+          )));
 
     const schemaDependsOnRecords =
       this.schemas.size > 0 &&
@@ -2094,11 +2203,14 @@ export class Transaction {
           ? { type: "delete" }
           : {
               type: "put",
-              data: new Uint8Array(operation.data),
+              data: this.keys.physical.records.copyBytes(operation.data),
             },
       );
 
     return {
+      physicalReorganization: this.physicalReorganization,
+      physicalRecordPolicies: new Map(this.physicalRecordPolicies),
+      recreatedCollections: new Set(this.recreatedCollections),
       snapshot: cloneSnapshot(this.capturedSnapshot),
       writes,
       schemaChanges: new Map(
@@ -2182,8 +2294,29 @@ export class Transaction {
     return materialize<T>(this.resources, this.limits);
   }
 
-  private reserveWrite(key: string, bytes: number): void {
-    if (bytes > this.limits.maxDocumentBytes)
+  private async encodePhysicalDocument(
+    document: DocumentRecord,
+    schema: CollectionDefinition,
+    encoding?: ReturnType<typeof measureDocumentEncoding>,
+  ): Promise<Uint8Array> {
+    const records = this.keys.physical.records;
+
+    return records.prepareDocument(
+      document,
+      schema,
+      this.recreatedCollections.has(schema.name)
+        ? undefined
+        : this.capturedSnapshot.manifest.physicalLayouts?.get(schema.name),
+      this.limits,
+      this.resources,
+      this.signal,
+      this.physicalRecordPolicies.get(schema.name),
+      encoding,
+    );
+  }
+
+  private reserveWrite(key: string, bytes: number, logicalBytes = bytes): void {
+    if (logicalBytes > this.limits.maxDocumentBytes)
       throw new ResourceExhaustedError("documentBytes", this.limits.maxDocumentBytes);
 
     const amounts = { writes: 1, writeBytes: bytes, workingBytes: bytes + key.length * 2 + 128 };
@@ -2238,17 +2371,18 @@ export class Transaction {
     if (current) current.resize(amounts);
     else this.schemaReservations.set(name, this.resources.reserve(amounts));
 
+    if (schema === null) this.recreatedCollections.add(name);
     this.schemas.set(name, schema);
   }
 
   private stagePut(key: string, data: Uint8Array): void {
     if (!(data instanceof Uint8Array)) throw new TypeError("Storage value must be Uint8Array");
 
-    this.reserveWrite(key, data.byteLength);
+    this.reserveWrite(key, data.byteLength, this.keys.physical.records.logicalBytes(data));
 
     this.writes.set(key, {
       type: "put",
-      data: new Uint8Array(data),
+      data: this.keys.physical.records.copyBytes(data),
     });
   }
 

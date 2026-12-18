@@ -6,7 +6,9 @@
 
 # Physical storage strategies
 
-**Status:** Implemented for CPSE; qualification limits are recorded in [the implementation audit](cpse-implementation.md)
+**Status:** Implemented for CPSE; qualification limits are recorded in [the implementation audit](cpse-implementation.md).
+This document records the original CPSE extraction decision. The subsequent opt-in
+APSE implementation and its limits are documented in [APSE architecture](apse/README.md).
 
 **Scope:** Internal Core refactoring; stable V1 persistence compatibility  
 **Initial implementation:** Classic Physical Storage Engine (CPSE)

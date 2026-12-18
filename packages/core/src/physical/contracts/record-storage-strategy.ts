@@ -1,5 +1,15 @@
-import type { DocumentRecord } from "../../catalog/collection-schema-model.js";
-import type { StorageRangeObject } from "@duraxis/storage";
+import type {
+  DocumentRecord,
+  CollectionDefinition,
+} from "../../catalog/collection-schema-model.js";
+import type { ResourceLimits, ResourceScope } from "../../resources/resource-manager.js";
+import type { StorageRangeObject, StorageDriver } from "@duraxis/storage";
+export interface RecordReadContext {
+  readonly entity?: string;
+  readonly storage: StorageDriver;
+  readonly resources?: ResourceScope;
+  readonly signal?: AbortSignal;
+}
 
 export interface RecordWritePlan {
   readonly cacheKey: string;
@@ -46,9 +56,50 @@ export interface RecordReadPlan {
 }
 
 export interface RecordStorageStrategy {
+  workload?(entity: string): {
+    samples: number;
+    confidence: number;
+    groups: readonly { fields: readonly string[] | undefined; weight: number }[];
+  };
+  policyForLayout?(
+    reference: string,
+    context?: RecordReadContext,
+  ): Promise<"compact" | "grouped" | "selective">;
+  observeRead?(
+    entity: string,
+    fields: readonly string[] | undefined,
+    event: { requests: number; bytes: number; decodedBytes: number; cacheHits: number },
+  ): void;
+  estimateRead?(
+    bytes: Uint8Array,
+    fields?: readonly string[],
+  ): { requests: number; bytes: number; decodedBytes: number };
+  copyBytes(bytes: Uint8Array): Uint8Array;
+  logicalBytes(bytes: Uint8Array): number;
+  prepareDocument(
+    document: DocumentRecord,
+    schema: CollectionDefinition,
+    previousLayout: string | undefined,
+    limits: Readonly<ResourceLimits>,
+    resources?: ResourceScope,
+    signal?: AbortSignal,
+    policy?: "compact" | "grouped" | "selective",
+    encoding?: { readonly bytes: number; readonly depth: number },
+  ): Promise<Uint8Array>;
+  referencedLayouts?(reference: string): readonly string[];
+  verifyStored?(reference: string, bytes: Uint8Array, context?: RecordReadContext): Promise<void>;
   assertConversionSupported(): void;
   decode(bytes: Uint8Array, maxBytes?: number): DocumentRecord;
   planWrite(bytes: Uint8Array, document: boolean): RecordWritePlan;
-  planRead(reference: string, documentLimit: number, storageLimit: number): RecordReadPlan;
-  verifyReference(reference: string, bytes: Uint8Array): void;
+  planRead(
+    reference: string,
+    documentLimit: number,
+    storageLimit: number,
+    context?: RecordReadContext,
+  ): RecordReadPlan | Promise<RecordReadPlan>;
+  verifyReference(
+    reference: string,
+    bytes: Uint8Array,
+    context?: RecordReadContext,
+  ): void | Promise<void>;
 }

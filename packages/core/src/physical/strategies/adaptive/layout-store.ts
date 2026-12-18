@@ -13,6 +13,8 @@ import {
 import type { createAdaptiveReferences } from "./references.js";
 
 export class AdaptiveLayoutStore {
+  private hits = 0;
+  private misses = 0;
   private closed = false;
   private cacheBytes = 0;
   private readonly cache = new Map<string, { layout: EntityLayout; bytes: number }>();
@@ -32,6 +34,15 @@ export class AdaptiveLayoutStore {
     if (!this.maximumLayoutBytes) throw new Error("Invalid APSE layout read limit");
 
     this.reservation = resources.reserve({});
+  }
+
+  public metrics() {
+    return {
+      hits: this.hits,
+      misses: this.misses,
+      entries: this.cache.size,
+      bytes: this.cacheBytes,
+    };
   }
 
   public close(): void {
@@ -59,26 +70,34 @@ export class AdaptiveLayoutStore {
     this.cacheBytes += bytes;
   }
 
-  public async load(reference: string, signal?: AbortSignal): Promise<EntityLayout> {
+  public async load(
+    reference: string,
+    signal?: AbortSignal,
+    source = this.storage,
+    resources = this.resources,
+  ): Promise<EntityLayout> {
     this.active(signal);
 
     const identity = this.references.validateLayoutKey(reference),
       cached = this.cache.get(reference);
 
     if (cached) {
+      this.hits = Math.min(Number.MAX_SAFE_INTEGER, this.hits + 1);
       this.cache.delete(reference);
       this.cache.set(reference, cached);
 
       return cached.layout;
     }
 
-    const lease = this.resources.reserve({
+    this.misses = Math.min(Number.MAX_SAFE_INTEGER, this.misses + 1);
+
+    const lease = resources.reserve({
       pendingOperations: 1,
       workingBytes: this.maximumLayoutBytes * 2,
     });
 
     try {
-      const stored = await this.storage.get(reference, {
+      const stored = await source.get(reference, {
         maxBytes: this.maximumLayoutBytes,
         signal,
       });
@@ -106,11 +125,14 @@ export class AdaptiveLayoutStore {
     previousReference?: string,
     policy?: EntityLayout["recordPolicy"],
     signal?: AbortSignal,
+    resources = this.resources,
   ): Promise<{ reference: string; layout: EntityLayout }> {
     this.active(signal);
 
     const normalized = normalizeCollection(schema),
-      previous = previousReference ? await this.load(previousReference, signal) : undefined;
+      previous = previousReference
+        ? await this.load(previousReference, signal, this.storage, resources)
+        : undefined;
 
     if (previous && previous.entity !== normalized.name)
       throw new Error("APSE entity layout binding mismatch");
@@ -133,7 +155,7 @@ export class AdaptiveLayoutStore {
 
     if (unchanged) return { reference: previousReference!, layout: previous };
 
-    const lease = this.resources.reserve({
+    const lease = resources.reserve({
       pendingOperations: 1,
       workingBytes: this.maximumLayoutBytes * 8,
     });

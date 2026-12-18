@@ -94,12 +94,12 @@ export class RecordMaterializer {
     };
 
     const reference: RecordProjectionRead | undefined = (
-      readPlan ??
-      physicalKeys.physical.records.planRead(
-        ref,
-        context.limits.maxDocumentBytes,
-        context.limits.maxStorageReadBytes,
-      )
+      await (readPlan ??
+        physicalKeys.physical.records.planRead(
+          ref,
+          context.limits.maxDocumentBytes,
+          context.limits.maxStorageReadBytes,
+        ))
     ).projection;
 
     if (
@@ -132,6 +132,13 @@ export class RecordMaterializer {
         reference.range.length + expectedFields,
         this.options.storageProfile,
         this.options.objective,
+        false,
+        {
+          decodedBytes: expectedFields,
+          authenticatedBytes: reference.range.length + expectedFields,
+          metadataBytes: reference.range.length,
+          authenticationRanges: 1 + fields.length,
+        },
       );
 
       const whole = materializationCost(
@@ -140,6 +147,8 @@ export class RecordMaterializer {
         reference.recordBytes,
         this.options.storageProfile,
         this.options.objective,
+        false,
+        { authenticatedBytes: reference.recordBytes, authenticationRanges: 1 },
       );
 
       if (projected.totalCost >= whole.totalCost * (1 - this.options.minimumImprovement))
@@ -269,6 +278,15 @@ export class RecordMaterializer {
         selectedBytes,
         profile,
         this.options.objective,
+        false,
+        {
+          decodedBytes: selected.reduce(
+            (sum, field) => sum + (field.valueLength ?? field.length),
+            0,
+          ),
+          authenticatedBytes: [...unique.values()].reduce((sum, range) => sum + range.length, 0),
+          authenticationRanges: unique.size,
+        },
       );
 
       const fullCost = materializationCost(
@@ -277,6 +295,8 @@ export class RecordMaterializer {
         layout.recordBytes,
         profile,
         this.options.objective,
+        false,
+        { authenticatedBytes: layout.recordBytes, authenticationRanges: 1 },
       );
 
       if (

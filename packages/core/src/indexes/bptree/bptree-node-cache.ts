@@ -9,6 +9,16 @@ import {
 import type { BPlusTreeNode, BPlusTreeNodeIO, NodeId } from "./bptree-node.js";
 
 export class BPlusTreeNodeCache implements BPlusTreeNodeIO {
+  /** @internal */
+  public hasCached(ref: NodeId): boolean {
+    return this.entries.has(ref) || (this.source.hasCached?.(ref) ?? false);
+  }
+
+  /** @internal */
+  public readCost(node: BPlusTreeNode) {
+    return this.source.readCost?.(node);
+  }
+
   private readonly indexes: IndexStorageStrategy;
   private readonly entries = new Map<NodeId, BPlusTreeNode>();
   private readonly sizes = new Map<NodeId, number>();
@@ -78,6 +88,11 @@ export class BPlusTreeNodeCache implements BPlusTreeNodeIO {
     return node;
   }
 
+  /** @internal */
+  public stagedReference(policy: import("./bptree-node.js").BPlusTreeOptions): NodeId | undefined {
+    return this.source.stagedReference?.(policy);
+  }
+
   private remember(ref: NodeId, node: BPlusTreeNode): void {
     const size = estimateBytes(node);
 
@@ -100,6 +115,21 @@ export class BPlusTreeNodeCache implements BPlusTreeNodeIO {
     const immutable = structuredClone(node);
     const ref = await this.source.write(immutable);
     this.remember(ref, immutable);
+    return ref;
+  }
+  /** @internal */
+  public async writeWithPolicy(
+    node: BPlusTreeNode,
+    policy: import("./bptree-node.js").BPlusTreeOptions,
+  ): Promise<NodeId> {
+    const immutable = structuredClone(node);
+
+    const ref = this.source.writeWithPolicy
+      ? await this.source.writeWithPolicy(immutable, policy)
+      : await this.source.write(immutable);
+
+    this.remember(ref, immutable);
+
     return ref;
   }
 

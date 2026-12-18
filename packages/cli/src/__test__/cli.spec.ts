@@ -60,6 +60,73 @@ export default defineDuraxisConfig({ entities: [User], migrations: { directory: 
   return root;
 }
 describe("CLI", () => {
+  it("resumes and explicitly cuts over an isolated Disk physical migration", async () => {
+    const root = await setup();
+    const sourcePath = join(root, "source"),
+      targetPath = join(root, "target");
+    await writeFile(
+      join(root, "duraxis.config.ts"),
+      `import { defineDuraxisConfig } from "@duraxis/core";
+import { AsyncDiskStorageDriver } from "@duraxis/storage-disk";
+export default defineDuraxisConfig({ defaultConnection: "source", connections: {
+source: { driver: () => AsyncDiskStorageDriver.open({ directory: ${JSON.stringify(sourcePath)} }), database: { namespace: "source" } },
+target: { driver: () => AsyncDiskStorageDriver.open({ directory: ${JSON.stringify(targetPath)} }), database: { namespace: "target", physicalStorage: { strategy: "adaptive" } } }
+} });`,
+    );
+    await exec(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `import { DuraxisDatabase } from "@duraxis/core"; import { AsyncDiskStorageDriver } from "@duraxis/storage-disk"; const db = new DuraxisDatabase({ storage: await AsyncDiskStorageDriver.open({ directory: ${JSON.stringify(sourcePath)} }), namespace: "source" }); await db.defineCollection({ name: "items", fields: { id: { type: "number", primary: true }, value: { type: "string" } }, indexes: [] }); await db.transaction(tx => tx.insertDocument("items", { id: 1, value: "persisted" })); await db.close({ closeStorage: true });`,
+      ],
+      { cwd: root },
+    );
+    let phase = "";
+    for (let i = 0; i < 12 && phase !== "ready"; i++)
+      phase = JSON.parse(
+        (
+          await cli(
+            root,
+            "physical:migrate",
+            "--database",
+            "source",
+            "--destination",
+            "target",
+            "--yes",
+            "--json",
+          )
+        ).stdout,
+      ).phase;
+    expect(phase).toBe("ready");
+    expect(
+      JSON.parse(
+        (
+          await cli(
+            root,
+            "physical:migrate",
+            "--database",
+            "source",
+            "--destination",
+            "target",
+            "--yes",
+            "--cutover",
+            "--json",
+          )
+        ).stdout,
+      ).phase,
+    ).toBe("cutover");
+    const checked = await exec(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `import { DuraxisDatabase } from "@duraxis/core"; import { AsyncDiskStorageDriver } from "@duraxis/storage-disk"; const db = new DuraxisDatabase({ storage: await AsyncDiskStorageDriver.open({ directory: ${JSON.stringify(targetPath)} }), namespace: "target", physicalStorage: { strategy: "adaptive" } }); if ((await db.getDocument("items",1))?.value !== "persisted") throw Error("Migration lost document"); await db.verifyIntegrity(); await db.close({ closeStorage: true });`,
+      ],
+      { cwd: root },
+    );
+    expect(checked.stderr).toBe("");
+  }, 60000);
   it("loads decorated TypeScript, generates, previews, applies, checks and rolls back persistent disk data", async () => {
     const root = await setup();
     expect((await cli(root, "migration:generate", "initial")).stdout).toContain("Created");

@@ -409,9 +409,7 @@ export class RecordLockManager {
             identity,
             resources: grants,
             snapshot: {
-              manifest: this.keys.physical.metadata.decodeManifest(
-                this.keys.physical.metadata.encodeControlHead(head),
-              ),
+              manifest: this.keys.physical.metadata.manifestFromControlHead(head),
               storageVersion: version,
             },
           };
@@ -523,9 +521,7 @@ export class RecordLockManager {
             identity: ownership,
             resources: grants,
             snapshot: {
-              manifest: this.keys.physical.metadata.decodeManifest(
-                this.keys.physical.metadata.encodeControlHead(confirmed.head),
-              ),
+              manifest: this.keys.physical.metadata.manifestFromControlHead(confirmed.head),
               storageVersion: confirmed.version,
             },
           };

@@ -13,7 +13,7 @@ export function createBinaryIndexes(policy: IndexPagePolicy): IndexStorageStrate
   if (policy.maxKeys < 3 || policy.maxNodeBytes < 256)
     throw new Error("Invalid APSE fixed page policy");
 
-  const captured = Object.freeze({ maxKeys: policy.maxKeys, maxNodeBytes: policy.maxNodeBytes });
+  const captured = Object.freeze({ ...policy });
 
   return Object.freeze({
     pages: adaptivePages,

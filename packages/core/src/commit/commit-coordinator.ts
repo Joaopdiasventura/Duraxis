@@ -9,7 +9,10 @@ import {
   type ResourceReservation,
 } from "../resources/resource-manager.js";
 import type { PendingWrite } from "../transactions/transaction.js";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
+import { BPlusTree } from "../indexes/bptree/bptree.js";
+import { BPlusTreeNodeStore } from "../indexes/bptree/bptree-node-store.js";
+import { BPlusTreeValidator } from "../indexes/bptree/bptree-validator.js";
 import { RecordLockManager } from "../concurrency/record-lock-manager.js";
 import { parseRecordKey } from "../catalog/collection-schema-model.js";
 import type { CollectionDefinition } from "../catalog/collection-schema-model.js";
@@ -138,7 +141,13 @@ export class CommitCoordinator {
   ): Promise<void> {
     const prepared = transaction.prepareForCommit();
 
-    if (prepared.writes.size == 0 && prepared.schemaChanges.size == 0 && !transaction.ownership) {
+    if (
+      prepared.writes.size == 0 &&
+      prepared.schemaChanges.size == 0 &&
+      !transaction.ownership &&
+      !prepared.physicalReorganization &&
+      !prepared.physicalRecordPolicies?.size
+    ) {
       transaction.markCommitted();
       return;
     }
@@ -155,6 +164,8 @@ export class CommitCoordinator {
       if (
         !prepared.writes.size &&
         !prepared.schemaChanges.size &&
+        !prepared.physicalReorganization &&
+        !prepared.physicalRecordPolicies?.size &&
         transaction.ownership &&
         control
       ) {
@@ -192,7 +203,9 @@ export class CommitCoordinator {
       const transactionId = transaction.id;
 
       const catalog = new Map(prepared.snapshot.manifest.catalog);
-      const staged = new PreparedWrites(cache.scope, transaction.limits, prepared.writes);
+      const staged = new PreparedWrites(cache.scope, transaction.limits, prepared.writes, (data) =>
+        this.keys.physical.records.logicalBytes(data),
+      );
 
       for (const [name, schema] of prepared.schemaChanges) {
         if (schema == null) catalog.delete(name);
@@ -347,18 +360,136 @@ export class CommitCoordinator {
         changes.set(key, ref);
       }
 
-      const primaryRoot = await this.primary.prepare(
-        prepared.snapshot.manifest.primaryRoot,
-        changes,
-      );
+      let primaryRoot = await this.primary.prepare(prepared.snapshot.manifest.primaryRoot, changes);
 
-      const indexRoots = await this.secondary.prepare(
+      let indexRoots = await this.secondary.prepare(
         prepared.snapshot.manifest,
         primaryRoot,
         writes,
         catalog,
         cache.scope,
       );
+
+      if (prepared.physicalReorganization) {
+        const request = prepared.physicalReorganization;
+
+        const policy = {
+          ...request.policy,
+          maxKeys: request.policy.maxKeys!,
+          maxNodeBytes: request.policy.maxNodeBytes!,
+        };
+
+        const indexes = this.keys.physical.indexes.withPolicy?.(policy);
+
+        if (!indexes) throw new Error("This physical engine does not support index reorganization");
+
+        const source = request.index === "primary" ? primaryRoot : indexRoots.get(request.index);
+
+        if (source === undefined) throw new Error("Unknown physical index");
+
+        let stagedBytes = 0;
+
+        const boundedStorage = new Proxy(this.storage, {
+          get(target, property) {
+            const value = Reflect.get(target, property, target);
+
+            if (property === "put")
+              return (
+                key: string,
+                data: Uint8Array,
+                options: Parameters<StorageDriver["put"]>[2],
+              ) => {
+                stagedBytes += data.length;
+
+                if (stagedBytes > request.maxBytes)
+                  throw new Error("Physical index reorganization staged-byte budget exceeded");
+
+                return target.put(key, data, options);
+              };
+
+            return typeof value === "function" ? value.bind(target) : value;
+          },
+        });
+
+        const nodes = new BPlusTreeNodeStore(boundedStorage, this.keys),
+          input = new BPlusTree(nodes, undefined, this.keys.physical.indexes),
+          output = new BPlusTree(nodes, undefined, indexes);
+
+        let root: string | null = null,
+          entries = 0,
+          bytes = 0;
+
+        const expected = createHash("sha256"),
+          actual = createHash("sha256");
+
+        const hash = (
+          digest: ReturnType<typeof createHash>,
+          key: Uint8Array,
+          value: Uint8Array,
+        ) => {
+          const header = Buffer.alloc(8);
+
+          header.writeUInt32LE(key.length);
+          header.writeUInt32LE(value.length, 4);
+          digest.update(header).update(key).update(value);
+        };
+
+        let batch: import("../indexes/bptree/bptree-node.js").BatchOperation[] = [];
+
+        const reservation = transaction.resources.reserve({});
+
+        try {
+          for await (const entry of input.scan(source, { signal: transaction.signal })) {
+            bytes += entry.key.length + entry.value.length;
+
+            if (++entries > request.maxEntries || bytes > request.maxBytes)
+              throw new Error("Physical index reorganization budget exceeded");
+
+            hash(expected, entry.key, entry.value);
+
+            batch.push({ type: "put", ...entry });
+
+            reservation.resize({
+              workingBytes: batch.reduce(
+                (sum, op) => sum + op.key.length + (op.type === "put" ? op.value.length : 0) + 128,
+                0,
+              ),
+            });
+
+            if (batch.length === 64) {
+              root = await output.batch(root, batch);
+              batch = [];
+              reservation.resize({});
+            }
+          }
+
+          if (batch.length) root = await output.batch(root, batch);
+
+          const validation = await new BPlusTreeValidator(
+            nodes,
+            undefined,
+            undefined,
+            indexes,
+          ).validate(root, { signal: transaction.signal }, transaction.resources);
+
+          if (!validation.valid || validation.entryCount !== entries)
+            throw new Error("Reorganized index failed physical validation");
+
+          for await (const entry of output.scan(root, { signal: transaction.signal }))
+            hash(actual, entry.key, entry.value);
+
+          if (expected.digest("hex") !== actual.digest("hex"))
+            throw new Error("Reorganized index contents differ");
+        } finally {
+          reservation.release();
+        }
+
+        if (request.index === "primary") primaryRoot = root;
+        else {
+          indexRoots = new Map(indexRoots);
+          indexRoots.set(request.index, root);
+        }
+      }
 
       const commitBytes = this.keys.physical.metadata.encodeCommitRecord({
         format: 1,
@@ -379,7 +510,46 @@ export class CommitCoordinator {
           throw new Error("Unexpected commit record collision");
       }
 
+      const physicalMaintenance = new Map(prepared.snapshot.manifest.physicalMaintenance);
+
+      for (const [name, schema] of prepared.schemaChanges) {
+        const recreated = prepared.recreatedCollections?.has(name);
+
+        if (!schema || recreated) physicalMaintenance.delete(`record-layout:${name}`);
+
+        for (const index of prepared.snapshot.manifest.catalog.get(name)?.indexes ?? []) {
+          const id = `${name}/${index.name}`;
+          if (!indexRoots.has(id) || recreated) physicalMaintenance.delete(id);
+        }
+      }
+
+      if (prepared.physicalReorganization)
+        physicalMaintenance.set(
+          prepared.physicalReorganization.index,
+          prepared.physicalReorganization.at,
+        );
+
+      for (const name of prepared.physicalRecordPolicies?.keys() ?? [])
+        physicalMaintenance.set(`record-layout:${name}`, Date.now());
+
       const manifest: Manifest = {
+        ...(physicalMaintenance.size ? { physicalMaintenance } : {}),
+        ...(this.keys.physical.prepareLayouts
+          ? await this.keys.physical.prepareLayouts(
+              prepared.snapshot.manifest,
+              new Map([
+                ...prepared.schemaChanges,
+                ...[...(prepared.physicalRecordPolicies?.keys() ?? [])].map(
+                  (name) => [name, catalog.get(name)!] as const,
+                ),
+              ]),
+              prepared.recreatedCollections,
+              transaction.signal,
+              transactionId,
+              prepared.physicalRecordPolicies,
+              transaction.resources,
+            )
+          : {}),
         format: 1,
         transactionId,
         commitHead: commitKey,

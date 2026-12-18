@@ -160,8 +160,18 @@ function inspectSurface(symbols, label) {
   return signatures;
 }
 const baselineSignatures = inspectSurface(before, "baseline");
+// Deliberate additive APSE administration APIs. Existing overloads and the internal
+// contract traversal above retain the same compatibility checks.
+const additiveAdministration = new Set(
+  ["migratePhysicalStorage", "reorganizePhysicalIndex", "reorganizePhysicalRecords"].map(
+    (name) => `DuraxisDatabase().${name}:0`,
+  ),
+);
 for (const [path, count] of inspectSurface(after, "current"))
-  assert(count <= (baselineSignatures.get(path) ?? 0), path + ": newly exposed public overload");
+  if (additiveAdministration.has(path))
+    assert.equal(count, 1, path + ": administrative API overload count");
+  else
+    assert(count <= (baselineSignatures.get(path) ?? 0), path + ": newly exposed public overload");
 for (const symbol of before) {
   const actual = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
   if (!(actual.flags & ts.SymbolFlags.Type) || actual.flags & ts.SymbolFlags.Class) continue;

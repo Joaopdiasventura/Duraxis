@@ -228,12 +228,17 @@ export class GarbageCollector {
         this.keys.objectPrefix,
         this.keys.indexNodePrefix,
         this.keys.commitPrefix,
+        ...(this.keys.physical.references.auxiliaryPrefixes ?? []),
       ])
         for await (const object of iterate(prefix, {
           pageSize: Math.min(batchSize, 1000),
           signal: budget.signal,
         })) {
-          if (prefix == this.keys.objectPrefix) scanned++;
+          if (
+            prefix == this.keys.objectPrefix ||
+            this.keys.physical.references.auxiliaryPrefixes?.includes(prefix)
+          )
+            scanned++;
           else if (prefix == this.keys.indexNodePrefix) nodesScanned++;
           else commitsScanned++;
 
@@ -246,6 +251,12 @@ export class GarbageCollector {
             this.keys.physical.references.validateObjectKey(object.key);
           else if (object.key.startsWith(this.keys.indexNodePrefix))
             this.keys.physical.references.validateIndexNodeKey(object.key);
+          else if (
+            this.keys.physical.references.auxiliaryPrefixes?.some((prefix) =>
+              object.key.startsWith(prefix),
+            )
+          )
+            this.keys.physical.references.validateAuxiliary!(object.key);
           else this.keys.physical.references.validateCommitKey(object.key);
 
           if (!Number.isSafeInteger(object.createdAt))

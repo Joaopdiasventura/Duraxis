@@ -3,6 +3,7 @@
   "compiler": "7.0.2",
   "sourceFingerprints": {
     "docs/examples/core.ts": "2865d7e4d91a61b1950d62229bf6588efe86d1db9ae84783af7caff3eeeac31b",
+    "docs/examples/apse.ts": "c7774d5d63a11229016e97db4da4a07b8f2b04e406592d85a32f5b4f2b90811a",
     "docs/examples/standalone.ts": "5bc66db5f3940b735165c03ba778977978cd33dc06fbf15174e7abbb0988c1a9",
     "docs/examples/nestjs.ts": "4b522d1e60a12a9bb258ec3e7107360cf221d9db07e0eaae8866bbadf83917cb",
     "docs/examples/disk.ts": "bdefd10821f2d33f6faadb509308cabc750082c4bf48125368eac50cef9e542c",
@@ -37,7 +38,7 @@
   },
   "checks": [
     "strict TypeScript compilation",
-    "10 local executable examples",
+    "11 local executable examples",
     "CLI help and offline initialization",
     "isolated CLI migration lifecycle on temporary disk"
   ]

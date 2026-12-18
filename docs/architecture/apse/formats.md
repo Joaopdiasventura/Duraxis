@@ -1,3 +1,9 @@
+<p align="center">
+  <img src="../../../assets/logo.svg" alt="Duraxis" width="320">
+</p>
+
+<p align="center"><strong>Your application. Your storage. Your database.</strong></p>
+
 # APSE binary codec formats, V1
 
 All integer fields are unsigned and little endian unless stated otherwise. Sizes
@@ -129,7 +135,7 @@ Additional-field layouts currently plan complete reads rather than rejecting que
 length followed by raw ordered-key bytes; then either count values (varuint length
 and raw bytes each) or an internal-reference encoding. Mode 0 stores count+1
 reference strings. Mode 1 stores a common namespace/node prefix string followed by
-count+1 raw 48-byte UUID/SHA-256 pairs. Mode 1 is mandatory when every child uses the
+count+1 raw 68-byte UUID/SHA-256/policy references. Mode 1 is mandatory when every child uses the
 same APSE node prefix; mode 0 rejects that noncanonical representation. Unknown
 modes, malformed prefixes or truncated references reject.
 
@@ -144,8 +150,9 @@ encoded byte capacity both bound page formation. There is no prefix compression.
 ## Namespace-bound references
 
 The shared authoritative control key is namespace/manifest. Other APSE objects
-use namespace/adaptive/v1/. Node and commit tokens encode UUID (16 bytes) followed
-by SHA-256 (32 bytes), represented by canonical unpadded Base64url externally.
+use namespace/adaptive/v1/. Commit tokens encode UUID (16 bytes) followed by SHA-256 (32 bytes). Node tokens
+append the 20-byte immutable policy below, for 68 raw bytes total. Tokens use
+canonical unpadded Base64url externally.
 Layout tokens are 32-byte whole-DBM SHA-256 digests. Basic immutable object tokens
 contain kind 0, UUID and SHA-256 (49 bytes). DBF tokens contain kind 1 (compact) or
 2 (authenticated metadata), UUID, whole-record digest, layout digest, u32 total
@@ -160,24 +167,57 @@ All families use the 16-byte header and 32-byte SHA-256 trailer described above,
 with independently checked magic and version 1. Their payload is a binary logical
 array [namespace, value]. No JSON encode/decode round trip is involved.
 
-| Family                                | Magic | Value                                                               |
-| ------------------------------------- | ----- | ------------------------------------------------------------------- |
-| Atomic control with embedded manifest | DBH1  | Exact control object, engine=adaptive, engineVersion=1              |
-| Commit                                | DBC1  | [transaction UUID, previous commit reference or null]               |
-| Statistics                            | DBS1  | Bounded persisted entries; shared schema/lifecycle validation       |
-| Lock                                  | DBL1  | Owner UUID and fencing sequence                                     |
-| Lease                                 | DBE1  | Owner, fencing/priority, expiry, state, count and terminal evidence |
-| Outcome                               | DBO1  | [bound transaction UUID, 0=not committed or 1=committed]            |
-| Idempotency                           | DBI1  | Request-key map to transaction UUID and expiry                      |
-| Sequences                             | DBQ1  | Sequence-key map to nonnegative safe integers                       |
-| Fixed index policy                    | DBT1  | [maximum entries, maximum page bytes]                               |
+| Family                                | Magic | Value                                                                     |
+| ------------------------------------- | ----- | ------------------------------------------------------------------------- |
+| Atomic control with embedded manifest | DBH1  | Exact control object, engine=adaptive, engineVersion=1                    |
+| Commit                                | DBC1  | [transaction UUID, previous commit reference or null]                     |
+| Statistics                            | DBS1  | {entries, physical}; bounded schema/lifecycle and physical workload state |
+| Lock                                  | DBL1  | Owner UUID and fencing sequence                                           |
+| Lease                                 | DBE1  | Owner, fencing/priority, expiry, state, count and terminal evidence       |
+| Outcome                               | DBO1  | [bound transaction UUID, 0=not committed or 1=committed]                  |
+| Idempotency                           | DBI1  | Request-key map to transaction UUID and expiry                            |
+| Sequences                             | DBQ1  | Sequence-key map to nonnegative safe integers                             |
+| Fixed index policy                    | DBT1  | [maximum entries, maximum page bytes]; standalone codec                   |
+| Physical migration progress           | DBX1  | Namespace-bound progress/source generation and validation state           |
 
 DBH1 requires engine identity/version, format, control revision, data generation,
 embedded data manifest, lock/lease/outcome roots and fencing sequence, with no
 unknown fields. The embedded manifest carries format, transaction ID, commit head,
-primary root, index roots and normalized catalog. Shared logical validators enforce
-schema names, declared index roots, generation consistency, UUIDs, ownership and
-fencing semantics. The checksum detects corruption; CAS and transaction fencing
-remain shared engine responsibilities. This codec is not an initialization protocol.
-Binary layout-root publication and adaptive/root-bound policy persistence remain
-unfinished; DBM objects and fixed policy values are independently encodable today.
+primary root, index roots, normalized catalog, layouts, lineages and maintenance.
+Layouts and lineages are exact maps keyed by current collection name; every schema
+requires both bindings and undeclared bindings reject. Lineages are transaction
+UUIDs independent of content-deduplicated DBM identities. Maintenance timestamps
+are nonnegative safe integers, keyed by index name or record-layout:collection. Shared
+validators enforce schemas, declared index roots, generation consistency, UUIDs,
+ownership and fencing. Immutable DBM persistence precedes transactional publication.
+History and record references retain historical DBM objects.
+
+## Immutable per-root page policy
+
+Node reference bytes after the UUID/digest contain this exact 20-byte structure:
+
+| Offset | Type | Meaning                                     |
+| ------ | ---- | ------------------------------------------- |
+| 0      | u16  | Policy format revision, 1                   |
+| 2      | u16  | Maximum entries, 3..4096                    |
+| 4      | u32  | Hard complete page byte limit, 256..1048576 |
+| 8      | u32  | Leaf target bytes, 256..hard limit          |
+| 12     | u32  | Internal target bytes, 256..hard limit      |
+| 16     | u16  | Target occupancy times 10000, 5000..9500    |
+| 18     | u16  | Flags, zero                                 |
+
+SHA-256 of these canonical bytes is the stable policy identity. Root and child
+references must carry identical policy bytes. A page must fit its authenticated
+hard byte/entry limits. A single large entry can exceed a soft target while still
+fitting the hard limit. Target occupancy guides candidate costing; it is not a
+promise that every page maintains that exact occupancy after arbitrary writes.
+Staging uses final-size references, avoiding capacity decisions based on shorter
+placeholder strings. Policy changes build a separate CoW tree and atomically
+publish a new root. Historical roots retain their original policy.
+
+DBX1 progress includes source namespace/generation, schema fingerprint, target
+engine, phase, position, primary cursor, copied count and destination generation.
+Phases are copy, raw, administration, verify-source, verify-target, ready and cutover.
+Progress is published with each bounded destination batch. Generations and source
+schemas must still match on resumption. Locks, leases and outcome history are never
+copied between namespaces.

@@ -5,6 +5,37 @@ import { decodeManifest } from "../__test__/physical-fixtures.js";
 import { STORAGE_COST_PROFILES } from "../query/planner/optimizer-options.js";
 import { StorageKeyManager } from "../security/storage-key-manager.js";
 import { recordKey } from "../catalog/collection-schema-model.js";
+import { materializationCost } from "../query/planner/materialization-cost.js";
+
+it("costs decoded values, metadata discovery and authenticated group amplification independently", () => {
+  const profile = STORAGE_COST_PROFILES.memory;
+  const field = materializationCost("projected-record", 2, 256, profile, "balanced", false, {
+    decodedBytes: 8,
+    authenticatedBytes: 256,
+    metadataBytes: 128,
+    authenticationRanges: 2,
+  });
+  const group = materializationCost("projected-record", 2, 32768, profile, "balanced", false, {
+    decodedBytes: 8,
+    authenticatedBytes: 32768,
+    metadataBytes: 128,
+    authenticationRanges: 2,
+  });
+  const cached = materializationCost("projected-record", 1, 128, profile, "balanced", false, {
+    decodedBytes: 8,
+    authenticatedBytes: 128,
+    authenticationRanges: 1,
+  });
+  expect(group.totalCost).toBeGreaterThan(field.totalCost);
+  expect(group.cpuWork).toBeGreaterThan(field.cpuWork);
+  expect(group.decodedBytes).toBe(field.decodedBytes);
+  expect(cached.totalCost).toBeLessThan(field.totalCost);
+  expect(() =>
+    materializationCost("projected-record", 1, 1, profile, "balanced", false, {
+      authenticatedBytes: -1,
+    }),
+  ).toThrow();
+});
 
 const schema = {
   name: "items",

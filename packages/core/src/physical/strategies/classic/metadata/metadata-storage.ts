@@ -17,16 +17,39 @@ export function createClassicMetadata(
   references: PhysicalReferenceStrategy,
 ): MetadataStorageStrategy {
   return Object.freeze<MetadataStorageStrategy>({
+    encodeMigration(value) {
+      return new TextEncoder().encode(
+        JSON.stringify({ identity: "duraxis.physical-migration", format: 1, value }),
+      );
+    },
+    decodeMigration(bytes) {
+      const parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+
+      if (
+        !parsed ||
+        parsed.identity !== "duraxis.physical-migration" ||
+        parsed.format !== 1 ||
+        !parsed.value ||
+        typeof parsed.value !== "object" ||
+        Array.isArray(parsed.value)
+      )
+        throw new Error("Invalid physical migration progress");
+
+      return parsed.value;
+    },
     maxManifestBytes: MAX_MANIFEST_BYTES,
     decodeIdempotency,
     encodeIdempotency,
     decodeSequences,
+    encodeSequences: (value) => new TextEncoder().encode(JSON.stringify(value)),
     encodeOwnership,
     decodeOwnership,
     encodeOutcome,
     decodeOutcome,
     encodeManifest: (value) => encodeManifest(value, references),
     decodeManifest: (bytes) => decodeManifest(bytes, references),
+    manifestFromControlHead: (value) =>
+      decodeManifest(encodeControlHead(value, references), references),
     encodeControlHead: (value) => encodeControlHead(value, references),
     decodeControlHead: (bytes) => decodeControlHead(bytes, references),
     encodeCommitRecord,

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 export const exampleNames = [
   "core",
+  "apse",
   "standalone",
   "nestjs",
   "disk",

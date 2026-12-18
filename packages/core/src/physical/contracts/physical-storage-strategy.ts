@@ -2,8 +2,29 @@ import type { RecordStorageStrategy } from "./record-storage-strategy.js";
 import type { IndexStorageStrategy } from "./index-storage-strategy.js";
 import type { MetadataStorageStrategy } from "./metadata-storage-strategy.js";
 import type { PhysicalReferenceStrategy } from "./physical-reference-strategy.js";
+import type { Manifest } from "../../commit/metadata-models.js";
+import type { CollectionDefinition } from "../../catalog/collection-schema-model.js";
+import type { RecordReadContext } from "./record-storage-strategy.js";
+import type { ResourceScope } from "../../resources/resource-manager.js";
 
 export interface PhysicalStorageStrategy {
+  readonly captureSnapshot?: (manifest: Manifest) => void;
+  readonly verifyCatalog?: (manifest: Manifest, context: RecordReadContext) => Promise<void>;
+  readonly diagnostics?: () => Readonly<Record<string, unknown>>;
+  readonly admit?: () => Promise<void>;
+  readonly close?: () => void;
+  readonly prepareLayouts?: (
+    previous: Manifest,
+    changes: ReadonlyMap<string, CollectionDefinition | null>,
+    recreated: ReadonlySet<string> | undefined,
+    signal: AbortSignal | undefined,
+    generation: string,
+    policies?: ReadonlyMap<string, "compact" | "grouped" | "selective">,
+    resources?: ResourceScope,
+  ) => Promise<{
+    physicalLayouts: ReadonlyMap<string, string>;
+    physicalLineages: ReadonlyMap<string, string>;
+  }>;
   readonly id: string;
   readonly records: RecordStorageStrategy;
   readonly indexes: IndexStorageStrategy;

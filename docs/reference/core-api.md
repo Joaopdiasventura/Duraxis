@@ -264,6 +264,19 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 
 ```ts
 export interface BPlusTreeNodeIO {
+  /** @internal */
+  hasCached?(ref: NodeId): boolean;
+  /** @internal */
+  readCost?(node: BPlusTreeNode):
+    | {
+        readonly requests: number;
+        readonly bytes: number;
+      }
+    | undefined;
+  /** @internal */
+  stagedReference?(policy: BPlusTreeOptions): NodeId | undefined;
+  /** @internal */
+  writeWithPolicy?(node: BPlusTreeNode, policy: BPlusTreeOptions): Promise<NodeId>;
   readonly resources?: ResourceScope;
   read(ref: NodeId, options?: StorageReadOptions): Promise<BPlusTreeNode>;
   write(node: BPlusTreeNode): Promise<NodeId>;
@@ -290,6 +303,9 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/index
 
 ```ts
 export interface BPlusTreeOptions {
+  /** @internal */ readonly leafBytes?: number;
+  /** @internal */ readonly internalBytes?: number;
+  /** @internal */ readonly targetOccupancy?: number;
   readonly maxKeys?: number;
   readonly maxNodeBytes?: number;
 }
@@ -819,6 +835,50 @@ class DuraxisDatabase {
     readonly bytes: number;
     readonly continuation: PrimaryKeyValue | null;
   }>;
+  migratePhysicalStorage(
+    destination: DuraxisDatabase,
+    options: {
+      readonly authorize: true;
+      readonly maxRecords?: number;
+      readonly maxBytes?: number;
+      readonly signal?: AbortSignal;
+      readonly cutover?: boolean;
+    },
+  ): Promise<{
+    readonly phase: string;
+    readonly records: number;
+    readonly sourceGeneration: string;
+    readonly destinationGeneration: string;
+  }>;
+  reorganizePhysicalRecords(
+    collection: string,
+    options: {
+      readonly authorize: true;
+      readonly policy?: "compact" | "grouped" | "selective";
+      readonly projectedFields?: readonly string[];
+      readonly expectedReads: number;
+      readonly horizonMonths?: number;
+      readonly after?: PrimaryKeyValue;
+      readonly maxRecords?: number;
+      readonly maxBytes?: number;
+      readonly signal?: AbortSignal;
+    },
+  ): Promise<{
+    readonly converted: number;
+    readonly policy: "compact" | "grouped" | "selective";
+    readonly continuation: PrimaryKeyValue | null;
+    readonly reason: string;
+  }>;
+  reorganizePhysicalIndex(options: {
+    readonly authorize: true;
+    readonly index: string;
+    readonly targetPageBytes: number;
+    readonly maxEntries?: number;
+    readonly maxBytes?: number;
+    readonly horizonOperations?: number;
+    readonly horizonMonths?: number;
+    readonly signal?: AbortSignal;
+  }): Promise<{ changed: boolean; reason: string; entries: number }>;
   analyze(collection: string, options?: AnalyzeOptions): Promise<CollectionStatistics>;
   getOptimizerMaintenanceStatus(): Readonly<{
     queuedCollections: number;
@@ -882,6 +942,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/datab
 
 ```ts
 export interface DuraxisDatabaseOptions {
+  readonly physicalStorage?: import("../physical/physical-storage-options.js").PhysicalStorageOptions;
   /** Explicitly admits segmented records; existing JSON records remain readable. */
   readonly recordFormat?: "json" | "segmented";
   readonly optimizer?: OptimizerOptions;
@@ -927,6 +988,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/datab
 
 ```ts
 export interface DuraxisMetrics {
+  readonly physical?: Readonly<Record<string, unknown>>;
   readonly statisticsRefreshes: number;
   readonly statisticsRefreshFailures: number;
   readonly statisticsMaintenanceMs: number;
@@ -1839,6 +1901,7 @@ function normalizeDuraxisConnection(options: DuraxisConnectionOptions): {
   database: {
     namespace?: string;
     accessScope?: { readonly tenant: string; readonly currentTenant: () => string | undefined };
+    physicalStorage?: import("C:/Users/Jo\u00E3oVentura/projects/duraxis/packages/core/src/physical/physical-storage-options").PhysicalStorageOptions;
     recordFormat?: "json" | "segmented";
     optimizer?: import("packages/core/src/index").OptimizerOptions;
     transactions?: import("packages/core/src/index").LockOptions & {
@@ -2208,7 +2271,7 @@ class PrimaryIndex {
   prepare(root: string | null, changes: ReadonlyMap<string, string | null>): Promise<string | null>;
   readObject(
     ref: string,
-    options?: { readonly maxBytes?: number; readonly document?: boolean },
+    options?: { readonly maxBytes?: number; readonly document?: boolean; readonly entity?: string },
   ): Promise<Uint8Array>;
   referencesMany(
     manifest: Manifest,
@@ -3273,6 +3336,8 @@ export interface StorageCostProfile {
   readonly pageBytes: number;
   readonly entriesPerPage: number;
   readonly requestPriceUsd?: number;
+  readonly writeRequestPriceUsd?: number;
+  readonly storagePricePerGbMonthUsd?: number;
   readonly transferPricePerGbUsd?: number;
   readonly monetaryUnitUsd?: number;
 }

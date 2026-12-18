@@ -7,6 +7,7 @@ import { standalonePhysicalStorage } from "../physical/public-boundary.js";
 import type { RecordStorageStrategy } from "../physical/contracts/record-storage-strategy.js";
 import {
   ResourceExhaustedError,
+  resourceLimits,
   estimateBytes,
   type ResourceScope,
   type ResourceLimits,
@@ -24,7 +25,6 @@ import { prefixSuccessor } from "../indexes/index-key.js";
 import type { StorageDriver } from "@duraxis/storage";
 import {
   RECORD_PREFIX,
-  encodeDocument,
   fieldDefinition,
   indexFields,
   normalizeCollection,
@@ -189,9 +189,13 @@ export class ForeignKeyManager {
 
                 writes.set(childKey, {
                   type: "put",
-                  data: encodeDocument(
+                  data: await this.#records.prepareDocument(
                     validateDocument(relation.schema, next, options.limits),
-                    options.limits,
+                    relation.schema,
+                    snapshot.manifest.physicalLayouts?.get(relation.schema.name),
+                    options.limits ?? resourceLimits(),
+                    options.resources,
+                    options.signal,
                   ),
                 });
               } finally {

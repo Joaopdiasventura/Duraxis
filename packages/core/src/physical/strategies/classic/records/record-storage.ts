@@ -8,6 +8,7 @@ import type {
 } from "../../../contracts/record-storage-strategy.js";
 import type { classicReferences } from "../references/reference-storage.js";
 import type { DocumentRecord } from "../../../../catalog/collection-schema-model.js";
+import { encodeOwnedDocument } from "../../../../catalog/collection-schema-model.js";
 import { ResourceExhaustedError } from "../../../../resources/resource-manager.js";
 import {
   isSegmentedRecord,
@@ -81,6 +82,24 @@ export function createClassicRecords(
   format: "json" | "segmented" = "json",
 ): RecordStorageStrategy {
   return Object.freeze<RecordStorageStrategy>({
+    async prepareDocument(
+      document,
+      _schema,
+      _previous,
+      limits,
+      _resources,
+      signal,
+      policy,
+      encoding,
+    ) {
+      signal?.throwIfAborted();
+
+      if (policy !== undefined) throw new Error("CPSE does not admit binary record layouts");
+
+      return encodeOwnedDocument(document, limits, encoding);
+    },
+    copyBytes: (bytes) => new Uint8Array(bytes),
+    logicalBytes: (bytes) => bytes.byteLength,
     assertConversionSupported() {
       if (format !== "segmented")
         throw new Error("Record conversion requires the segmented writer encoding");

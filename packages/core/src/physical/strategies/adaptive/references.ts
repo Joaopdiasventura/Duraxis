@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { storageNamespace } from "../../../security/storage-namespace.js";
 import type { PhysicalReferenceStrategy } from "../../contracts/physical-reference-strategy.js";
 import type { BinaryRecordReference } from "./records.js";
+import { decodeLayout } from "./layout.js";
+import { encodePagePolicy, decodePagePolicy, POLICY_BYTES } from "./page-policy.js";
 import { BinaryReader, BinaryWriter, authenticate, bounded, digest } from "./binary.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -94,6 +96,26 @@ export function createAdaptiveReferences(namespace: string) {
     layoutKey(identity: string): string;
     validateLayoutKey(key: string): string;
   } = {
+    auxiliaryPrefixes: Object.freeze([layoutPrefix]),
+    validateAuxiliary(key) {
+      this.validateLayoutKey(key);
+    },
+    verifyAuxiliary(key, bytes) {
+      authenticate(bytes, Buffer.from(this.validateLayoutKey(key), "hex"));
+      decodeLayout(bytes);
+    },
+    encodeObjectReference(key) {
+      object(key);
+
+      return token(key, objectPrefix, [49, 89, 121]);
+    },
+    decodeObjectReference(bytes) {
+      const key = objectPrefix + Buffer.from(bytes).toString("base64url");
+
+      object(key);
+
+      return key;
+    },
     manifestKey: `${namespace}/manifest`,
     statisticsKey: `${root}statistics`,
     objectPrefix,
@@ -186,20 +208,33 @@ export function createAdaptiveReferences(namespace: string) {
       authenticate(bytes, data.subarray(16));
     },
     validateIndexNodeKey(key) {
-      const data = token(key, indexNodePrefix, [48]);
+      const data = token(key, indexNodePrefix, [48 + POLICY_BYTES]);
       uuidString(data.subarray(0, 16));
+      decodePagePolicy(data.subarray(48));
     },
     validateNodeReference(key) {
       this.validateIndexNodeKey(key);
     },
     nodeDigest(key) {
       this.validateIndexNodeKey(key);
-      return Buffer.from(token(key, indexNodePrefix, [48]).subarray(16)).toString("hex");
+      return Buffer.from(
+        token(key, indexNodePrefix, [48 + POLICY_BYTES]).subarray(16, 48),
+      ).toString("hex");
     },
-    nodeReference(bytes) {
+    nodeReference(bytes, policy) {
       return (
         indexNodePrefix +
-        Buffer.concat([uuidBytes(randomUUID()), digest(bytes)]).toString("base64url")
+        Buffer.concat([
+          uuidBytes(randomUUID()),
+          digest(bytes),
+          encodePagePolicy({
+            maxKeys: policy?.maxKeys ?? 4096,
+            maxNodeBytes: policy?.maxNodeBytes ?? 65536,
+            leafBytes: policy?.leafBytes,
+            internalBytes: policy?.internalBytes,
+            targetOccupancy: policy?.targetOccupancy,
+          }),
+        ]).toString("base64url")
       );
     },
     layoutKey(identity) {

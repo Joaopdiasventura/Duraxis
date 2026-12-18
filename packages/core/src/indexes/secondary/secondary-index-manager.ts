@@ -268,8 +268,6 @@ export class SecondaryIndexManager {
   ): Promise<Map<string, string | null>> {
     const roots = new Map(previousManifest.indexRoots);
     const declared = new Set<string>();
-    const tree = new BPlusTree(this.nodes, {}, this.keys.physical.indexes);
-
     for (const [collectionName, schema] of catalog) {
       const previousSchema = previousManifest.catalog.get(collectionName);
 
@@ -277,6 +275,12 @@ export class SecondaryIndexManager {
 
       for (const index of schema.indexes) {
         const id = indexId(collectionName, index.name);
+
+        const tree = new BPlusTree(
+          this.nodes,
+          {},
+          this.keys.physical.indexes.forIndex?.(id) ?? this.keys.physical.indexes,
+        );
 
         declared.add(id);
 
@@ -427,7 +431,12 @@ export class SecondaryIndexManager {
     index: SecondaryIndexDefinition,
     primaryRoot: string | null,
   ): Promise<string | null> {
-    const tree = new BPlusTree(this.nodes, {}, this.keys.physical.indexes);
+    const tree = new BPlusTree(
+      this.nodes,
+      {},
+      this.keys.physical.indexes.forIndex?.(indexId(collection, index.name)) ??
+        this.keys.physical.indexes,
+    );
 
     let root: string | null = null;
     let operations: BatchOperation[] = [];
@@ -504,7 +513,13 @@ export class SecondaryIndexManager {
 
     if (root == null || limit == 0) return;
 
-    const tree = new BPlusTree(this.nodes, {}, this.keys.physical.indexes);
+    const tree = new BPlusTree(
+      this.nodes,
+      {},
+      this.keys.physical.indexes.forIndex?.(indexId(collection, indexName)) ??
+        this.keys.physical.indexes,
+    );
+
     const bounds = secondaryIndexBounds(index, options);
 
     for await (const entry of tree.scan(root, {
@@ -542,11 +557,12 @@ export class SecondaryIndexManager {
     const { index, root } = this.resolve(manifest, collection, indexName);
     const ranges = prefixes.map((prefix) => secondaryIndexBounds(index, { prefix }));
 
-    for await (const entry of new BPlusTree(this.nodes, {}, this.keys.physical.indexes).scanMany(
-      root,
-      ranges,
-      options,
-    ))
+    for await (const entry of new BPlusTree(
+      this.nodes,
+      {},
+      this.keys.physical.indexes.forIndex?.(indexId(collection, indexName)) ??
+        this.keys.physical.indexes,
+    ).scanMany(root, ranges, options))
       yield { id: decodePrimaryIdentity(decoder.decode(entry.value)), key: entry.key };
   }
 }

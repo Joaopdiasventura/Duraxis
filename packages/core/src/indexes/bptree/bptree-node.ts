@@ -52,12 +52,23 @@ export type BatchOperation =
     };
 
 export interface BPlusTreeNodeIO {
+  /** @internal */
+  hasCached?(ref: NodeId): boolean;
+  /** @internal */
+  readCost?(node: BPlusTreeNode): { readonly requests: number; readonly bytes: number } | undefined;
+  /** @internal */
+  stagedReference?(policy: BPlusTreeOptions): NodeId | undefined;
+  /** @internal */
+  writeWithPolicy?(node: BPlusTreeNode, policy: BPlusTreeOptions): Promise<NodeId>;
   readonly resources?: ResourceScope;
   read(ref: NodeId, options?: StorageReadOptions): Promise<BPlusTreeNode>;
   write(node: BPlusTreeNode): Promise<NodeId>;
 }
 
 export interface BPlusTreeOptions {
+  /** @internal */ readonly leafBytes?: number;
+  /** @internal */ readonly internalBytes?: number;
+  /** @internal */ readonly targetOccupancy?: number;
   readonly maxKeys?: number;
   readonly maxNodeBytes?: number;
 }

@@ -114,6 +114,7 @@ export class ManifestReachabilityScanner implements ReachabilityScanner {
       }
 
       if (snapshot.manifest.primaryRoot) await visit(snapshot.manifest.primaryRoot, 0);
+      for (const reference of snapshot.manifest.physicalLayouts?.values() ?? []) add(reference);
 
       for (const root of snapshot.manifest.indexRoots.values()) if (root) await visit(root, 0);
 
@@ -121,7 +122,11 @@ export class ManifestReachabilityScanner implements ReachabilityScanner {
         signal: budget.signal,
       })) {
         budget.check();
+
         add(entry.ref);
+
+        for (const reference of this.keys.physical.records.referencedLayouts?.(entry.ref) ?? [])
+          add(reference);
       }
 
       return reachable;

@@ -7,6 +7,34 @@ import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import { expect, it, vi } from "vitest";
 import { DuraxisModule, getDuraxisDatabaseToken, withDuraxisBootstrap } from "../index.js";
 import { DuraxisConnectionRegistry } from "../duraxis.registry.js";
+import type { DuraxisDatabase } from "@duraxis/core";
+
+it("captures explicit APSE configuration through Nest and releases resources at shutdown", async () => {
+  const storage = new MemoryStorageDriver();
+  const module = await Test.createTestingModule({
+    imports: [
+      DuraxisModule.forRoot({
+        driver: () => storage,
+        entities: [],
+        database: { physicalStorage: { strategy: "adaptive" } },
+      }),
+    ],
+  }).compile();
+  const database = module.get<DuraxisDatabase>(getDuraxisDatabaseToken());
+  try {
+    await database.defineCollection({
+      name: "items",
+      fields: { id: { type: "number", primary: true }, value: { type: "string" } },
+      indexes: [],
+    });
+    await database.transaction((tx) => tx.insertDocument("items", { id: 1, value: "binary" }));
+    expect(await database.getDocument("items", 1)).toEqual({ value: "binary" });
+    await database.verifyIntegrity();
+  } finally {
+    await module.close();
+  }
+  expect(database.getMetrics().resources.current.workingBytes ?? 0).toBe(0);
+});
 
 it("closes a created connection when an unrelated provider prevents Nest bootstrap", async () => {
   const storage = Object.assign(new MemoryStorageDriver(), { close: async () => {} });

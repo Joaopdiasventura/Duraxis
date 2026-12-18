@@ -28,6 +28,12 @@ export function classicReferences(namespace: string) {
   const commitPattern = new RegExp(`^${escapeRegex(commitPrefix)}(${UUID})-([a-f0-9]{64})$`);
 
   return Object.freeze({
+    encodeObjectReference(key: string) {
+      return new TextEncoder().encode(key);
+    },
+    decodeObjectReference(bytes: Uint8Array) {
+      return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    },
     manifestKey,
     statisticsKey,
     objectPrefix,

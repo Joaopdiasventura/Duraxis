@@ -138,14 +138,17 @@ it("restricts contracts to contracts and shared domain models", () => {
     "catalog/collection-schema-model.ts",
     "indexes/bptree/bptree-node.ts",
     "query/statistics/statistics.types.ts",
+    "resources/resource-manager.ts",
   ]);
   for (const name of source.keys())
     if (name.startsWith("physical/contracts/"))
-      for (const dep of dependencies(name))
+      for (const dep of dependencies(name)) {
+        if (dep.target === "resources/resource-manager.ts") expect(dep.typeOnly).toBe(true);
         expect(
           dep.target.startsWith("physical/contracts/") || allowed.has(dep.target),
           name + " -> " + dep.target,
         ).toBe(true);
+      }
 });
 it("requires explicit physical injection at every internal tree construction", () => {
   expect([...source.keys()].some((name) => name.startsWith("physical/compatibility/"))).toBe(false);

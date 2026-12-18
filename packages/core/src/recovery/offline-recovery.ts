@@ -30,9 +30,11 @@ export async function verifyOfflineRecovery(
 
     if (entry.key.endsWith("/manifest")) namespaces.add(entry.key.slice(0, -9));
 
-    const managed = /^(.*)\/(?:objects\/|commits\/|indexes\/nodes\/|statistics\/catalog-v1$)/.exec(
-      entry.key,
-    );
+    const managed = (
+      options.physicalStorage?.strategy === "adaptive"
+        ? /^(.*)\/adaptive\/v1\/(?:objects\/|commits\/|indexes\/nodes\/|layouts\/|statistics$)/
+        : /^(.*)\/(?:objects\/|commits\/|indexes\/nodes\/|statistics\/catalog-v1$)/
+    ).exec(entry.key);
 
     if (managed) required.add(managed[1]!);
   }
@@ -50,97 +52,102 @@ export async function verifyOfflineRecovery(
   for (const namespace of namespaces) {
     signal?.throwIfAborted();
 
-    const keys = createPhysicalStorage({ namespace });
-    const object = await storage.get(keys.manifestKey, { signal });
-
-    if (!object) throw new StorageError("Control head disappeared", "CORRUPTION");
-
-    const head = keys.physical.metadata.decodeControlHead(object.data);
-    const manifest = keys.physical.metadata.decodeManifest(object.data);
-
-    const ownership = new OwnershipTables(storage, keys);
-
-    const outcomes = new OutcomeTable(storage, keys);
-
-    const cache = new BPlusTreeNodeCache(
-      new BPlusTreeNodeStore(storage, keys),
-      64,
-      1024 * 1024,
-      undefined,
-      keys.physical.indexes,
-    );
-
-    const database = new DuraxisDatabase({ ...options, namespace, storage });
+    const keys = createPhysicalStorage({ ...options, namespace, storage });
 
     try {
-      if (
-        (await ownership.entries(head.lockRoot, false, 1)).length ||
-        (await ownership.hasActiveLease(head.leaseRoot))
-      )
-        throw new StorageError(
-          "Outstanding transaction ownership; reconstruction and transaction reconciliation required",
-          "CORRUPTION",
-        );
+      const object = await storage.get(keys.manifestKey, { signal });
 
-      for (const root of [head.lockRoot, head.leaseRoot, head.outcomeRoot]) {
-        const result = await new BPlusTreeValidator(
-          cache,
-          undefined,
-          undefined,
-          keys.physical.indexes,
-        ).validate(root, { signal });
+      if (!object) throw new StorageError("Control head disappeared", "CORRUPTION");
 
-        if (!result.valid)
-          throw new StorageError("Invalid transaction evidence tree", "CORRUPTION");
+      const head = keys.physical.metadata.decodeControlHead(object.data);
+      const manifest = keys.physical.metadata.decodeManifest(object.data);
+
+      const ownership = new OwnershipTables(storage, keys);
+
+      const outcomes = new OutcomeTable(storage, keys);
+
+      const cache = new BPlusTreeNodeCache(
+        new BPlusTreeNodeStore(storage, keys),
+        64,
+        1024 * 1024,
+        undefined,
+        keys.physical.indexes,
+      );
+
+      const database = new DuraxisDatabase({ ...options, namespace, storage });
+
+      try {
+        if (
+          (await ownership.entries(head.lockRoot, false, 1)).length ||
+          (await ownership.hasActiveLease(head.leaseRoot))
+        )
+          throw new StorageError(
+            "Outstanding transaction ownership; reconstruction and transaction reconciliation required",
+            "CORRUPTION",
+          );
+
+        for (const root of [head.lockRoot, head.leaseRoot, head.outcomeRoot]) {
+          const result = await new BPlusTreeValidator(
+            cache,
+            undefined,
+            undefined,
+            keys.physical.indexes,
+          ).validate(root, { signal });
+
+          if (!result.valid)
+            throw new StorageError("Invalid transaction evidence tree", "CORRUPTION");
+        }
+
+        await database.verifyIntegrity({ signal });
+
+        let checked = 0;
+
+        for await (const entry of new BPlusTree(cache, {}, keys.physical.indexes).scan(
+          head.outcomeRoot,
+        )) {
+          signal?.throwIfAborted();
+
+          if (++checked > 100_000)
+            throw new StorageError("Offline outcome verification limit exceeded", "RESOURCE_LIMIT");
+
+          const id = new TextDecoder("utf-8", { fatal: true }).decode(entry.key);
+
+          if ((await outcomes.status(head.outcomeRoot, id)) === "unknown")
+            throw new StorageError("Unresolved transaction outcome", "CORRUPTION");
+        }
+
+        let cursor = manifest.commitHead;
+
+        checked = 0;
+
+        while (cursor) {
+          signal?.throwIfAborted();
+
+          if (++checked > 100_000)
+            throw new StorageError("Offline history verification limit exceeded", "RESOURCE_LIMIT");
+
+          const record = await readCommitRecord(storage, keys, cursor);
+
+          if ((await outcomes.status(head.outcomeRoot, record.transactionId)) !== "committed")
+            throw new StorageError("Commit history lacks committed outcome evidence", "CORRUPTION");
+
+          cursor = record.previous;
+        }
+
+        if ((await storage.get(keys.manifestKey))?.version !== object.version)
+          throw new StorageError(
+            "Control head changed during offline verification",
+            "OWNERSHIP_CONFLICT",
+          );
+      } finally {
+        ownership.dispose();
+        outcomes.dispose();
+        cache.dispose();
+
+        await database.close();
       }
-
-      await database.verifyIntegrity({ signal });
-
-      let checked = 0;
-
-      for await (const entry of new BPlusTree(cache, {}, keys.physical.indexes).scan(
-        head.outcomeRoot,
-      )) {
-        signal?.throwIfAborted();
-
-        if (++checked > 100_000)
-          throw new StorageError("Offline outcome verification limit exceeded", "RESOURCE_LIMIT");
-
-        const id = new TextDecoder("utf-8", { fatal: true }).decode(entry.key);
-
-        if ((await outcomes.status(head.outcomeRoot, id)) === "unknown")
-          throw new StorageError("Unresolved transaction outcome", "CORRUPTION");
-      }
-
-      let cursor = manifest.commitHead;
-
-      checked = 0;
-
-      while (cursor) {
-        signal?.throwIfAborted();
-
-        if (++checked > 100_000)
-          throw new StorageError("Offline history verification limit exceeded", "RESOURCE_LIMIT");
-
-        const record = await readCommitRecord(storage, keys, cursor);
-
-        if ((await outcomes.status(head.outcomeRoot, record.transactionId)) !== "committed")
-          throw new StorageError("Commit history lacks committed outcome evidence", "CORRUPTION");
-
-        cursor = record.previous;
-      }
-
-      if ((await storage.get(keys.manifestKey))?.version !== object.version)
-        throw new StorageError(
-          "Control head changed during offline verification",
-          "OWNERSHIP_CONFLICT",
-        );
     } finally {
-      ownership.dispose();
-      outcomes.dispose();
-      cache.dispose();
-
-      await database.close();
+      keys.physical.close?.();
     }
   }
 }

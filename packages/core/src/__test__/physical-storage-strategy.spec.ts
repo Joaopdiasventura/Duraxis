@@ -42,7 +42,7 @@ for (const create of [() => createPhysicalStorage({}).physical]) {
       );
     });
 
-    it("matches baseline JSON and segmented bytes, full decoding, fields and limits", () => {
+    it("matches baseline JSON and segmented bytes, full decoding, fields and limits", async () => {
       const { records } = create();
       const json = bytes(golden.json),
         segmented = bytes(golden.segmented);
@@ -65,7 +65,8 @@ for (const create of [() => createPhysicalStorage({}).physical]) {
       expect(() => records.decode(segmented, 1)).toThrow();
       expect(() => records.decode(Buffer.from("[]"))).toThrow("Invalid stored document");
       const keys = createPhysicalStorage({});
-      const plan = records.planRead(golden.references.segmented, Infinity, Infinity).projection!;
+      const plan = (await records.planRead(golden.references.segmented, Infinity, Infinity))
+        .projection!;
       const layout = plan.decodeMetadata({
         data: segmented.subarray(plan.range.offset, plan.range.offset + plan.range.length),
         offset: plan.range.offset,

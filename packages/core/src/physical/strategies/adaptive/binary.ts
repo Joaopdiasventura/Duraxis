@@ -244,7 +244,19 @@ export function stringSize(value: string): number {
 }
 
 export type BinaryFamily =
-  "DBM1" | "DBP1" | "DBH1" | "DBC1" | "DBS1" | "DBL1" | "DBE1" | "DBO1" | "DBI1" | "DBQ1" | "DBT1";
+  | "DBM1"
+  | "DBP1"
+  | "DBH1"
+  | "DBC1"
+  | "DBS1"
+  | "DBL1"
+  | "DBE1"
+  | "DBO1"
+  | "DBI1"
+  | "DBQ1"
+  | "DBT1"
+  | "DBX1";
+
 export function frame(identity: BinaryFamily, payload: Uint8Array): Uint8Array {
   const writer = new BinaryWriter(bounded(payload.length + 48));
 

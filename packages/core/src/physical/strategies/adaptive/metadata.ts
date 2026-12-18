@@ -38,7 +38,11 @@ function shape(value: Record<string, unknown>, fields: readonly string[]): void 
 const number = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
-export function createAdaptiveMetadata(namespace: string, references: PhysicalReferenceStrategy) {
+export function createAdaptiveMetadata(
+  namespace: string,
+  references: PhysicalReferenceStrategy,
+  physical?: { snapshot(): unknown; restore(value: unknown): void },
+) {
   storageNamespace(namespace);
 
   function encode(family: BinaryFamily, value: unknown): Uint8Array {
@@ -66,12 +70,25 @@ export function createAdaptiveMetadata(namespace: string, references: PhysicalRe
       catalog: Object.fromEntries(
         [...manifest.catalog].map(([name, schema]) => [name, normalizeCollection(schema)]),
       ),
+      layouts: Object.fromEntries(manifest.physicalLayouts ?? []),
+      lineages: Object.fromEntries(manifest.physicalLineages ?? []),
+      maintenance: Object.fromEntries(manifest.physicalMaintenance ?? []),
     };
   }
 
   function manifestValue(value: unknown): Manifest {
     record(value);
-    shape(value, ["format", "transactionId", "commitHead", "primaryRoot", "indexRoots", "catalog"]);
+    shape(value, [
+      "format",
+      "transactionId",
+      "commitHead",
+      "primaryRoot",
+      "indexRoots",
+      "catalog",
+      "layouts",
+      "lineages",
+      "maintenance",
+    ]);
 
     if (
       value.format !== 1 ||
@@ -83,6 +100,39 @@ export function createAdaptiveMetadata(namespace: string, references: PhysicalRe
 
     record(value.indexRoots);
     record(value.catalog);
+    record(value.layouts);
+    record(value.lineages);
+    record(value.maintenance);
+
+    const physicalMaintenance = new Map<string, number>();
+
+    for (const [name, time] of Object.entries(value.maintenance)) {
+      if (!number(time)) throw new Error("Invalid physical maintenance timestamp");
+      physicalMaintenance.set(name, time);
+    }
+
+    const physicalLineages = new Map<string, string>();
+
+    for (const [name, lineage] of Object.entries(value.lineages)) {
+      if (typeof lineage !== "string" || !TRANSACTION_ID.test(lineage))
+        throw new Error("Invalid APSE collection lineage");
+
+      physicalLineages.set(name, lineage);
+    }
+
+    const physicalLayouts = new Map<string, string>();
+
+    for (const [name, reference] of Object.entries(value.layouts)) {
+      if (
+        typeof reference !== "string" ||
+        !reference.startsWith(`${namespace}/adaptive/v1/layouts/`) ||
+        !/^[A-Za-z0-9_-]{43}$/.test(reference.slice(`${namespace}/adaptive/v1/layouts/`.length))
+      )
+        throw new Error("Invalid APSE layout binding");
+
+      references.validateAuxiliary!(reference);
+      physicalLayouts.set(name, reference);
+    }
 
     const indexRoots = new Map<string, string | null>();
 
@@ -105,14 +155,32 @@ export function createAdaptiveMetadata(namespace: string, references: PhysicalRe
       primaryRoot: value.primaryRoot,
       indexRoots,
       catalog,
+      ...(physicalLayouts.size ? { physicalLayouts } : {}),
+      ...(physicalLineages.size ? { physicalLineages } : {}),
+      ...(physicalMaintenance.size ? { physicalMaintenance } : {}),
     };
 
     validateManifest(manifest, references);
 
+    for (const name of physicalMaintenance.keys())
+      if (
+        name !== "primary" &&
+        !indexRoots.has(name) &&
+        !(name.startsWith("record-layout:") && catalog.has(name.slice("record-layout:".length)))
+      )
+        throw new Error("Undeclared APSE physical maintenance binding");
+
+    for (const name of catalog.keys())
+      if (!physicalLayouts.has(name) || !physicalLineages.has(name))
+        throw new Error("Missing APSE physical catalog binding");
+
+    for (const name of [...physicalLayouts.keys(), ...physicalLineages.keys()])
+      if (!catalog.has(name)) throw new Error("Undeclared APSE physical catalog binding");
+
     return manifest;
   }
 
-  function validateHead(value: unknown): AtomicControlHead {
+  function validateHead(value: unknown): { head: AtomicControlHead; manifest: Manifest } {
     record(value);
 
     shape(value, [
@@ -147,7 +215,7 @@ export function createAdaptiveMetadata(namespace: string, references: PhysicalRe
     if (value.dataGeneration !== (manifest.transactionId || "initial"))
       throw new Error("APSE data generation mismatch");
 
-    return head;
+    return { head, manifest };
   }
 
   function sequences(value: unknown): Record<string, number> {
@@ -193,6 +261,14 @@ export function createAdaptiveMetadata(namespace: string, references: PhysicalRe
     encodeIndexPolicy(value: IndexPagePolicy): Uint8Array;
     decodeIndexPolicy(bytes: Uint8Array): IndexPagePolicy;
   } = {
+    encodeMigration(value) {
+      return encode("DBX1", value);
+    },
+    decodeMigration(bytes) {
+      const value = decode("DBX1", bytes);
+      record(value);
+      return value;
+    },
     maxManifestBytes: MAX_BINARY_BYTES,
     encodeManifest(manifest) {
       return this.encodeControlHead({
@@ -207,7 +283,11 @@ export function createAdaptiveMetadata(namespace: string, references: PhysicalRe
       });
     },
     decodeManifest(bytes) {
-      return manifestValue(this.decodeControlHead(bytes).manifest);
+      return validateHead(decode("DBH1", bytes)).manifest;
+    },
+    manifestFromControlHead(head) {
+      const value = validateHead({ ...head, engine: "adaptive", engineVersion: 1 });
+      return value.manifest;
     },
     encodeControlHead(head) {
       const value = { ...head, engine: "adaptive", engineVersion: 1 };
@@ -215,7 +295,7 @@ export function createAdaptiveMetadata(namespace: string, references: PhysicalRe
       return encode("DBH1", value);
     },
     decodeControlHead(bytes) {
-      return validateHead(decode("DBH1", bytes));
+      return validateHead(decode("DBH1", bytes)).head;
     },
     encodeCommitRecord(value) {
       if (value.format !== 1) throw new Error("Invalid APSE commit format");
@@ -296,7 +376,7 @@ export function createAdaptiveMetadata(namespace: string, references: PhysicalRe
       if (value.length > 1024) throw new Error("APSE statistics entry limit exceeded");
 
       const entries = value.map((entry) => ({
-        ...entry,
+        ...Object.fromEntries(Object.entries(entry).filter(([, value]) => value !== undefined)),
         schemaSignature: Buffer.from(digest(Buffer.from(entry.schemaSignature))).toString("hex"),
         indexes: entry.indexes.map((index) => ({
           ...index,
@@ -309,13 +389,20 @@ export function createAdaptiveMetadata(namespace: string, references: PhysicalRe
         })),
       }));
 
-      return encode("DBS1", entries);
+      return encode("DBS1", { entries, physical: physical?.snapshot() ?? null });
     },
     decodeStatistics(bytes, catalog) {
-      const entries = decode("DBS1", bytes);
+      const payload = decode("DBS1", bytes);
+
+      record(payload);
+      shape(payload, ["entries", "physical"]);
+
+      const entries = payload.entries;
 
       if (!Array.isArray(entries) || entries.length > 1024)
         throw new Error("Invalid APSE statistics entries");
+
+      physical?.restore(payload.physical);
 
       return restoreStatisticsEntries(entries, catalog);
     },

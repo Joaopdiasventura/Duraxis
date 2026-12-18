@@ -3824,6 +3824,12 @@
       "validation": "pnpm validate:docs:examples"
     },
     {
+      "id": "example-apse",
+      "path": "docs/examples/apse.ts",
+      "execution": "local-memory-or-temporary-disk",
+      "validation": "pnpm validate:docs:examples"
+    },
+    {
       "id": "example-standalone",
       "path": "docs/examples/standalone.ts",
       "execution": "local-memory-or-temporary-disk",

@@ -72,6 +72,7 @@ export function derived(root = process.cwd()) {
     legacyDocuments: legacy,
     examples: [
       "core",
+      "apse",
       "standalone",
       "nestjs",
       "disk",

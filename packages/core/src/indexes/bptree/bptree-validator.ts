@@ -67,6 +67,14 @@ export class BPlusTreeValidator {
     options: TraversalOptions = {},
     resources: ResourceScope | undefined = this.nodes.resources,
   ): Promise<BPlusTreeValidationResult> {
+    if (this.indexes.forRoot)
+      return new BPlusTreeValidator(
+        this.nodes,
+        undefined,
+        undefined,
+        this.indexes.forRoot(root),
+      ).validate(root, options, resources);
+
     const budget = new TraversalBudget(undefined, options, resources);
 
     const errors: string[] = [];
