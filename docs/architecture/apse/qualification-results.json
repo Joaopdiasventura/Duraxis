@@ -19,9 +19,9 @@
       "result": "passed",
       "filesPassed": 119,
       "filesSkipped": 2,
-      "testsPassed": 1196,
-      "testsSkipped": 56,
-      "durationSeconds": 230.76
+      "testsPassed": 1205,
+      "testsSkipped": 49,
+      "durationSeconds": 141.28
     },
     {
       "command": "pnpm exec vitest run apse-runtime physical-design --no-file-parallelism",
@@ -144,7 +144,7 @@
       "result": "passed",
       "filesPassed": 119,
       "filesSkipped": 2,
-      "testsPassed": 1204,
+      "testsPassed": 1205,
       "testsSkipped": 49
     },
     "cpsePublicApi": "passed; 231 baseline declaration exports and runtime exports unchanged",
@@ -158,6 +158,26 @@
       "samplesPerWorkload": 300,
       "isolatedProcesses": true,
       "formatV1Changed": false
+    },
+    "performanceIteration": {
+      "codecBefore": "codec-performance-before.json",
+      "codecAfter": "codec-performance-after.json",
+      "logicalAccountingBefore": "codec-performance-logical-before.json",
+      "iterationsPerPhase": 1000,
+      "schemaCompileCpuUsPerOperation": {
+        "ascii": { "before": 42.78, "after": 25.1 },
+        "sparse": { "before": 28.03, "after": 17.4 },
+        "unicode": { "before": 29.02, "after": 18.5 },
+        "wideProjection": { "before": 28.34, "after": 14.3 }
+      },
+      "apseCompactFullDecodeCpuUsPerOperation": {
+        "ascii": { "before": 56.8, "after": 38.5 },
+        "sparse": { "before": 19.8, "after": 17.7 },
+        "unicode": { "before": 39.9, "after": 31.8 },
+        "wideProjection": { "before": 148.3, "after": 128.2 }
+      },
+      "formatV1Changed": false,
+      "releaseVerdict": "experimental; CPSE remains default"
     },
     "runtimeBenchmarks": [
       {
@@ -176,6 +196,22 @@
         "modes": 6,
         "operationSamples": 5,
         "matchingLogicalStates": true,
+        "recordAndIndexReorganization": "skipped due default query working-set bounds"
+      },
+      {
+        "records": 1000,
+        "artifact": "runtime-benchmark-competitive-1k.json",
+        "processIsolated": true,
+        "driver": "Memory",
+        "modes": 6,
+        "operationSamples": 30,
+        "matchingLogicalStates": true,
+        "cpseJsonRetainedCoreBytes": 4026392,
+        "apseCompactRetainedCoreBytes": 5249191,
+        "cpseJsonProjectionBytes": 440130,
+        "apseCompactProjectionBytes": 456986,
+        "cpseJsonInsertBytes": 927796,
+        "apseCompactInsertBytes": 1090322,
         "recordAndIndexReorganization": "skipped due default query working-set bounds"
       },
       {

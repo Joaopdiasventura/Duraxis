@@ -31,6 +31,10 @@ const phases = Object.fromEntries(
     "binaryValueDecode",
     "projectionMetadata",
     "projectionField",
+    "layoutCompile",
+    "layoutResolution",
+    "logicalByteAccounting",
+    "authentication",
   ].map((name) => [name, { inclusiveSamples: 0, inclusiveSampledUsEstimate: 0 }]),
 );
 const names = {
@@ -40,6 +44,10 @@ const names = {
   decodeValue: "binaryValueDecode",
   decodeMetadata: "projectionMetadata",
   decodeField: "projectionField",
+  compileLayout: "layoutCompile",
+  layoutIdentity: "layoutResolution",
+  logicalValueBytes: "logicalByteAccounting",
+  authenticate: "authentication",
 };
 const self = new Map();
 for (let index = 0; index < profile.samples.length; index++) {

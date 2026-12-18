@@ -138,20 +138,24 @@ export class AdaptiveLayoutStore {
       throw new Error("APSE entity layout binding mismatch");
 
     const rules = Object.entries(normalized.fields ?? {});
+    const previousFields = previous
+      ? new Map(previous.fields.map((field) => [field.name, field]))
+      : undefined;
 
     const unchanged =
       previous &&
       previous.allowAdditionalFields === normalized.allowAdditionalFields &&
       (!policy || policy === previous.recordPolicy) &&
       previous.fields.length === rules.length &&
-      rules.every(([name, rule]) =>
-        previous.fields.some(
-          (field) =>
-            field.name === name &&
-            field.type === rule.type &&
-            field.nullable === (rule.nullable === true),
-        ),
-      );
+      rules.every(([name, rule]) => {
+        const field = previousFields!.get(name);
+
+        return (
+          field !== undefined &&
+          field.type === rule.type &&
+          field.nullable === (rule.nullable === true)
+        );
+      });
 
     if (unchanged) return { reference: previousReference!, layout: previous };
 

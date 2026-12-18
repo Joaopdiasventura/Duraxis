@@ -18,7 +18,7 @@
     "packages/core/src/mutations/mutation.types.ts": "ad2c07938ffd03fba34ef4800e2b8849f4e341238b047cae4df9083491aa9609",
     "packages/core/src/query/executor/operators/batched-index-join.ts": "384ce2a6f43d3ddc2e3647caca575ce12c68b1a929b30a195c8ed408c9d8c73f",
     "packages/core/src/indexes/bptree/bptree-node.ts": "c77e1768537abe43ceed73e0f3a798ef658924909c900c8ba85c779c55ecde1c",
-    "packages/core/src/indexes/bptree/bptree.ts": "8eb09c54f436268854708f6a5f3f9db4c20edcd5b318009b7737b58b3dfe9fb8",
+    "packages/core/src/indexes/bptree/bptree.ts": "fed2aa6d4520daadafd64c578222719c62edd1b9e66bcd95058f94bddeef3e10",
     "packages/core/src/indexes/bptree/bptree-node-cache.ts": "62d4fecd986e2651d4ebea7d3b1535969e2a9689af2ca478d78a4006a3d593eb",
     "packages/core/src/indexes/bptree/bptree-node-store.ts": "982c5bbd720fe2e946481a0afa2c6d073f866d05765dac8d0d1a12d76a713832",
     "packages/core/src/indexes/bptree/bptree-validator.ts": "22323100d06a2fd732e73c29697e9b6e413da1baea969708bdaf492a15df6b9e",

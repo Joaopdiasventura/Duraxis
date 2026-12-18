@@ -4,7 +4,12 @@ import {
   decodeBinaryRecord,
   binaryRecordProjection,
 } from "../physical/strategies/adaptive/records.js";
-import { compileLayout, LayoutSnapshot } from "../physical/strategies/adaptive/layout.js";
+import {
+  compileLayout,
+  decodeLayout,
+  encodeLayout,
+  LayoutSnapshot,
+} from "../physical/strategies/adaptive/layout.js";
 import { logicalValueBytes } from "../physical/strategies/adaptive/values.js";
 import { createBinaryIndexes } from "../physical/strategies/adaptive/indexes.js";
 import { digest } from "../physical/strategies/adaptive/binary.js";
@@ -27,6 +32,17 @@ const schema: CollectionDefinition = {
 };
 
 describe("APSE DBF records", () => {
+  it("compiles immutable execution layouts with canonical DBM bytes", () => {
+    const layout = compileLayout(schema),
+      persisted = encodeLayout(layout),
+      loaded = decodeLayout(persisted);
+
+    expect(Object.isFrozen(layout)).toBe(true);
+    expect(Object.isFrozen(layout.fields)).toBe(true);
+    expect(Object.isFrozen(layout.fields[0])).toBe(true);
+    expect(encodeLayout(loaded)).toEqual(persisted);
+    expect(loaded).toEqual(layout);
+  });
   it("matches an independently assembled empty-record golden fixture", () => {
     const layout = compileLayout({ name: "x", fields: {}, indexes: [] });
     const record = encodeBinaryRecord(layout, {});

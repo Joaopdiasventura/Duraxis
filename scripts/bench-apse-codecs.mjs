@@ -25,6 +25,12 @@ writeFileSync(entry, outputs.find((output) => output.type === "chunk" && output.
 const {
   compileLayout,
   LayoutSnapshot,
+  layoutIdentity,
+  encodeValue,
+  decodeValue,
+  logicalValueBytes,
+  authenticate,
+  digest,
   encodeBinaryRecord,
   decodeBinaryRecord,
   binaryRecordProjection,
@@ -175,11 +181,32 @@ for (const workload of workloads) {
       name: `APSE ${policy}`,
       bytes: record.bytes.length,
       metadataBytes: record.reference.metadataBytes,
+      authenticationHashesPerEncode: (() => {
+        const present = layout.fields.filter(
+          (field) =>
+            Object.hasOwn(workload.document, field.name) && workload.document[field.name] !== null,
+        ).length;
+        const groups = layout.groupFields ? Math.ceil(present / layout.groupFields) : 0;
+        return 1 + (layout.groupFields ? 1 + groups : 0);
+      })(),
+      authenticationHashesPerFullDecode: (() => {
+        const present = layout.fields.filter(
+          (field) =>
+            Object.hasOwn(workload.document, field.name) && workload.document[field.name] !== null,
+        ).length;
+        const groups = layout.groupFields ? Math.ceil(present / layout.groupFields) : 0;
+        return 1 + (layout.groupFields ? 1 + groups : 0);
+      })(),
       projection,
       encode: () => encodeBinaryRecord(layout, workload.document),
       decode: () => decodeBinaryRecord(record.bytes, record.reference, snapshot),
     });
   }
+  const value = workload.document,
+    encodedValue = encodeValue(value),
+    compiledLayout = compileLayout(schema, undefined, "selective"),
+    snapshot = new LayoutSnapshot([compiledLayout]);
+
   results.push({
     workload: workload.name,
     codecs: codecs.map((codec) => ({
@@ -190,6 +217,17 @@ for (const workload of workloads) {
       encode: measure(`${codec.name} encode`, codec.encode),
       decode: measure(`${codec.name} decode`, codec.decode),
     })),
+    phases: [
+      measure("APSE nested value encode", () => encodeValue(value)),
+      measure("APSE nested value decode", () => decodeValue(encodedValue)),
+      measure("APSE logical byte accounting", () => logicalValueBytes(workload.document)),
+      measure("APSE layout compile and fingerprint", () =>
+        compileLayout(schema, undefined, "selective"),
+      ),
+      measure("APSE layout resolution", () => snapshot.resolve(layoutIdentity(compiledLayout))),
+      measure("SHA256 digest", () => digest(json)),
+      measure("SHA256 authentication", () => authenticate(json, jsonHash)),
+    ],
   });
 }
 const node = {

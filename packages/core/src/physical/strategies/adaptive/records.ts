@@ -21,7 +21,14 @@ import {
   layoutField,
   layoutIdentity,
 } from "./layout.js";
-import { decodeValue, encodeValue, logicalValueBytes, type ValueDecodeBudget } from "./values.js";
+import {
+  decodeValue,
+  decodeValueDetails,
+  encodeValue,
+  logicalStringBytes,
+  logicalValueBytes,
+  type ValueDecodeBudget,
+} from "./values.js";
 
 const HEADER_BYTES = 52,
   MAX_METADATA_BYTES = 256 * 1024;
@@ -386,6 +393,14 @@ export function decodeBinaryRecord(
     document: DocumentRecord = {};
 
   const budget = { remaining: MAX_BINARY_ITEMS };
+  let logicalBytes = 2,
+    propertyCount = 0;
+
+  const accountProperty = (name: string, valueBytes: number) => {
+    logicalBytes = bounded(
+      logicalBytes + (propertyCount++ ? 1 : 0) + logicalStringBytes(name) + 1 + valueBytes,
+    );
+  };
 
   for (const group of parsed.groups)
     authenticate(bytes.subarray(group.offset, group.offset + group.length), group.digest!);
@@ -406,11 +421,33 @@ export function decodeBinaryRecord(
 
       bounded(--budget.remaining, MAX_BINARY_ITEMS);
     }
+    let value: unknown, valueBytes: number;
+
+    if (state === 1) {
+      value = null;
+      valueBytes = 4;
+    } else if (field.type === "json") {
+      const decoded = decodeValueDetails(
+        bytes.subarray(entry.offset, entry.offset + entry.length),
+        budget,
+      );
+      value = decoded.value;
+      valueBytes = decoded.logicalBytes;
+    } else {
+      value = decodeField(field, bytes.subarray(entry.offset, entry.offset + entry.length), budget);
+      valueBytes =
+        typeof value === "string"
+          ? logicalStringBytes(value)
+          : typeof value === "number"
+            ? String(value).length
+            : value
+              ? 4
+              : 5;
+    }
+
+    accountProperty(field.name, valueBytes);
     Object.defineProperty(document, field.name, {
-      value:
-        state === 1
-          ? null
-          : decodeField(field, bytes.subarray(entry.offset, entry.offset + entry.length), budget),
+      value,
       enumerable: true,
       writable: true,
       configurable: true,
@@ -420,9 +457,14 @@ export function decodeBinaryRecord(
   const extra = parsed.entries[parsed.layout.fields.length];
 
   if (extra) {
-    const additional = decodeValue(
+    const decoded = decodeValueDetails(
       bytes.subarray(extra.offset, extra.offset + extra.length),
       budget,
+      true,
+    );
+    const additional = decoded.value;
+    const additionalValueBytes = new Map(
+      decoded.entries?.map((entry) => [entry.key, entry.logicalBytes]),
     );
 
     if (
@@ -438,6 +480,11 @@ export function decodeBinaryRecord(
     for (const [name, value] of Object.entries(additional)) {
       if (known.has(name)) throw new Error("APSE additional field collides with layout");
 
+      const valueBytes = additionalValueBytes.get(name);
+
+      if (valueBytes === undefined) throw new Error("Invalid APSE additional field accounting");
+
+      accountProperty(name, valueBytes);
       Object.defineProperty(document, name, {
         value,
         enumerable: true,
@@ -447,8 +494,7 @@ export function decodeBinaryRecord(
     }
   }
 
-  if (logicalValueBytes(document) !== parsed.logicalBytes)
-    throw new Error("APSE logical byte size mismatch");
+  if (logicalBytes !== parsed.logicalBytes) throw new Error("APSE logical byte size mismatch");
 
   return document;
 }

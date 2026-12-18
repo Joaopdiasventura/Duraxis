@@ -11,8 +11,8 @@ APSE remains experimental. Implementation gates are listed in the
 not imply production qualification or real S3 evidence.
 
 [Qualification results](qualification-results.json) record the measured build,
-validation commands, driver classifications and remaining limits. The final serial
-workspace run passed 1,196 tests across 119 files; 56 existing tests across two
+validation commands, driver classifications and remaining limits. The latest serial
+workspace run passed 1,205 tests across 119 files; 49 existing tests across two
 files remain skipped. The focused integrated query/reorganization checks passed
 12 tests, including rejection of corrupted grouped/selective ranges and preservation
 of generated creation/update timestamps during physical conversion. Builds,
@@ -249,6 +249,79 @@ this session. Repeated warm/cold runs, workload-specific physical-policy
 comparison, allocation accounting, retained object category inventory at scale,
 and full tree occupancy/write-amplification comparison were not completed. This
 is a qualification blocker.
+
+### Performance optimization iteration
+
+The codec harness now times value encoding/decoding, logical byte accounting,
+layout compilation/fingerprinting and resolution, SHA-256 digest/authentication,
+and full codec operations separately. It also reports expected full-record hash
+counts per encode/decode. These are operation-level process CPU measurements;
+they do not instrument allocations or claim to count hashes on projection-only
+reads. The profile summarizer now includes layout, logical-size and authentication
+stacks.
+
+Compiling a new immutable layout used to serialize then decode it again. It now
+freezes the already compiled descriptor and fingerprints it once. The unchanged
+schema check in `AdaptiveLayoutStore` now maps prior field names rather than doing
+a nested field scan. One isolated 1,000-operation codec run measured:
+
+| Schema workload | Compile before (µs/op) | Compile after (µs/op) | Resolution before → after (µs/op) |
+| --------------- | ---------------------: | --------------------: | --------------------------------: |
+| ASCII           |                  42.78 |                 25.10 |                       0.66 → 0.30 |
+| Sparse          |                  28.03 |                 17.40 |                       0.70 → 0.45 |
+| Unicode         |                  29.02 |                 18.50 |                       0.11 → 0.11 |
+| Wide projection |                  28.34 |                 14.30 |                       0.18 → 0.13 |
+
+These small phase timings show a 40–53% lower layout compile CPU in this run;
+sub-microsecond resolution values are noisy. The complete source-fingerprinted
+artifacts are [before](codec-performance-before.json) and
+[after](codec-performance-after.json). Full APSE decode now accounts for logical
+JSON size while decoding, removing the post-decode document traversal without
+dropping the authenticated metadata consistency check. A separate comparison
+holds the M6 layout implementation constant and compares this decode change:
+
+| Workload        | APSE compact full decode before → after (µs/op) | Change |
+| --------------- | ----------------------------------------------: | -----: |
+| ASCII           |                                     56.8 → 38.5 |   −32% |
+| Sparse          |                                     19.8 → 17.7 |   −11% |
+| Unicode         |                                     39.9 → 31.8 |   −20% |
+| Wide projection |                                   148.3 → 128.2 |   −14% |
+
+The isolated comparison artifacts are [logical-accounting before](codec-performance-logical-before.json)
+and [current](codec-performance-after.json). These are single-process phase
+measurements. APSE decode remains slower than CPSE JSON in the tested workloads,
+and grouped wide-record decode regressed in this run, so this is a targeted
+improvement rather than competitive qualification. Whole-record encode timings
+varied substantially and do not establish an encode improvement.
+
+A fresh-process Memory run used 1,000 seed records and 30 operation samples per
+mode. It produced the same logical-state hash in all six modes. This is a
+competitive observation, not an optimized before/after runtime trial:
+
+| Mode           | Retained Core bytes | Page bytes | Projection bytes / 30 | Projection requests / 30 | Projection p95 (ms) | Insert bytes / 30 |
+| -------------- | ------------------: | ---------: | --------------------: | -----------------------: | ------------------: | ----------------: |
+| CPSE JSON      |           4,026,392 |  3,336,433 |               440,130 |                      150 |                3.42 |           927,796 |
+| CPSE segmented |           5,395,923 |  3,662,510 |               511,310 |                      154 |                3.82 |         1,032,866 |
+| APSE compact   |           5,249,191 |  4,562,869 |               456,986 |                      120 |                2.55 |         1,090,322 |
+| APSE grouped   |           5,506,937 |  4,729,095 |               456,002 |                      132 |                3.69 |         1,092,494 |
+| APSE selective |           5,688,717 |  4,727,259 |               462,638 |                      128 |                3.97 |         1,097,486 |
+| APSE adaptive  |           5,247,661 |  4,561,339 |               456,986 |                      120 |                2.63 |         1,090,322 |
+
+The full artifact includes throughput, p50/p95/p99, per-operation CPU, read/write
+bytes and requests, resource peaks, tree occupancy, inventories and final-state
+hashes: [1K Memory competitive run](runtime-benchmark-competitive-1k.json). Against
+CPSE JSON, APSE compact retained 30.4% more Core bytes and wrote 17.5% more bytes
+for the insert workload; its projection transferred 3.8% more bytes while making
+20% fewer requests. Projection p95 was lower in this sample, while insert p95 was
+higher (15.46 ms vs 13.26 ms). APSE therefore does not meet the storage, write
+amplification or across-workload latency targets. Peak memory and throughput also
+varied by mode, so no universal improvement is claimed.
+
+The codec format remains DBM/DBF/DBP v1 and no bytes were reinterpreted. The
+observed record-size and CPU disadvantages do not justify an incompatible format
+change without a measured whole-workload benefit. APSE stays experimental until
+the larger-scale, repeated and reliability qualification blockers below are
+closed.
 
 ## M6 changes and release gate
 

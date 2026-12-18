@@ -44,6 +44,22 @@ export function layoutField(layout: EntityLayout, name: string): LayoutField | u
   );
 }
 
+function immutableLayout(layout: EntityLayout): EntityLayout {
+  for (const field of layout.identities) Object.freeze(field);
+  for (const field of layout.fields) Object.freeze(field);
+
+  const compiled = Object.freeze({
+    ...layout,
+    identities: Object.freeze(layout.identities),
+    fields: Object.freeze(layout.fields),
+  });
+
+  immutableLayouts.add(compiled);
+  layoutFieldsByName.set(compiled, new Map(compiled.fields.map((field) => [field.name, field])));
+
+  return compiled;
+}
+
 export function compileLayout(
   schema: CollectionDefinition,
   previous?: EntityLayout,
@@ -100,8 +116,10 @@ export function compileLayout(
     variableSlots,
   };
 
-  const encoded = encodeLayout(layout);
-  const compiled = decodeLayout(encoded);
+  // The schema has already been normalized by the layout store. Construct the
+  // runtime descriptor directly instead of serializing and decoding it again.
+  const compiled = immutableLayout(layout),
+    encoded = encodeLayout(compiled);
 
   layoutIdentities.set(compiled, Buffer.from(digest(encoded)).toString("hex"));
 
@@ -215,7 +233,7 @@ export function decodeLayout(bytes: Uint8Array): EntityLayout {
 
   reader.end();
 
-  const layout = Object.freeze({
+  const layout = immutableLayout({
     recordPolicy,
     groupFields,
     entity,
@@ -226,9 +244,6 @@ export function decodeLayout(bytes: Uint8Array): EntityLayout {
     fixedBytes,
     variableSlots,
   });
-
-  immutableLayouts.add(layout);
-  layoutFieldsByName.set(layout, new Map(fields.map((field) => [field.name, field])));
 
   return layout;
 }

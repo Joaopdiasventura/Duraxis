@@ -116,6 +116,12 @@ export interface ValueDecodeBudget {
   remaining: number;
 }
 
+export interface DecodedValueDetails {
+  readonly value: unknown;
+  readonly logicalBytes: number;
+  readonly entries?: readonly { readonly key: string; readonly logicalBytes: number }[];
+}
+
 export function decodeValue(
   bytes: Uint8Array,
   budget: ValueDecodeBudget = { remaining: MAX_BINARY_ITEMS },
@@ -172,7 +178,92 @@ export function decodeValue(
   return value;
 }
 
-function jsonStringBytes(value: string): number {
+export function decodeValueDetails(
+  bytes: Uint8Array,
+  budget: ValueDecodeBudget = { remaining: MAX_BINARY_ITEMS },
+  includeRootEntries = false,
+): DecodedValueDetails {
+  const reader = new BinaryReader(bytes);
+
+  let items = 0;
+
+  function read(depth: number, root = false): DecodedValueDetails {
+    if (depth > MAX_BINARY_DEPTH) throw new Error("APSE value depth exceeded");
+
+    bounded(++items, MAX_BINARY_ITEMS);
+    bounded(--budget.remaining, MAX_BINARY_ITEMS);
+
+    const tag = reader.u8();
+
+    if (tag === 0) return { value: null, logicalBytes: 4 };
+    if (tag === 1 || tag === 2) {
+      const value = tag === 2;
+      return { value, logicalBytes: value ? 4 : 5 };
+    }
+    if (tag === 3) {
+      const value = reader.f64();
+      return { value, logicalBytes: String(value).length };
+    }
+    if (tag === 4) {
+      const value = reader.string();
+      return { value, logicalBytes: logicalStringBytes(value) };
+    }
+    if (tag !== 5 && tag !== 6) throw new Error("Invalid APSE value tag");
+
+    const count = reader.varint(Math.min(budget.remaining, reader.remaining));
+
+    if (tag === 5) {
+      const value: unknown[] = [];
+      let logicalBytes = 2 + Math.max(0, count - 1);
+
+      for (let i = 0; i < count; i++) {
+        const child = read(depth + 1);
+        value.push(child.value);
+        logicalBytes = bounded(logicalBytes + child.logicalBytes);
+      }
+
+      return { value, logicalBytes };
+    }
+
+    const keys: string[] = [];
+
+    for (let i = 0; i < count; i++) {
+      const key = reader.string();
+
+      if (i && key <= keys[i - 1]!) throw new Error("Noncanonical APSE object keys");
+
+      keys.push(key);
+    }
+
+    const result: Record<string, unknown> = {};
+    const entries: { key: string; logicalBytes: number }[] | undefined =
+      root && includeRootEntries ? [] : undefined;
+    let logicalBytes = 2 + Math.max(0, count - 1);
+
+    for (const key of keys) {
+      const child = read(depth + 1);
+      Object.defineProperty(result, key, {
+        value: child.value,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+      const valueBytes = bounded(logicalStringBytes(key) + 1 + child.logicalBytes);
+      logicalBytes = bounded(logicalBytes + valueBytes);
+      entries?.push({ key, logicalBytes: child.logicalBytes });
+    }
+
+    return { value: result, logicalBytes, ...(entries ? { entries } : {}) };
+  }
+
+  const decoded = read(0, true);
+
+  reader.end();
+
+  return decoded;
+}
+
+export function logicalStringBytes(value: string): number {
   let size = bounded(2 + Buffer.byteLength(value));
 
   for (const match of value.matchAll(/["\\\u0000-\u001F]|[\uD800-\uDFFF]/gu)) {
@@ -208,12 +299,12 @@ export function logicalValueBytes(value: unknown): number {
             : typeof item === "number"
               ? String(item).length
               : typeof item === "string"
-                ? jsonStringBytes(item)
+                ? logicalStringBytes(item)
                 : 2 +
                   Math.max(0, keys!.length - 1) +
                   (Array.isArray(item)
                     ? 0
-                    : keys!.reduce((n, key) => bounded(n + jsonStringBytes(key) + 1), 0))),
+                    : keys!.reduce((n, key) => bounded(n + logicalStringBytes(key) + 1), 0))),
     );
   });
 
