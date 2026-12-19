@@ -1,5 +1,11 @@
 import { storageNamespace } from "./storage-namespace.js";
 import { classicReferences } from "../physical/strategies/classic/references/reference-storage.js";
+import {
+  createObjectSuffix,
+  parseObjectSuffix,
+  verifyObjectSuffix,
+} from "../physical/codecs/segmented/segmented-format.js";
+import { utf8ReferenceCodec } from "../physical/codecs/shared/basic-codec-components.js";
 
 export class StorageKeyManager {
   public readonly namespace: string;
@@ -13,7 +19,12 @@ export class StorageKeyManager {
 
   public constructor(namespace = "__duraxis/v1") {
     const context = storageNamespace(namespace);
-    const references = classicReferences(context.namespace);
+    const references = classicReferences(context.namespace, {
+      ...utf8ReferenceCodec,
+      createObjectSuffix,
+      parseObjectSuffix,
+      verifyObjectSuffix,
+    });
 
     this.namespace = context.namespace;
     this.manifestKey = references.manifestKey;

@@ -2,22 +2,16 @@ import type { StorageDriver } from "@duraxis/storage";
 import type { CollectionDefinition } from "../../../catalog/collection-schema-model.js";
 import { normalizeCollection } from "../../../catalog/collection-schema-model.js";
 import { estimateBytes, type ResourceScope } from "../../../resources/resource-manager.js";
-import { authenticate, bounded, digest } from "./binary.js";
-import {
-  compileLayout,
-  decodeLayout,
-  encodeLayout,
-  layoutIdentity,
-  type EntityLayout,
-} from "./layout.js";
 import type { createAdaptiveReferences } from "./references.js";
+import type { LayoutCodec } from "../../contracts/physical-codec.js";
+import { sha256 } from "../../../integrity/integrity.js";
 
 export class AdaptiveLayoutStore {
   private hits = 0;
   private misses = 0;
   private closed = false;
   private cacheBytes = 0;
-  private readonly cache = new Map<string, { layout: EntityLayout; bytes: number }>();
+  private readonly cache = new Map<string, { layout: unknown; bytes: number }>();
   private readonly reservation;
   private readonly maximumCacheBytes: number;
   private readonly maximumLayoutBytes: number;
@@ -26,12 +20,19 @@ export class AdaptiveLayoutStore {
     private readonly storage: StorageDriver,
     private readonly references: ReturnType<typeof createAdaptiveReferences>,
     private readonly resources: ResourceScope,
+    private readonly codec: LayoutCodec,
     options: { cacheBytes?: number; layoutBytes?: number } = {},
   ) {
-    this.maximumCacheBytes = bounded(options.cacheBytes ?? 4 * 1024 * 1024);
-    this.maximumLayoutBytes = bounded(options.layoutBytes ?? 1024 * 1024);
+    this.maximumCacheBytes = options.cacheBytes ?? 4 * 1024 * 1024;
+    this.maximumLayoutBytes = options.layoutBytes ?? 1024 * 1024;
 
-    if (!this.maximumLayoutBytes) throw new Error("Invalid APSE layout read limit");
+    if (
+      !Number.isSafeInteger(this.maximumCacheBytes) ||
+      this.maximumCacheBytes < 0 ||
+      !Number.isSafeInteger(this.maximumLayoutBytes) ||
+      this.maximumLayoutBytes < 1
+    )
+      throw new Error("Invalid physical layout limits");
 
     this.reservation = resources.reserve({});
   }
@@ -52,7 +53,7 @@ export class AdaptiveLayoutStore {
     this.reservation.release();
   }
 
-  private remember(reference: string, layout: EntityLayout): void {
+  private remember(reference: string, layout: unknown): void {
     const bytes = estimateBytes(layout) + reference.length * 2 + 128;
 
     if (bytes > this.maximumCacheBytes || this.cache.has(reference)) return;
@@ -75,7 +76,7 @@ export class AdaptiveLayoutStore {
     signal?: AbortSignal,
     source = this.storage,
     resources = this.resources,
-  ): Promise<EntityLayout> {
+  ): Promise<unknown> {
     this.active(signal);
 
     const identity = this.references.validateLayoutKey(reference),
@@ -108,9 +109,11 @@ export class AdaptiveLayoutStore {
 
       lease.resize({ pendingOperations: 1, workingBytes: stored.data.length * 8 });
 
-      authenticate(stored.data, Buffer.from(identity, "hex"));
-
-      const layout = decodeLayout(stored.data);
+      if (sha256(stored.data) !== identity)
+        throw new Error("Physical layout integrity check failed");
+      const layout = this.codec.decode(stored.data);
+      if (this.codec.identity(layout) !== identity)
+        throw new Error("Physical layout identity mismatch");
 
       this.remember(reference, layout);
 
@@ -123,10 +126,10 @@ export class AdaptiveLayoutStore {
   public async prepare(
     schema: CollectionDefinition,
     previousReference?: string,
-    policy?: EntityLayout["recordPolicy"],
+    policy?: "compact" | "grouped" | "selective",
     signal?: AbortSignal,
     resources = this.resources,
-  ): Promise<{ reference: string; layout: EntityLayout }> {
+  ): Promise<{ reference: string; layout: unknown }> {
     this.active(signal);
 
     const normalized = normalizeCollection(schema),
@@ -134,28 +137,13 @@ export class AdaptiveLayoutStore {
         ? await this.load(previousReference, signal, this.storage, resources)
         : undefined;
 
-    if (previous && previous.entity !== normalized.name)
+    if (previous && this.codec.describe(previous).entity !== normalized.name)
       throw new Error("APSE entity layout binding mismatch");
-
-    const rules = Object.entries(normalized.fields ?? {});
-    const previousFields = previous
-      ? new Map(previous.fields.map((field) => [field.name, field]))
-      : undefined;
 
     const unchanged =
       previous &&
-      previous.allowAdditionalFields === normalized.allowAdditionalFields &&
-      (!policy || policy === previous.recordPolicy) &&
-      previous.fields.length === rules.length &&
-      rules.every(([name, rule]) => {
-        const field = previousFields!.get(name);
-
-        return (
-          field !== undefined &&
-          field.type === rule.type &&
-          field.nullable === (rule.nullable === true)
-        );
-      });
+      (!policy || policy === this.codec.describe(previous).recordPolicy) &&
+      this.codec.isCompatible(previous, normalized);
 
     if (unchanged) return { reference: previousReference!, layout: previous };
 
@@ -165,11 +153,12 @@ export class AdaptiveLayoutStore {
     });
 
     try {
-      const layout = compileLayout(normalized, previous, policy),
-        bytes = encodeLayout(layout),
-        reference = this.references.layoutKey(layoutIdentity(layout));
+      const layout = this.codec.compile(normalized, previous, policy),
+        bytes = this.codec.encode(layout),
+        reference = this.references.layoutKey(this.codec.identity(layout));
 
-      bounded(bytes.length, this.maximumLayoutBytes);
+      if (bytes.byteLength > this.maximumLayoutBytes)
+        throw new Error("Physical layout exceeds configured byte limit");
 
       lease.resize({ pendingOperations: 1, workingBytes: bytes.length * 8 });
 
@@ -202,7 +191,8 @@ export class AdaptiveLayoutStore {
         if (!stored || !Buffer.from(stored.data).equals(bytes))
           throw new Error("APSE immutable layout collision");
 
-        authenticate(stored.data, digest(bytes));
+        if (sha256(stored.data) !== sha256(bytes))
+          throw new Error("Physical layout integrity check failed");
       }
 
       this.active(signal);
@@ -220,7 +210,7 @@ export class AdaptiveLayoutStore {
     afterCatalog: ReadonlyMap<string, CollectionDefinition>,
     options: {
       recreated?: ReadonlySet<string>;
-      policy?: EntityLayout["recordPolicy"];
+      policy?: "compact" | "grouped" | "selective";
       signal?: AbortSignal;
     } = {},
   ): Promise<ReadonlyMap<string, string>> {

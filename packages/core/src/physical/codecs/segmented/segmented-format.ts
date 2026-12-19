@@ -1,6 +1,9 @@
-import { sha256, assertDigest } from "../../../../integrity/integrity.js";
-import type { DocumentRecord } from "../../../../catalog/collection-schema-model.js";
-import { ResourceExhaustedError } from "../../../../resources/resource-manager.js";
+import { sha256, assertDigest } from "../../../integrity/integrity.js";
+import type { DocumentRecord } from "../../../catalog/collection-schema-model.js";
+import { ResourceExhaustedError } from "../../../resources/resource-manager.js";
+import { estimateBytes } from "../../../resources/resource-manager.js";
+import type { StorageRangeObject } from "@duraxis/storage";
+import type { RecordFieldRange, RecordProjectionRead } from "../../contracts/physical-codec.js";
 
 const MAGIC = Buffer.from("DXREC002");
 
@@ -24,11 +27,115 @@ export interface RecordDirectory {
   readonly fields: readonly FieldSegment[];
 }
 
+export interface SegmentedObjectSuffix {
+  readonly serializedSize: number;
+  readonly metadataSize: number;
+  readonly metadataDigest: string;
+  readonly range: { readonly offset: number; readonly length: number };
+}
+
 const record = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
 
 export function isSegmentedRecord(data: Uint8Array): boolean {
   return data.byteLength >= 8 && MAGIC.equals(data.subarray(0, 8));
+}
+
+export function createObjectSuffix(data: Uint8Array): string | undefined {
+  if (!isSegmentedRecord(data)) return undefined;
+  const metadataSize = new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(
+    8,
+    false,
+  );
+  decodeRecordDirectory(data.subarray(0, metadataSize));
+  return `${metadataSize}~${data.byteLength}~${sha256(data.subarray(0, metadataSize))}`;
+}
+
+export function parseObjectSuffix(suffix: string): SegmentedObjectSuffix {
+  const match = /^([1-9][0-9]{0,5})~([1-9][0-9]{0,9})~([a-f0-9]{64})$/.exec(suffix);
+  if (!match) throw new Error("Invalid segmented object reference metadata");
+  const metadataSize = Number(match[1]),
+    serializedSize = Number(match[2]);
+  if (metadataSize < RECORD_HEADER_BYTES || metadataSize > MAX_RECORD_DIRECTORY_BYTES)
+    throw new Error("Invalid segmented reference directory size");
+  if (!Number.isSafeInteger(serializedSize) || serializedSize < metadataSize)
+    throw new Error("Invalid segmented reference record size");
+  return {
+    serializedSize,
+    metadataSize,
+    metadataDigest: match[3]!,
+    range: { offset: 0, length: metadataSize },
+  };
+}
+
+export function verifyObjectSuffix(suffix: string | undefined, data: Uint8Array): void {
+  if (suffix === undefined) {
+    return;
+  }
+  const reference = parseObjectSuffix(suffix);
+  if (!isSegmentedRecord(data) || data.byteLength !== reference.serializedSize)
+    throw new Error("Segmented reference record size mismatch");
+  assertDigest(data.subarray(0, reference.metadataSize), reference.metadataDigest);
+  const directory = decodeRecordDirectory(data.subarray(0, reference.metadataSize));
+  if (data.byteLength !== directory.directoryBytes + directory.payloadBytes)
+    throw new Error("Segmented record size mismatch");
+}
+
+export function planStorageRead(reference: string): RecordProjectionRead | undefined {
+  const match = /~([1-9][0-9]{0,5})~([1-9][0-9]{0,9})~([a-f0-9]{64})$/.exec(reference);
+  if (!match) return undefined;
+  const metadataSize = Number(match[1]),
+    serializedSize = Number(match[2]),
+    expectedDigest = match[3]!;
+  if (
+    metadataSize < RECORD_HEADER_BYTES ||
+    metadataSize > MAX_RECORD_DIRECTORY_BYTES ||
+    !Number.isSafeInteger(serializedSize) ||
+    serializedSize < metadataSize
+  )
+    throw new Error("Invalid segmented record reference");
+
+  return {
+    range: { offset: 0, length: metadataSize },
+    expectedDigest,
+    recordBytes: serializedSize,
+    workingBytes(cached) {
+      return metadataSize * (cached ? 3 : 8);
+    },
+    decodeMetadata(response: StorageRangeObject) {
+      assertDigest(response.data, expectedDigest);
+      const directory = decodeRecordDirectory(response.data);
+      if (
+        response.objectSize !== serializedSize ||
+        response.objectSize !== directory.directoryBytes + directory.payloadBytes
+      )
+        throw new Error("Segmented object length mismatch");
+      return {
+        logicalBytes: directory.logicalBytes,
+        recordBytes: directory.directoryBytes + directory.payloadBytes,
+        cacheBytes: estimateBytes(directory),
+        fields: directory.fields.map((field) => ({
+          ...field,
+          offset: directory.directoryBytes + field.offset,
+        })),
+      };
+    },
+    validateFieldResponse(response, range, version) {
+      if (
+        !response ||
+        response.offset !== range.offset ||
+        response.data.byteLength !== range.length ||
+        response.objectSize !== serializedSize ||
+        response.version !== version
+      )
+        throw new Error("Invalid segmented field range response");
+      return response;
+    },
+    decodeField(data: Uint8Array, field: RecordFieldRange) {
+      assertDigest(data, field.digest);
+      return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(data));
+    },
+  };
 }
 
 export function encodeSegmentedRecord(json: Uint8Array): Uint8Array {

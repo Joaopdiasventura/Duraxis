@@ -2,13 +2,15 @@ import { expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import { createClassicEngine } from "../physical/strategies/classic/classic-engine.js";
 import { createAdaptiveReferences } from "../physical/strategies/adaptive/references.js";
-import { compileLayout, LayoutSnapshot } from "../physical/strategies/adaptive/layout.js";
+import { compileLayout, LayoutSnapshot } from "../physical/codecs/binary/layout-format.js";
 import {
   encodeBinaryRecord,
   decodeBinaryRecord,
   binaryRecordProjection,
-} from "../physical/strategies/adaptive/records.js";
-import { adaptivePages } from "../physical/strategies/adaptive/pages.js";
+  type BinaryRecordReference,
+} from "../physical/codecs/binary/record-format.js";
+import type { RecordReadRepresentation } from "../physical/contracts/physical-codec.js";
+import { adaptivePages } from "../physical/codecs/binary/page-format.js";
 import { BPlusTreeCapacityError } from "../indexes/bptree/bptree-node.js";
 import type { BPlusTreeNode } from "../indexes/bptree/bptree-node.js";
 import { RecordMaterializer } from "../query/context/record-materializer.js";
@@ -17,12 +19,28 @@ import { emptyManifest } from "../commit/metadata-models.js";
 import { resolveOptimizerOptions } from "../query/planner/optimizer-options.js";
 import { ImmutableSnapshotCache } from "../snapshots/snapshot-reader.js";
 import { ResourceScope } from "../resources/resource-manager.js";
+import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
+
+function readReference(reference: BinaryRecordReference): RecordReadRepresentation {
+  return {
+    serializedSize: reference.recordBytes,
+    integrity: { algorithm: "sha-256", digest: reference.recordDigest },
+    representation: {
+      kind: "layout-bound",
+      layoutIdentity: reference.layout,
+      metadataBytes: reference.metadataBytes,
+      ...(reference.metadataDigest === undefined
+        ? {}
+        : { metadataDigest: reference.metadataDigest }),
+    },
+  };
+}
 
 it.for(["selective", "grouped"] as const)(
   "materializes %s fields through actual Memory ranges, cache and resource accounting",
   async (policy) => {
     const storage = new MemoryStorageDriver(),
-      keys = createClassicEngine({});
+      keys = createClassicEngine({}, new BinaryCodec());
     const layout = compileLayout(
       {
         name: "items",
@@ -48,14 +66,19 @@ it.for(["selective", "grouped"] as const)(
         text: null,
         zbody: "x".repeat(100000),
       });
-    const refs = createAdaptiveReferences(keys.namespace),
-      ref = refs.recordKey(record.bytes, record.reference);
+    const refs = createAdaptiveReferences(
+        keys.namespace,
+        new BinaryCodec().references,
+        new BinaryCodec().layouts,
+      ),
+      ref = refs.recordKey(record.bytes, readReference(record.reference));
     await storage.put(ref, record.bytes, { condition: { type: "if-absent" } });
     const projection = binaryRecordProjection(record.reference, snapshot)!;
     const decodeGroup = vi.spyOn(projection, "decodeFields");
     const plan = {
       maxBytes: record.bytes.length,
       projection,
+      capabilities: new BinaryCodec().records.capabilities(layout),
     };
     const context = new QueryContext(
       storage,
@@ -150,8 +173,16 @@ it.for(["selective", "grouped"] as const)(
 );
 
 it("rejects foreign, corrupt and noncanonical references and compacts internal child references", () => {
-  const refs = createAdaptiveReferences("test"),
-    other = createAdaptiveReferences("other");
+  const refs = createAdaptiveReferences(
+      "test",
+      new BinaryCodec().references,
+      new BinaryCodec().layouts,
+    ),
+    other = createAdaptiveReferences(
+      "other",
+      new BinaryCodec().references,
+      new BinaryCodec().layouts,
+    );
   const bytes = Uint8Array.of(1, 2, 3),
     node = refs.nodeReference(bytes);
   refs.validateNodeReference(node);
@@ -171,9 +202,11 @@ it("rejects foreign, corrupt and noncanonical references and compacts internal c
   expect(encoded.length).toBeLessThan(children.join("").length + 48);
   const layout = compileLayout({ name: "x", fields: {}, indexes: [] });
   const record = encodeBinaryRecord(layout, {}),
-    ref = refs.recordKey(record.bytes, record.reference);
-  expect(refs.recordReference(ref)).toEqual(record.reference);
-  expect(() => refs.recordKey(record.bytes, { ...record.reference, recordBytes: 1 })).toThrow();
+    ref = refs.recordKey(record.bytes, readReference(record.reference));
+  expect(refs.recordReference(ref)).toEqual(readReference(record.reference));
+  expect(() =>
+    refs.recordKey(record.bytes, { ...readReference(record.reference), serializedSize: 1 }),
+  ).toThrow();
 });
 
 it("reports APSE codec page overflow as a typed capacity condition", () => {
@@ -187,8 +220,12 @@ it("reports APSE codec page overflow as a typed capacity condition", () => {
 
 it("verifies compact binary page references through the shared immutable snapshot cache", async () => {
   const storage = new MemoryStorageDriver(),
-    classic = createClassicEngine({ namespace: "test" }),
-    references = createAdaptiveReferences("test");
+    classic = createClassicEngine({ namespace: "test" }, new BinaryCodec()),
+    references = createAdaptiveReferences(
+      "test",
+      new BinaryCodec().references,
+      new BinaryCodec().layouts,
+    );
   const keys = {
     ...classic,
     objectPrefix: references.objectPrefix,

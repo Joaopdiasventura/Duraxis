@@ -376,7 +376,7 @@ it.each(["fragmented", "contiguous", "coalesced", "economic"] as const)(
 it("rejects segmented documents under JSON references without restricting raw binary objects", async () => {
   const { PrimaryIndex } = await import("../indexes/primary/primary-index.js");
   const { encodeSegmentedRecord } =
-    await import("../physical/strategies/classic/records/segmented-record.js");
+    await import("../physical/codecs/segmented/segmented-format.js");
   const storage = new MemoryStorageDriver();
   const keys = new StorageKeyManager();
   const bytes = encodeSegmentedRecord(Buffer.from('{"name":"value"}'));

@@ -3,16 +3,17 @@ import {
   encodeBinaryRecord,
   decodeBinaryRecord,
   binaryRecordProjection,
-} from "../physical/strategies/adaptive/records.js";
+} from "../physical/codecs/binary/record-format.js";
 import {
   compileLayout,
   decodeLayout,
   encodeLayout,
   LayoutSnapshot,
-} from "../physical/strategies/adaptive/layout.js";
-import { logicalValueBytes } from "../physical/strategies/adaptive/values.js";
-import { createBinaryIndexes } from "../physical/strategies/adaptive/indexes.js";
-import { digest } from "../physical/strategies/adaptive/binary.js";
+} from "../physical/codecs/binary/layout-format.js";
+import { logicalValueBytes } from "../physical/codecs/binary/value-format.js";
+import { createAdaptiveIndexStrategy } from "../physical/strategies/adaptive/indexes.js";
+import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
+import { digest } from "../physical/codecs/binary/binary-format.js";
 import { BPlusTree } from "../indexes/bptree/bptree.js";
 import { BPlusTreeValidator } from "../indexes/bptree/bptree-validator.js";
 import type { BPlusTreeNode } from "../indexes/bptree/bptree-node.js";
@@ -248,7 +249,10 @@ it.for(["compact", "grouped", "selective"] as const)(
 );
 
 it("uses shared B+Tree algorithms with binary byte capacity, retaining historical roots", async () => {
-  const indexes = createBinaryIndexes({ maxKeys: 4096, maxNodeBytes: 512 });
+  const indexes = createAdaptiveIndexStrategy(
+    { maxKeys: 4096, maxNodeBytes: 512 },
+    new BinaryCodec().pages,
+  );
   const pages = new Map<string, Uint8Array>();
   const io = {
     async read(ref: string) {
@@ -289,7 +293,10 @@ it("uses shared B+Tree algorithms with binary byte capacity, retaining historica
 });
 
 it("owns mutable Buffer keys and values before staging binary APSE pages", async () => {
-  const indexes = createBinaryIndexes({ maxKeys: 32, maxNodeBytes: 4096 });
+  const indexes = createAdaptiveIndexStrategy(
+    { maxKeys: 32, maxNodeBytes: 4096 },
+    new BinaryCodec().pages,
+  );
   const pages = new Map<string, Uint8Array>();
   const io = {
     async read(ref: string) {

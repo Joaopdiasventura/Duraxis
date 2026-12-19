@@ -303,4 +303,4 @@ export type {
 
 export { verifyOfflineRecovery } from "./recovery/offline-recovery.js";
 
-export { decodeDocument } from "./physical/strategies/classic/records/record-storage.js";
+export { decodeDocument } from "./physical/codecs/json/json-codec.js";

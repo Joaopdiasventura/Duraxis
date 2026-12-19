@@ -3,8 +3,8 @@ import type {
   StorageCostProfile,
 } from "../../../query/planner/optimizer-options.js";
 import type { IndexPagePolicy } from "../../contracts/index-storage-strategy.js";
-import { encodePagePolicy } from "./page-policy.js";
-import { digest } from "./binary.js";
+import { normalizeIndexPagePolicy } from "./index-policy.js";
+import { sha256 } from "../../../integrity/integrity.js";
 
 export interface PhysicalWorkload {
   readonly samples: number;
@@ -65,8 +65,9 @@ export function choosePhysicalDesign(
   )
     throw new Error("Invalid physical design workload");
 
-  const candidates = policies.map((policy) => {
-    const identity = Buffer.from(digest(encodePagePolicy(policy))).toString("hex");
+  const candidates = policies.map((inputPolicy) => {
+    const policy = normalizeIndexPagePolicy(inputPolicy),
+      identity = sha256(Buffer.from(JSON.stringify(policy)));
 
     const capacity = Math.max(
       2,

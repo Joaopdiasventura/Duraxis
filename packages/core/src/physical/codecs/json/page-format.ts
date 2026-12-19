@@ -1,5 +1,5 @@
-import type { BPlusTreeNode } from "../../../../indexes/bptree/bptree-node.js";
-import { validateNode } from "../../../../indexes/bptree/bptree-keys.js";
+import type { BPlusTreeNode } from "../../../indexes/bptree/bptree-node.js";
+import { validateNode } from "../../../indexes/bptree/bptree-keys.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });

@@ -5,11 +5,24 @@ import {
   type OptimizationObjective,
   type StorageCostProfile,
 } from "../../../query/planner/optimizer-options.js";
-import { createBinaryIndexes } from "./indexes.js";
-import { decodePagePolicy, encodePagePolicy, rootPolicy } from "./page-policy.js";
+import { createAdaptiveIndexStrategy } from "./indexes.js";
 import { choosePhysicalDesign, type PhysicalDecision } from "./physical-design-optimizer.js";
 import type { PhysicalObservations } from "./workload.js";
-import { digest } from "./binary.js";
+import type { IndexPageCodec, IndexPagePolicy } from "../../contracts/index-storage-strategy.js";
+import { sha256 } from "../../../integrity/integrity.js";
+import { normalizeIndexPagePolicy } from "./index-policy.js";
+
+function samePolicy(left: IndexPagePolicy, right: IndexPagePolicy): boolean {
+  const a = normalizeIndexPagePolicy(left),
+    b = normalizeIndexPagePolicy(right);
+  return (
+    a.maxKeys === b.maxKeys &&
+    a.maxNodeBytes === b.maxNodeBytes &&
+    a.leafBytes === b.leafBytes &&
+    a.internalBytes === b.internalBytes &&
+    a.targetOccupancy === b.targetOccupancy
+  );
+}
 
 export function createAdaptiveIndexes(
   options: AdaptiveIndexOptions = {},
@@ -22,7 +35,12 @@ export function createAdaptiveIndexes(
     event: Parameters<NonNullable<IndexStorageStrategy["observe"]>>[0],
   ) => void,
   statistics?: (name: string) => Readonly<PhysicalObservations>,
+  pages?: IndexPageCodec,
+  references?: { nodePolicy(reference: string): IndexPagePolicy },
 ): IndexStorageStrategy {
+  if (!references?.nodePolicy)
+    throw new TypeError("APSE indexes require codec-backed node references");
+  if (!pages) throw new TypeError("APSE indexes require an injected page codec");
   const defaults = options;
 
   options = { ...options, ...options.overrides?.[name] };
@@ -46,48 +64,44 @@ export function createAdaptiveIndexes(
   )
     throw new Error("Invalid APSE page byte limits");
 
-  const policy = decodePagePolicy(
-    encodePagePolicy({
-      maxKeys: options.maxEntries ?? 4096,
-      maxNodeBytes: max,
-      leafBytes: options.leafBytes ?? target,
-      internalBytes: options.internalBytes ?? target,
-      targetOccupancy: options.targetOccupancy ?? 0.75,
-    }),
-  );
+  const policy = normalizeIndexPagePolicy({
+    maxKeys: options.maxEntries ?? 4096,
+    maxNodeBytes: max,
+    leafBytes: options.leafBytes ?? target,
+    internalBytes: options.internalBytes ?? target,
+    targetOccupancy: options.targetOccupancy ?? 0.75,
+  });
 
-  const base = createBinaryIndexes(policy);
+  const base = createAdaptiveIndexStrategy(policy, pages);
 
   return {
     ...base,
     validateNodePolicy(reference, node) {
-      const policy = rootPolicy(reference),
-        identity = Buffer.from(encodePagePolicy(policy));
+      const policy = normalizeIndexPagePolicy(references.nodePolicy(reference));
 
       if (node.keys.length > policy.maxKeys || base.pages.measure(node) > policy.maxNodeBytes)
         throw new Error("APSE page exceeds authenticated policy");
 
       if (
         node.type === "internal" &&
-        node.children.some(
-          (child) => !identity.equals(Buffer.from(encodePagePolicy(rootPolicy(child)))),
-        )
+        node.children.some((child) => !samePolicy(policy, references.nodePolicy(child)))
       )
         throw new Error("Mixed APSE page policies in one tree");
     },
     withPolicy(requested) {
-      return createBinaryIndexes(decodePagePolicy(encodePagePolicy(requested)));
+      return createAdaptiveIndexStrategy(normalizeIndexPagePolicy(requested), pages);
     },
     planReorganization(root, candidate, input) {
-      const current = rootPolicy(root),
+      const current = normalizeIndexPagePolicy(references.nodePolicy(root)),
         observed = statistics?.(name),
         samples = observed?.samples ?? 0;
 
-      if (candidate.maxNodeBytes < min || candidate.maxNodeBytes > max)
+      const normalizedCandidate = normalizeIndexPagePolicy(candidate);
+      if (normalizedCandidate.maxNodeBytes < min || normalizedCandidate.maxNodeBytes > max)
         throw new RangeError("Reorganization policy exceeds configured page limits");
 
       const decision = choosePhysicalDesign(
-        [current, decodePagePolicy(encodePagePolicy(candidate))],
+        [current, normalizedCandidate],
         {
           samples,
           confidence: Math.min(0.95, samples / 128),
@@ -108,7 +122,7 @@ export function createAdaptiveIndexes(
         profile,
         objective,
         {
-          current: Buffer.from(digest(encodePagePolicy(current))).toString("hex"),
+          current: sha256(Buffer.from(JSON.stringify(current))),
           elapsedMs: input.elapsedMs,
           maintenanceBudgetBytes: input.maxBytes,
           writeRequestPriceUsd: profile.writeRequestPriceUsd,
@@ -133,10 +147,16 @@ export function createAdaptiveIndexes(
         index,
         observe,
         statistics,
+        pages,
+        references,
       );
     },
     forRoot(root, entryBytes = 128) {
-      if (root) return createBinaryIndexes(rootPolicy(root));
+      if (root)
+        return createAdaptiveIndexStrategy(
+          normalizeIndexPagePolicy(references.nodePolicy(root)),
+          pages,
+        );
 
       const candidates = [policy];
 
@@ -144,13 +164,11 @@ export function createAdaptiveIndexes(
         for (const size of [min, max])
           if (size !== target)
             candidates.push(
-              decodePagePolicy(
-                encodePagePolicy({
-                  ...policy,
-                  leafBytes: Math.min(size, options.leafBytes ?? size),
-                  internalBytes: Math.min(size, options.internalBytes ?? size),
-                }),
-              ),
+              normalizeIndexPagePolicy({
+                ...policy,
+                leafBytes: Math.min(size, options.leafBytes ?? size),
+                internalBytes: Math.min(size, options.internalBytes ?? size),
+              }),
             );
 
       const decision = choosePhysicalDesign(
@@ -171,7 +189,7 @@ export function createAdaptiveIndexes(
         objective,
       );
       report?.(name, decision);
-      return createBinaryIndexes(decision.policy);
+      return createAdaptiveIndexStrategy(decision.policy, pages);
     },
   };
 }

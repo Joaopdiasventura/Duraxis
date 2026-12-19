@@ -19,11 +19,10 @@ import {
 } from "../../../catalog/collection-schema-model.js";
 import { restoreStatisticsEntries } from "../../../query/statistics/persisted-statistics-validation.js";
 import { storageNamespace } from "../../../security/storage-namespace.js";
-import { digest, frame, unframe, type BinaryFamily, MAX_BINARY_BYTES } from "./binary.js";
-import { decodeValue, encodeValue } from "./values.js";
 import type { PersistedStatistics } from "../../../query/statistics/statistics.types.js";
 import type { IndexPagePolicy } from "../../contracts/index-storage-strategy.js";
-import { createBinaryIndexes } from "./indexes.js";
+import type { MetadataCodec } from "../../contracts/physical-codec.js";
+import { sha256 } from "../../../integrity/integrity.js";
 
 function record(value: unknown): asserts value is Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -38,19 +37,38 @@ function shape(value: Record<string, unknown>, fields: readonly string[]): void 
 const number = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
+function validateIndexPolicy(value: { maxKeys: number; maxNodeBytes: number }): IndexPagePolicy {
+  if (
+    !Number.isSafeInteger(value.maxKeys) ||
+    value.maxKeys < 3 ||
+    value.maxKeys > 4096 ||
+    !Number.isSafeInteger(value.maxNodeBytes) ||
+    value.maxNodeBytes < 256 ||
+    value.maxNodeBytes > 1024 * 1024
+  )
+    throw new Error("Invalid APSE index policy");
+  return { maxKeys: value.maxKeys, maxNodeBytes: value.maxNodeBytes };
+}
+
 export function createAdaptiveMetadata(
   namespace: string,
   references: PhysicalReferenceStrategy,
   physical?: { snapshot(): unknown; restore(value: unknown): void },
+  options: { readonly requiresLayouts?: boolean } = {},
+  codec?: MetadataCodec,
 ) {
   storageNamespace(namespace);
+  if (!codec) throw new TypeError("APSE metadata requires an injected metadata codec");
+  if (!Number.isSafeInteger(codec.maxBytes) || codec.maxBytes < 1)
+    throw new TypeError("Physical metadata codec must declare a valid size limit");
+  const metadataCodec = codec;
 
-  function encode(family: BinaryFamily, value: unknown): Uint8Array {
-    return frame(family, encodeValue([namespace, value]));
+  function encode(kind: string, value: unknown): Uint8Array {
+    return metadataCodec.encode(kind, [namespace, value]);
   }
 
-  function decode(family: BinaryFamily, bytes: Uint8Array): unknown {
-    const value = decodeValue(unframe(family, bytes));
+  function decode(kind: string, bytes: Uint8Array): unknown {
+    const value = metadataCodec.decode(kind, bytes);
 
     if (!Array.isArray(value) || value.length !== 2 || value[0] !== namespace)
       throw new Error("Foreign APSE metadata namespace");
@@ -171,7 +189,10 @@ export function createAdaptiveMetadata(
         throw new Error("Undeclared APSE physical maintenance binding");
 
     for (const name of catalog.keys())
-      if (!physicalLayouts.has(name) || !physicalLineages.has(name))
+      if (
+        (options.requiresLayouts !== false && !physicalLayouts.has(name)) ||
+        !physicalLineages.has(name)
+      )
         throw new Error("Missing APSE physical catalog binding");
 
     for (const name of [...physicalLayouts.keys(), ...physicalLineages.keys()])
@@ -262,14 +283,14 @@ export function createAdaptiveMetadata(
     decodeIndexPolicy(bytes: Uint8Array): IndexPagePolicy;
   } = {
     encodeMigration(value) {
-      return encode("DBX1", value);
+      return encode("migration", value);
     },
     decodeMigration(bytes) {
-      const value = decode("DBX1", bytes);
+      const value = decode("migration", bytes);
       record(value);
       return value;
     },
-    maxManifestBytes: MAX_BINARY_BYTES,
+    maxManifestBytes: metadataCodec.maxBytes,
     encodeManifest(manifest) {
       return this.encodeControlHead({
         format: 1,
@@ -283,7 +304,7 @@ export function createAdaptiveMetadata(
       });
     },
     decodeManifest(bytes) {
-      return validateHead(decode("DBH1", bytes)).manifest;
+      return validateHead(decode("control-head", bytes)).manifest;
     },
     manifestFromControlHead(head) {
       const value = validateHead({ ...head, engine: "adaptive", engineVersion: 1 });
@@ -292,10 +313,10 @@ export function createAdaptiveMetadata(
     encodeControlHead(head) {
       const value = { ...head, engine: "adaptive", engineVersion: 1 };
       validateHead(value);
-      return encode("DBH1", value);
+      return encode("control-head", value);
     },
     decodeControlHead(bytes) {
-      return validateHead(decode("DBH1", bytes)).head;
+      return validateHead(decode("control-head", bytes)).head;
     },
     encodeCommitRecord(value) {
       if (value.format !== 1) throw new Error("Invalid APSE commit format");
@@ -304,12 +325,12 @@ export function createAdaptiveMetadata(
 
       commit(tuple);
 
-      return encode("DBC1", tuple);
+      return encode("commit", tuple);
     },
     decodeCommitRecord(bytes, key) {
       if (bytes.length > 2048) throw new Error("APSE commit record too large");
 
-      const value = commit(decode("DBC1", bytes));
+      const value = commit(decode("commit", bytes));
 
       if (references.commitKey(value.transactionId, bytes) !== key)
         throw new Error("APSE commit identity mismatch");
@@ -318,10 +339,10 @@ export function createAdaptiveMetadata(
     },
     encodeOwnership(value, lease) {
       validateOwnership(value, lease);
-      return encode(lease ? "DBE1" : "DBL1", value);
+      return encode(lease ? "lease" : "lock", value);
     },
     decodeOwnership(bytes, lease) {
-      const value = decode(lease ? "DBE1" : "DBL1", bytes);
+      const value = decode(lease ? "lease" : "lock", bytes);
 
       validateOwnership(value, lease);
 
@@ -331,10 +352,10 @@ export function createAdaptiveMetadata(
       if (!TRANSACTION_ID.test(id) || (status !== "committed" && status !== "not_committed"))
         throw new Error("Invalid APSE outcome");
 
-      return encode("DBO1", [id, status === "committed" ? 1 : 0]);
+      return encode("outcome", [id, status === "committed" ? 1 : 0]);
     },
     decodeOutcome(bytes, id) {
-      const value = decode("DBO1", bytes);
+      const value = decode("outcome", bytes);
 
       if (
         !Array.isArray(value) ||
@@ -348,36 +369,36 @@ export function createAdaptiveMetadata(
       return value[1] ? "committed" : "not_committed";
     },
     encodeIdempotency(value) {
-      return encode("DBI1", idempotency(value));
+      return encode("idempotency", idempotency(value));
     },
     decodeIdempotency(bytes) {
-      return idempotency(decode("DBI1", bytes));
+      return idempotency(decode("idempotency", bytes));
     },
     encodeSequences(value) {
-      return encode("DBQ1", sequences(value));
+      return encode("sequences", sequences(value));
     },
     decodeSequences(bytes) {
-      return sequences(decode("DBQ1", bytes));
+      return sequences(decode("sequences", bytes));
     },
     encodeIndexPolicy(value) {
-      const policy = createBinaryIndexes(value).resolvePagePolicy();
+      const policy = validateIndexPolicy(value);
 
-      return encode("DBT1", [policy.maxKeys, policy.maxNodeBytes]);
+      return encode("index-policy", [policy.maxKeys, policy.maxNodeBytes]);
     },
     decodeIndexPolicy(bytes) {
-      const value = decode("DBT1", bytes);
+      const value = decode("index-policy", bytes);
 
       if (!Array.isArray(value) || value.length !== 2 || !number(value[0]) || !number(value[1]))
         throw new Error("Invalid APSE index policy");
 
-      return createBinaryIndexes({ maxKeys: value[0], maxNodeBytes: value[1] }).resolvePagePolicy();
+      return validateIndexPolicy({ maxKeys: value[0], maxNodeBytes: value[1] });
     },
     encodeStatistics(value: readonly PersistedStatistics[]) {
       if (value.length > 1024) throw new Error("APSE statistics entry limit exceeded");
 
       const entries = value.map((entry) => ({
         ...Object.fromEntries(Object.entries(entry).filter(([, value]) => value !== undefined)),
-        schemaSignature: Buffer.from(digest(Buffer.from(entry.schemaSignature))).toString("hex"),
+        schemaSignature: sha256(Buffer.from(entry.schemaSignature)),
         indexes: entry.indexes.map((index) => ({
           ...index,
           distinctPrefixesExact: index.distinctPrefixes.map(() => false),
@@ -389,10 +410,10 @@ export function createAdaptiveMetadata(
         })),
       }));
 
-      return encode("DBS1", { entries, physical: physical?.snapshot() ?? null });
+      return encode("statistics", { entries, physical: physical?.snapshot() ?? null });
     },
     decodeStatistics(bytes, catalog) {
-      const payload = decode("DBS1", bytes);
+      const payload = decode("statistics", bytes);
 
       record(payload);
       shape(payload, ["entries", "physical"]);

@@ -7,7 +7,7 @@ import {
   MAX_BINARY_ITEMS,
   stringSize,
   varintSize,
-} from "./binary.js";
+} from "./binary-format.js";
 
 function inspect(
   value: unknown,

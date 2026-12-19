@@ -3268,6 +3268,7 @@ export class DuraxisDatabase {
         } else if (
           this.keys.physical.references.auxiliaryPrefixes?.some((prefix) => ref.startsWith(prefix))
         ) {
+          if (!this.keys.physical.codec.layouts) continue;
           const value = await storage.get(ref, {
             signal: verification.signal,
             maxBytes: this.resourceLimits.maxStorageReadBytes,

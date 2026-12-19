@@ -13,7 +13,7 @@ import {
   encodeSegmentedRecord,
   decodeSegmentedRecord,
   decodeRecordDirectory,
-} from "../physical/strategies/classic/records/segmented-record.js";
+} from "../physical/codecs/segmented/segmented-format.js";
 
 const schema = {
   name: "items",

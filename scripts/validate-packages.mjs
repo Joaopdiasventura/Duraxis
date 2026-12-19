@@ -302,6 +302,8 @@ async function smokeTest(tarballs, temporaryRoot) {
     join(consumer, "esm-smoke.mjs"),
     `import assert from "node:assert/strict";
 import { DuraxisDatabase } from "@duraxis/core";
+import { BinaryCodec, JSONCodec, SegmentedCodec } from "@duraxis/core/codecs";
+import { createPhysicalStorage } from "@duraxis/core/physical-storage";
 import { DuraxisModule } from "@duraxis/nestjs";
 import { DuraxisORM } from "@duraxis/orm";
 import { AsyncDiskStorageDriver } from "@duraxis/storage-disk";
@@ -319,6 +321,10 @@ assert.equal(typeof DuraxisORM, "function");
 assert.equal(typeof AsyncDiskStorageDriver.open, "function");
 assert.equal(typeof DuraxisModule.forRoot, "function");
 assert.equal(typeof StorageError, "function");
+for (const Codec of [JSONCodec, SegmentedCodec, BinaryCodec]) {
+  const physical = createPhysicalStorage({}, Codec);
+  assert.equal(physical.physical.codec.id, new Codec().id);
+}
 const s3 = new S3StorageDriver({ bucket: "duraxis-smoke", client: { region: "us-east-1" } });
 await s3.close();
 await database.close();
@@ -332,6 +338,8 @@ console.log("ESM smoke test passed");
     `"use strict";
 const assert = require("node:assert/strict");
 const { DuraxisDatabase } = require("@duraxis/core");
+const { BinaryCodec, JSONCodec, SegmentedCodec } = require("@duraxis/core/codecs");
+const { createPhysicalStorage } = require("@duraxis/core/physical-storage");
 const { DuraxisModule } = require("@duraxis/nestjs");
 const { DuraxisORM } = require("@duraxis/orm");
 const { AsyncDiskStorageDriver } = require("@duraxis/storage-disk");
@@ -341,6 +349,10 @@ const { StorageError } = require("@duraxis/storage");
 for (const value of [DuraxisDatabase, DuraxisModule, DuraxisORM, AsyncDiskStorageDriver, MemoryStorageDriver, S3StorageDriver, StorageError]) {
   assert.equal(typeof value, "function");
 }
+for (const Codec of [JSONCodec, SegmentedCodec, BinaryCodec]) {
+  const physical = createPhysicalStorage({}, Codec);
+  assert.equal(physical.physical.codec.id, new Codec().id);
+}
 console.log("CommonJS smoke test passed");
 `,
   );
@@ -349,6 +361,8 @@ console.log("CommonJS smoke test passed");
   await writeFile(
     join(consumer, "typescript-smoke.ts"),
     `import { DuraxisDatabase } from "@duraxis/core";
+import { BinaryCodec, JSONCodec, SegmentedCodec, type PhysicalCodecConstructor } from "@duraxis/core/codecs";
+import { createPhysicalStorage } from "@duraxis/core/physical-storage";
 import { DuraxisModule } from "@duraxis/nestjs";
 import type { DuraxisORM, Repository } from "@duraxis/orm";
 import { AsyncDiskStorageDriver } from "@duraxis/storage-disk";
@@ -361,6 +375,11 @@ const s3Options: S3StorageDriverOptions = { bucket: "duraxis-smoke", client: { r
 const s3: StorageDriver = new S3StorageDriver(s3Options);
 void s3;
 const database = new DuraxisDatabase({ storage });
+const codec: PhysicalCodecConstructor = BinaryCodec;
+const physical = createPhysicalStorage({}, codec);
+void physical;
+void JSONCodec;
+void SegmentedCodec;
 const ormTypeCheck: DuraxisORM | undefined = undefined;
 void database;
 void ormTypeCheck;

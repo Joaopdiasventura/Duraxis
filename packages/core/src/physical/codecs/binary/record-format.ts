@@ -1,8 +1,5 @@
 import type { DocumentRecord } from "../../../catalog/collection-schema-model.js";
-import type {
-  RecordProjectionRead,
-  RecordFieldRange,
-} from "../../contracts/record-storage-strategy.js";
+import type { RecordProjectionRead, RecordFieldRange } from "../../contracts/physical-codec.js";
 import {
   BinaryReader,
   BinaryWriter,
@@ -14,14 +11,14 @@ import {
   encodedTextSize,
   writeText,
   decodeText,
-} from "./binary.js";
+} from "./binary-format.js";
 import {
   type EntityLayout,
   type LayoutField,
   LayoutSnapshot,
   layoutField,
   layoutIdentity,
-} from "./layout.js";
+} from "./layout-format.js";
 import {
   decodeValue,
   decodeValueDetails,
@@ -31,7 +28,7 @@ import {
   logicalStringBytes,
   logicalValueBytes,
   type ValueDecodeBudget,
-} from "./values.js";
+} from "./value-format.js";
 
 const HEADER_BYTES = 52,
   MAX_METADATA_BYTES = 256 * 1024;

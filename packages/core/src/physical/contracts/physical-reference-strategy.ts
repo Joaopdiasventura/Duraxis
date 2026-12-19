@@ -1,4 +1,5 @@
 import type { BPlusTreeOptions } from "../../indexes/bptree/bptree-node.js";
+import type { IndexPagePolicy } from "./index-storage-strategy.js";
 
 export interface PhysicalReferenceStrategy {
   readonly auxiliaryPrefixes?: readonly string[];
@@ -22,4 +23,5 @@ export interface PhysicalReferenceStrategy {
   validateNodeReference(reference: string): void;
   nodeDigest(reference: string): string;
   nodeReference(bytes: Uint8Array, policy?: BPlusTreeOptions): string;
+  nodePolicy?(reference: string): IndexPagePolicy;
 }

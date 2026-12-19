@@ -3,7 +3,9 @@ import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import { AdaptiveLayoutStore } from "../physical/strategies/adaptive/layout-store.js";
 import { createAdaptiveReferences } from "../physical/strategies/adaptive/references.js";
 import { ResourceScope } from "../resources/resource-manager.js";
-import { layoutIdentity } from "../physical/strategies/adaptive/layout.js";
+import { layoutIdentity } from "../physical/codecs/binary/layout-format.js";
+import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
+import type { EntityLayout } from "../physical/codecs/binary/layout-format.js";
 
 const schema = {
   name: "items",
@@ -14,8 +16,14 @@ const schema = {
 it("prepares immutable layout candidates, historical references, removals and recreations", async () => {
   const storage = new MemoryStorageDriver(),
     scope = new ResourceScope({ workingBytes: 32 * 1024 * 1024, pendingOperations: 4 });
-  const refs = createAdaptiveReferences("test"),
-    store = new AdaptiveLayoutStore(storage, refs, scope, { cacheBytes: 4096 });
+  const refs = createAdaptiveReferences(
+      "test",
+      new BinaryCodec().references,
+      new BinaryCodec().layouts,
+    ),
+    store = new AdaptiveLayoutStore(storage, refs, scope, new BinaryCodec().layouts!, {
+      cacheBytes: 4096,
+    });
   try {
     const first = await store.prepare(schema);
     expect(await store.prepare(schema, first.reference)).toEqual(first);
@@ -27,8 +35,8 @@ it("prepares immutable layout candidates, historical references, removals and re
       after = new Map([[changed.name, changed]]),
       roots = new Map([[schema.name, first.reference]]);
     const next = await store.prepareCatalog(roots, before, after);
-    const historical = await store.load(first.reference),
-      current = await store.load(next.get(schema.name)!);
+    const historical = (await store.load(first.reference)) as EntityLayout,
+      current = (await store.load(next.get(schema.name)!)) as EntityLayout;
     expect(historical.fields.some((field) => field.name === "a")).toBe(true);
     expect(current.identities.some((field) => field.name === "a")).toBe(true);
     expect(await store.prepareCatalog(roots, before, new Map())).toEqual(new Map());
@@ -36,13 +44,17 @@ it("prepares immutable layout candidates, historical references, removals and re
       recreated: new Set([schema.name]),
     });
     expect(
-      (await store.load(recreated.get(schema.name)!)).identities.some(
+      ((await store.load(recreated.get(schema.name)!)) as EntityLayout).identities.some(
         (field) => field.name === "a",
       ),
     ).toBe(false);
     expect(() =>
       refs.validateLayoutKey(
-        createAdaptiveReferences("foreign").layoutKey(layoutIdentity(historical)),
+        createAdaptiveReferences(
+          "foreign",
+          new BinaryCodec().references,
+          new BinaryCodec().layouts,
+        ).layoutKey(layoutIdentity(historical)),
       ),
     ).toThrow();
     await expect(store.prepareCatalog(new Map(), before, after)).rejects.toThrow("Missing");
@@ -56,16 +68,22 @@ it("prepares immutable layout candidates, historical references, removals and re
 it("bounds caching by bytes without imposing a 1024-layout database limit", async () => {
   const storage = new MemoryStorageDriver(),
     scope = new ResourceScope({ workingBytes: 32 * 1024 * 1024 });
-  const store = new AdaptiveLayoutStore(storage, createAdaptiveReferences("test"), scope, {
-    cacheBytes: 4096,
-  });
+  const store = new AdaptiveLayoutStore(
+    storage,
+    createAdaptiveReferences("test", new BinaryCodec().references, new BinaryCodec().layouts),
+    scope,
+    new BinaryCodec().layouts!,
+    {
+      cacheBytes: 4096,
+    },
+  );
   try {
     let first = "";
     for (let i = 0; i < 1025; i++) {
       const prepared = await store.prepare({ ...schema, name: `entity${i}` });
       if (!i) first = prepared.reference;
     }
-    expect((await store.load(first)).entity).toBe("entity0");
+    expect(((await store.load(first)) as EntityLayout).entity).toBe("entity0");
     expect(scope.metrics().current.workingBytes).toBeLessThanOrEqual(4096);
   } finally {
     store.close();
@@ -76,8 +94,14 @@ it("bounds caching by bytes without imposing a 1024-layout database limit", asyn
 it("reconciles uncertain immutable writes and rejects corruption, cancellation and exhausted resources", async () => {
   const storage = new MemoryStorageDriver(),
     scope = new ResourceScope({ workingBytes: 32 * 1024 * 1024 });
-  const refs = createAdaptiveReferences("test"),
-    store = new AdaptiveLayoutStore(storage, refs, scope, { cacheBytes: 0 });
+  const refs = createAdaptiveReferences(
+      "test",
+      new BinaryCodec().references,
+      new BinaryCodec().layouts,
+    ),
+    store = new AdaptiveLayoutStore(storage, refs, scope, new BinaryCodec().layouts!, {
+      cacheBytes: 0,
+    });
   const put = storage.put.bind(storage);
   storage.put = async (key, data, options) => {
     await put(key, data, options);
@@ -85,7 +109,7 @@ it("reconciles uncertain immutable writes and rejects corruption, cancellation a
   };
   try {
     const prepared = await store.prepare(schema);
-    expect((await store.load(prepared.reference)).entity).toBe(schema.name);
+    expect(((await store.load(prepared.reference)) as EntityLayout).entity).toBe(schema.name);
     const control = new AbortController();
     control.abort();
     await expect(store.load(prepared.reference, control.signal)).rejects.toThrow();
@@ -99,7 +123,9 @@ it("reconciles uncertain immutable writes and rejects corruption, cancellation a
     };
     await expect(store.load(prepared.reference)).rejects.toThrow("integrity");
     const tight = new ResourceScope({ workingBytes: 1 }),
-      limited = new AdaptiveLayoutStore(storage, refs, tight, { cacheBytes: 0 });
+      limited = new AdaptiveLayoutStore(storage, refs, tight, new BinaryCodec().layouts!, {
+        cacheBytes: 0,
+      });
     await expect(limited.load(prepared.reference)).rejects.toThrow("resource limit");
     limited.close();
     tight.close();

@@ -3,7 +3,9 @@ import type {
   CollectionDefinition,
 } from "../../catalog/collection-schema-model.js";
 import type { ResourceLimits, ResourceScope } from "../../resources/resource-manager.js";
-import type { StorageRangeObject, StorageDriver } from "@duraxis/storage";
+import type { StorageDriver } from "@duraxis/storage";
+import type { RecordCodecCapabilities, RecordProjectionRead } from "./physical-codec.js";
+export type { RecordFieldRange, RecordProjection, RecordProjectionRead } from "./physical-codec.js";
 export interface RecordReadContext {
   readonly entity?: string;
   readonly storage: StorageDriver;
@@ -18,44 +20,9 @@ export interface RecordWritePlan {
   reference(bytes: Uint8Array): string;
 }
 
-export interface RecordFieldRange {
-  readonly valueOffset?: number;
-  readonly valueLength?: number;
-  readonly field: string;
-  readonly offset: number;
-  readonly length: number;
-  readonly digest: string;
-}
-
-export interface RecordProjection {
-  readonly inlineFields?: readonly { readonly field: string; readonly value: unknown }[];
-  readonly missingFields?: readonly string[];
-  readonly logicalBytes: number;
-  readonly recordBytes: number;
-  readonly fields: readonly RecordFieldRange[];
-  readonly cacheBytes: number;
-}
-
-export interface RecordProjectionRead {
-  readonly range: { readonly offset: number; readonly length: number };
-  readonly expectedDigest: string;
-  readonly recordBytes: number;
-  workingBytes(cached: boolean): number;
-  decodeMetadata(response: StorageRangeObject): RecordProjection;
-  validateFieldResponse(
-    response: StorageRangeObject | undefined | null,
-    range: { offset: number; length: number },
-    version: string,
-  ): StorageRangeObject;
-  decodeField(bytes: Uint8Array, field: RecordFieldRange): unknown;
-  decodeFields?(
-    bytes: Uint8Array,
-    fields: readonly RecordFieldRange[],
-  ): ReadonlyMap<string, unknown>;
-}
-
 export interface RecordReadPlan {
   readonly maxBytes: number;
+  readonly capabilities?: RecordCodecCapabilities;
   readonly projection?: RecordProjectionRead;
 }
 

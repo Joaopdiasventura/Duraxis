@@ -1,5 +1,5 @@
-import { POLICY_BYTES, decodePagePolicy } from "./page-policy.js";
-import type { IndexPageCodec } from "../../contracts/index-storage-strategy.js";
+import { POLICY_BYTES, decodePagePolicy } from "./policy-format.js";
+import type { IndexPageCodec } from "../../contracts/physical-codec.js";
 import { BPlusTreeCapacityError, type BPlusTreeNode } from "../../../indexes/bptree/bptree-node.js";
 import { validateNode } from "../../../indexes/bptree/bptree-keys.js";
 import type { EncodedKey, EncodedValue } from "../../../indexes/bptree/bptree-node.js";
@@ -12,7 +12,7 @@ import {
   stringSize,
   unframe,
   varintSize,
-} from "./binary.js";
+} from "./binary-format.js";
 
 const MAX_PAGE_BYTES = 1024 * 1024;
 const NODE_SUFFIX = "/adaptive/v1/indexes/nodes/";

@@ -107,3 +107,34 @@ See [configuration and operations](operations.md), [formats](formats.md) and
 - Binary bounds are 16 MiB, 65,536 values, 64 nesting levels and 4,096 historical field IDs per layout. Normal resource limits still apply. Historical layout count is not capped at 1,024.
 - DBM/DBF/DBP v1 bytes are unchanged by M6. Sparse-field omission, integer specialization and page-key prefix compression need a separately versioned format and migration evidence; the current measured sparse APSE record (74 bytes) is larger than CPSE JSON (43 bytes), so no v1 reinterpretation is justified.
 - Real S3, distributed migration exclusion, larger-than-budget cycles, CPU/authentication calibration and exhaustive failure qualification remain open. APSE is not production-qualified.
+
+## Codec boundary work
+
+The shared byte-oriented codec contract is defined in
+`packages/core/src/physical/contracts/physical-codec.ts`. It separates record, page,
+metadata, reference and optional layout serialization interfaces, and distinguishes
+complete-record field projection from selective storage-range reads and their
+authentication requirements. A codec class constructor type is available for
+composition-root selection.
+
+The composition factory accepts a codec constructor, constructs one instance and
+passes it into either engine. `JSONCodec`, `SegmentedCodec` and `BinaryCodec` live
+under `physical/codecs/`; codec implementations depend on shared contracts and
+format helpers, not concrete engines. Record preparation/decoding, page
+serialization, metadata encoding and reference serialization use the injected
+codec. APSE's layout store receives its `LayoutCodec` when available.
+
+The materializer uses the read plan and capabilities for the selected stored
+representation, then checks the storage driver's authenticated-range support.
+Segmented directory and field decoding is in the Segmented codec. Binary's
+layout-backed records can use authenticated projections; layoutless Binary records
+and JSON records use complete reads. The Memory conformance matrix exercises
+create, insert, query, update, rollback, integrity verification and reopen for all
+six engine/codec pairs.
+
+The APSE reference adapter now owns namespace prefixes, storage-key construction
+and reference lifecycle. Object, commit and index-node descriptor payloads,
+including persisted page policy, are encoded and validated by the injected
+`ReferenceCodec`. The Binary implementation keeps the existing v1 reference
+payload bytes. Binary record header validation is also delegated to its codec;
+DBM1, DBF1 and DBP1 remain unchanged.

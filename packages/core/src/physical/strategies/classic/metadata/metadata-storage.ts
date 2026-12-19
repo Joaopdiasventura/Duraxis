@@ -13,17 +13,22 @@ import { encodeStatistics, decodeStatistics } from "./statistics-codec.js";
 import type { MetadataStorageStrategy } from "../../../contracts/metadata-storage-strategy.js";
 
 import type { PhysicalReferenceStrategy } from "../../../contracts/physical-reference-strategy.js";
+import type { MetadataCodec } from "../../../contracts/physical-codec.js";
 export function createClassicMetadata(
   references: PhysicalReferenceStrategy,
+  codec?: MetadataCodec,
 ): MetadataStorageStrategy {
   return Object.freeze<MetadataStorageStrategy>({
     encodeMigration(value) {
-      return new TextEncoder().encode(
-        JSON.stringify({ identity: "duraxis.physical-migration", format: 1, value }),
+      const payload = { identity: "duraxis.physical-migration", format: 1, value };
+      return (
+        codec?.encode("migration", payload) ?? new TextEncoder().encode(JSON.stringify(payload))
       );
     },
     decodeMigration(bytes) {
-      const parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+      const parsed =
+        codec?.decode("migration", bytes) ??
+        JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
 
       if (
         !parsed ||
@@ -40,8 +45,9 @@ export function createClassicMetadata(
     maxManifestBytes: MAX_MANIFEST_BYTES,
     decodeIdempotency,
     encodeIdempotency,
-    decodeSequences,
-    encodeSequences: (value) => new TextEncoder().encode(JSON.stringify(value)),
+    decodeSequences: (bytes) => codec?.decode("sequences", bytes) ?? decodeSequences(bytes),
+    encodeSequences: (value) =>
+      codec?.encode("sequences", value) ?? new TextEncoder().encode(JSON.stringify(value)),
     encodeOwnership,
     decodeOwnership,
     encodeOutcome,

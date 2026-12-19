@@ -1,5 +1,5 @@
-import type { IndexPagePolicy } from "../../contracts/index-storage-strategy.js";
-import { BinaryReader, BinaryWriter, bounded } from "./binary.js";
+import type { IndexPagePolicy } from "../../contracts/physical-codec.js";
+import { BinaryReader, BinaryWriter, bounded } from "./binary-format.js";
 
 export const POLICY_BYTES = 20;
 

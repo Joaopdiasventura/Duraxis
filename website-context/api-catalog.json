@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
   "sourceFingerprints": {
-    "packages/core/src/index.ts": "ec5c7b13b4533d181e714fc7b54efa61d5af3fa06d23918626930b02515afbf2",
+    "packages/core/src/index.ts": "f1816367ebca2aca6d7b70f7b67c967560127da5f457fd9c5ab7ea023105c66a",
     "packages/orm/src/index.ts": "e9577a913fa662d0df699e7645e3fc93b3b60f2fd79ed2a147ba643abd8b272a",
     "packages/nestjs/src/index.ts": "19c951892b26f69b41d9d10eb5b3a2aacc8247259c0b3c687d19527bd89ba711",
     "packages/migrations/src/index.ts": "dc0aba9767572268315a0ca6c31c17b76c370669182c163a8ccee7685a27dc3e",
@@ -25,16 +25,16 @@
     "packages/core/src/query/planner/cost-based-planner.ts": "41914760949437cf47ae7f0b0c2f970cb2ee63c7a3051080f9043a7bea66ade6",
     "packages/core/src/generation/generated-value.ts": "2748ac8c939837bf24a086ca4f0b79a1f445ac5b351410fd50257cc55b49a103",
     "packages/core/src/catalog/collection-schema-model.ts": "a2db99a09b8f10d74e3e92d3448cbb553ef153eba3e752d62be81f60aac4f1e0",
-    "packages/core/src/database/duraxis-database.ts": "dcaa1c4fae7eadceac41bd67f06615171ea052fd34533feef8e4b0e4f676e3dd",
+    "packages/core/src/database/duraxis-database.ts": "013cdc2ed0e1d0e72849a77096c68155f48869468ddab191bf16fb8421e41c33",
     "packages/core/src/query/executor/operators/operators.ts": "ab59d7dbfda3e3ed3a86d57877eb35606b392ea706cd3679cfd2c31db224ba18",
     "packages/core/src/errors/commit-outcome-unknown.error.ts": "197338055b4362bc758ccac9b18c92944c17dbbfec0354fd0a012d1e65504d85",
     "packages/core/src/recovery/recovery-manager.ts": "bca4efe0ff7ca9b323347f1d7819c7d90694175284daf563b7b7a1a9f8adf8cb",
     "packages/core/src/indexes/index-key.ts": "5d1ad794daaf1a6042668225edb8d34b5ca48bf91b2021b962796f79bb439042",
     "packages/core/src/query/executor/predicate.ts": "4002ac98175e3d44f50ddf606f0ca7b089043a8d844942f48c519a09619ad653",
     "packages/core/src/concurrency/record-lock-manager.ts": "b682de18466b9b6190074db484a2de9b78cb006914bdb1a4b8677e7ac7302ff6",
-    "packages/core/src/config.ts": "b0754a1a2c843938aefee99216918963687ed2f5f217fd9c3af450ade30d3c80",
+    "packages/core/src/config.ts": "a0a42a92ef542414cc06e78364baff531f886bb275ab0df742b9a6f485963f5e",
     "packages/core/src/query/model/cursor.ts": "21a08ddf002e5b29d8b4a288c6609b172517ec7c394085a247141515cfee32ca",
-    "packages/core/src/physical/strategies/classic/records/record-storage.ts": "d716d03d837396a301c982bcec96a3a575c62952d4a39f11f68c3c0f301b10ee",
+    "packages/core/src/physical/codecs/json/json-codec.ts": "b60365c67a522926d51afd790ba2d9870779e9ebb3ac71fa0a58006da7c8b8ef",
     "packages/core/src/generation/primary-key.ts": "77647741ed1759678d7217bc5013b9276c6750042c2158b31ad252a292919201",
     "packages/core/src/resources/resource-manager.ts": "e5eb871efeabb778669d8d4b2c8344a275b943f4d11425f54aba9572114ea354",
     "packages/core/src/transactions/transaction.ts": "540a2dcfd64eee12da9f150bfeb0fce8aa360e767f6381b33bd3502623ed7646",
@@ -479,7 +479,7 @@
       "package": "@duraxis/core",
       "name": "decodeDocument",
       "role": "Engine/extension or supporting type",
-      "sources": ["packages/core/src/physical/strategies/classic/records/record-storage.ts"],
+      "sources": ["packages/core/src/physical/codecs/json/json-codec.ts"],
       "signatures": [
         "function decodeDocument(bytes: Uint8Array, maxBytes?: number): DocumentRecord;"
       ]
@@ -1237,7 +1237,7 @@
       "role": "Engine/extension or supporting type",
       "sources": ["packages/core/src/config.ts"],
       "signatures": [
-        "function normalizeDuraxisConnection(options: DuraxisConnectionOptions): { context: DuraxisDriverContext; database: { namespace?: string; accessScope?: { readonly tenant: string; readonly currentTenant: () => string | undefined; }; physicalStorage?: import(\"/home/jojo/projects/ts/Duraxis/packages/core/src/physical/physical-storage-options\").PhysicalStorageOptions; recordFormat?: \"json\" | \"segmented\"; optimizer?: import(\"packages/core/src/index\").OptimizerOptions; transactions?: import(\"packages/core/src/index\").LockOptions & { concurrency?: import(\"packages/core/src/index\").TransactionConcurrency; }; clock?: () => Date; resources?: Partial<import(\"packages/core/src/index\").ResourceLimits>; cursorEncryption?: import(\"packages/core/src/index\").CursorKeyring; }; schema: { readonly mode: \"create\" | \"validate\" | \"validate-managed\"; }; migrations: { directory: string; snapshots: string; format: \"ts\" | \"js\" | \"mts\" | \"mjs\"; }; name?: string; driver: StorageDriver | ((context: DuraxisDriverContext) => StorageDriver | Promise<StorageDriver>); location?: string | URL; baseDirectory?: string; cursorKeyEnv?: string; closeStorage?: boolean; entities?: readonly ConfigEntity[] | (() => readonly ConfigEntity[] | Promise<readonly ConfigEntity[]>); autoLoadEntities?: boolean | EntityDiscoveryOptions; };"
+        "function normalizeDuraxisConnection(options: DuraxisConnectionOptions): NormalizedDuraxisConnectionOptions;"
       ]
     },
     {

@@ -89,21 +89,29 @@ export class RecordMaterializer {
 
       context.metrics.fieldsDecoded += Object.keys(document).length;
       context.metrics.lastMaterializationReason = reason;
-
       return document;
     };
 
-    const reference: RecordProjectionRead | undefined = (
-      await (readPlan ??
-        physicalKeys.physical.records.planRead(
-          ref,
-          context.limits.maxDocumentBytes,
-          context.limits.maxStorageReadBytes,
-        ))
-    ).projection;
+    const plan = await (readPlan ??
+      physicalKeys.physical.records.planRead(
+        ref,
+        context.limits.maxDocumentBytes,
+        context.limits.maxStorageReadBytes,
+      ));
+    const reference: RecordProjectionRead | undefined = plan.projection;
+
+    const codecCapabilities =
+      plan.capabilities ??
+      (plan.projection
+        ? {
+            ...physicalKeys.physical.codec.records.capabilities(),
+            fieldRead: { kind: "storage-ranges" as const, authentication: "per-field" as const },
+          }
+        : physicalKeys.physical.codec.records.capabilities());
 
     if (
       !fields ||
+      codecCapabilities.fieldRead.kind !== "storage-ranges" ||
       !reference ||
       !storage.getRange ||
       !storage.capabilities?.authenticatedRanges ||

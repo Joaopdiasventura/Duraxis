@@ -4,10 +4,13 @@ import { DuraxisDatabase } from "../database/duraxis-database.js";
 import { CommitOutcomeUnknownError } from "../errors/commit-outcome-unknown.error.js";
 import { createAdaptiveReferences } from "../physical/strategies/adaptive/references.js";
 import { createAdaptiveMetadata } from "../physical/strategies/adaptive/metadata.js";
-import { rootPolicy } from "../physical/strategies/adaptive/page-policy.js";
+import { rootPolicy } from "../physical/codecs/binary/policy-format.js";
 import { TransactionConcurrency } from "../concurrency/record-lock-manager.js";
 import { verifyOfflineRecovery } from "../recovery/offline-recovery.js";
 import { ResourceExhaustedError } from "../resources/resource-manager.js";
+import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
+
+const metadataCodec = new BinaryCodec().metadata;
 
 it.for(["compact", "grouped", "selective"] as const)(
   "preserves logical document limits, sequence rollback and query cleanup under %s",
@@ -89,10 +92,18 @@ it("qualifies pessimistic APSE leases, fencing, rollback, outcomes and independe
     ).rejects.toThrow("rollback locks");
     expect(await db.getDocument("items", 1)).toEqual({ value: "two" });
     expect(await db.resolveCommitOutcome(committed)).toBe("COMMITTED");
-    const refs = createAdaptiveReferences("__duraxis/v1"),
-      head = createAdaptiveMetadata("__duraxis/v1", refs).decodeControlHead(
-        (await storage.get(refs.manifestKey))!.data,
-      );
+    const refs = createAdaptiveReferences(
+        "__duraxis/v1",
+        new BinaryCodec().references,
+        new BinaryCodec().layouts,
+      ),
+      head = createAdaptiveMetadata(
+        "__duraxis/v1",
+        refs,
+        undefined,
+        undefined,
+        metadataCodec,
+      ).decodeControlHead((await storage.get(refs.manifestKey))!.data);
     for (const root of [head.leaseRoot, head.outcomeRoot])
       if (root) {
         expect(rootPolicy(root).maxNodeBytes).toBe(262144);
@@ -160,10 +171,18 @@ it("maintains byte-sized trees across deterministic mixed inserts, updates and d
       );
       await db.verifyIntegrity();
     }
-    const refs = createAdaptiveReferences("__duraxis/v1"),
-      manifest = createAdaptiveMetadata("__duraxis/v1", refs).decodeManifest(
-        (await storage.get(refs.manifestKey))!.data,
-      );
+    const refs = createAdaptiveReferences(
+        "__duraxis/v1",
+        new BinaryCodec().references,
+        new BinaryCodec().layouts,
+      ),
+      manifest = createAdaptiveMetadata(
+        "__duraxis/v1",
+        refs,
+        undefined,
+        undefined,
+        metadataCodec,
+      ).decodeManifest((await storage.get(refs.manifestKey))!.data);
     expect(rootPolicy(manifest.primaryRoot!).maxNodeBytes).toBe(8192);
     expect(rootPolicy(manifest.primaryRoot!).leafBytes).toBe(2048);
     expect(rootPolicy(manifest.indexRoots.get("items/rank")!).maxNodeBytes).toBe(4096);
@@ -177,9 +196,13 @@ it("maintains byte-sized trees across deterministic mixed inserts, updates and d
       await db.verifyIntegrity();
     }
     expect(await db.queryAll({ collection: "items" })).toEqual([]);
-    const empty = createAdaptiveMetadata("__duraxis/v1", refs).decodeManifest(
-      (await storage.get(refs.manifestKey))!.data,
-    );
+    const empty = createAdaptiveMetadata(
+      "__duraxis/v1",
+      refs,
+      undefined,
+      undefined,
+      metadataCodec,
+    ).decodeManifest((await storage.get(refs.manifestKey))!.data);
     expect(empty.primaryRoot).toBeNull();
     expect(empty.indexRoots.get("items/rank")).toBeNull();
   } finally {
@@ -226,8 +249,15 @@ it("rebases disjoint APSE writes and preserves committed outcomes after lost pub
     spy.mockRestore();
     expect(await db.resolveCommitOutcome(id)).toBe("COMMITTED");
     await db.checkpointHistory();
-    const commits = (await storage.list(createAdaptiveReferences("__duraxis/v1").commitPrefix))
-      .length;
+    const commits = (
+      await storage.list(
+        createAdaptiveReferences(
+          "__duraxis/v1",
+          new BinaryCodec().references,
+          new BinaryCodec().layouts,
+        ).commitPrefix,
+      )
+    ).length;
     const gc = await db.collectGarbage(storage, {
       dryRun: false,
       exclusiveMaintenance: true,

@@ -4,8 +4,9 @@ import { DuraxisDatabase } from "../database/duraxis-database.js";
 import { choosePhysicalDesign } from "../physical/strategies/adaptive/physical-design-optimizer.js";
 import { STORAGE_COST_PROFILES } from "../query/planner/optimizer-options.js";
 import { createAdaptiveMetadata } from "../physical/strategies/adaptive/metadata.js";
+import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
 import { createAdaptiveReferences } from "../physical/strategies/adaptive/references.js";
-import { rootPolicy } from "../physical/strategies/adaptive/page-policy.js";
+import { rootPolicy } from "../physical/codecs/binary/policy-format.js";
 
 it("ranks physical policies deterministically, handles evidence and pricing, and separates objectives", () => {
   const policies = [4096, 65536].map((size) => ({ maxKeys: 4096, maxNodeBytes: size }));
@@ -194,8 +195,18 @@ it("rebuilds a qualified index with CoW, persists its policy and cooldown, and p
       for (let i = 0; i < 180; i++) await tx.insertDocument("items", { id: i, value: i });
     });
     for (let i = 0; i < 128; i++) await db.getDocument("items", i);
-    const refs = createAdaptiveReferences("__duraxis/v1"),
-      meta = createAdaptiveMetadata("__duraxis/v1", refs);
+    const refs = createAdaptiveReferences(
+        "__duraxis/v1",
+        new BinaryCodec().references,
+        new BinaryCodec().layouts,
+      ),
+      meta = createAdaptiveMetadata(
+        "__duraxis/v1",
+        refs,
+        undefined,
+        undefined,
+        new BinaryCodec().metadata,
+      );
     const before = meta.decodeManifest((await storage.get(refs.manifestKey))!.data),
       oldRoot = before.primaryRoot!;
     expect(rootPolicy(oldRoot).maxNodeBytes).toBe(65536);

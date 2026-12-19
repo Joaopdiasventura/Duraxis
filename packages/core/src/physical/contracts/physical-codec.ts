@@ -1,0 +1,218 @@
+import type {
+  DocumentRecord,
+  CollectionDefinition,
+} from "../../catalog/collection-schema-model.js";
+import type { BPlusTreeNode, EncodedKey, EncodedValue } from "../../indexes/bptree/bptree-node.js";
+import type { ResourceLimits } from "../../resources/resource-manager.js";
+import type { StorageRangeObject } from "@duraxis/storage";
+
+export interface IndexPageCodec {
+  readonly maxBytes: number;
+  encode(node: BPlusTreeNode): Uint8Array;
+  decode(bytes: Uint8Array): BPlusTreeNode;
+  measure(node: BPlusTreeNode): number;
+  cloneForStaging(node: BPlusTreeNode): BPlusTreeNode;
+  encodeKey?(key: Uint8Array): Uint8Array;
+  decodeKey?(key: EncodedKey): Uint8Array;
+  encodeValue?(value: Uint8Array): Uint8Array;
+  decodeValue?(value: EncodedValue): Uint8Array;
+}
+
+export interface IndexPagePolicy {
+  readonly leafBytes?: number;
+  readonly internalBytes?: number;
+  readonly targetOccupancy?: number;
+  readonly maxKeys: number;
+  readonly maxNodeBytes: number;
+}
+
+export interface RecordFieldRange {
+  readonly valueOffset?: number;
+  readonly valueLength?: number;
+  readonly field: string;
+  readonly offset: number;
+  readonly length: number;
+  readonly digest: string;
+}
+
+export interface RecordProjection {
+  readonly inlineFields?: readonly { readonly field: string; readonly value: unknown }[];
+  readonly missingFields?: readonly string[];
+  readonly logicalBytes: number;
+  readonly recordBytes: number;
+  readonly fields: readonly RecordFieldRange[];
+  readonly cacheBytes: number;
+}
+
+export interface RecordProjectionRead {
+  readonly range: { readonly offset: number; readonly length: number };
+  readonly expectedDigest: string;
+  readonly recordBytes: number;
+  workingBytes(cached: boolean): number;
+  decodeMetadata(response: StorageRangeObject): RecordProjection;
+  validateFieldResponse(
+    response: StorageRangeObject | undefined | null,
+    range: { readonly offset: number; readonly length: number },
+    version: string,
+  ): StorageRangeObject;
+  decodeField(bytes: Uint8Array, field: RecordFieldRange): unknown;
+  decodeFields?(
+    bytes: Uint8Array,
+    fields: readonly RecordFieldRange[],
+  ): ReadonlyMap<string, unknown>;
+}
+
+/** Runtime capabilities are described as operations, not format-name switches. */
+export interface RecordCodecCapabilities {
+  readonly encode:
+    | { readonly kind: "schema-independent" }
+    | { readonly kind: "schema-dependent"; readonly layoutRequired: boolean };
+  readonly decode: { readonly kind: "complete-record"; readonly layoutRequired: boolean };
+  readonly fieldDecode:
+    | { readonly kind: "whole-record-projection" }
+    | { readonly kind: "serialized-field-selective"; readonly layoutRequired: boolean }
+    | { readonly kind: "unsupported" };
+  readonly fieldRead:
+    | { readonly kind: "whole-record" }
+    | { readonly kind: "storage-ranges"; readonly authentication: "none" | "per-field" }
+    | { readonly kind: "unsupported" };
+  readonly sizes: {
+    readonly serialized: true;
+    readonly logical: true;
+  };
+}
+
+export interface RecordCodec {
+  capabilities(layout?: unknown): RecordCodecCapabilities;
+  encodeDetailed(
+    value: DocumentRecord,
+    schema?: CollectionDefinition,
+    layout?: unknown,
+  ): RecordEncodingDescriptor;
+  encode(
+    value: DocumentRecord,
+    schema?: CollectionDefinition,
+    layout?: unknown,
+    limits?: Readonly<ResourceLimits>,
+    encoding?: { readonly bytes: number; readonly depth: number },
+  ): Uint8Array;
+  /** Converts prepared logical bytes to the stored representation; identity where not needed. */
+  finalize(bytes: Uint8Array): Uint8Array;
+  decode(
+    bytes: Uint8Array,
+    schema?: CollectionDefinition,
+    layout?: unknown,
+    maxDocumentBytes?: number,
+  ): DocumentRecord;
+  finalizationWorkingBytes?(preparedBytes: Uint8Array): number;
+  serializedSize(value: DocumentRecord, schema?: CollectionDefinition, layout?: unknown): number;
+  logicalSize(value: DocumentRecord, schema?: CollectionDefinition, layout?: unknown): number;
+  /** Returns a range plan only when this stored reference names a range-readable record. */
+  planStorageRead?(
+    reference: string | RecordReadRepresentation,
+    layout?: unknown,
+  ): RecordProjectionRead | undefined;
+  verifyReference?(reference: string, bytes: Uint8Array): void;
+  decodeFields?(
+    bytes: Uint8Array,
+    fields: readonly string[],
+    schema?: CollectionDefinition,
+    layout?: unknown,
+  ): ReadonlyMap<string, unknown>;
+}
+
+export type RecordEncodingRepresentation =
+  | { readonly kind: "self-describing" }
+  | {
+      readonly kind: "layout-bound";
+      readonly layoutIdentity: string;
+      readonly metadataBytes: number;
+      readonly metadataDigest?: string;
+    };
+
+export interface RecordEncodingDescriptor {
+  readonly bytes: Uint8Array;
+  readonly serializedSize: number;
+  readonly logicalSize: number;
+  readonly integrity: { readonly algorithm: "sha-256"; readonly digest: string };
+  readonly representation: RecordEncodingRepresentation;
+}
+
+export interface RecordReadRepresentation {
+  readonly serializedSize: number;
+  readonly integrity: { readonly algorithm: "sha-256"; readonly digest: string };
+  readonly representation: RecordEncodingRepresentation;
+}
+
+export interface ObjectReferenceDescriptor {
+  readonly objectId: Uint8Array;
+  readonly serializedSize?: number;
+  readonly integrity: { readonly algorithm: "sha-256"; readonly digest: string };
+  readonly representation: RecordEncodingRepresentation;
+}
+
+export interface IndexNodeReferenceDescriptor {
+  readonly objectId: Uint8Array;
+  readonly integrity: { readonly algorithm: "sha-256"; readonly digest: string };
+  readonly pagePolicy: IndexPagePolicy;
+}
+
+export interface CommitReferenceDescriptor {
+  readonly transactionId: string;
+  readonly integrity: { readonly algorithm: "sha-256"; readonly digest: string };
+}
+
+export interface MetadataCodec {
+  readonly maxBytes: number;
+  encode(kind: string, value: unknown): Uint8Array;
+  decode(kind: string, bytes: Uint8Array): unknown;
+  validate(kind: string, bytes: Uint8Array): void;
+}
+
+export interface ReferenceCodec {
+  encode(value: string, context?: { readonly prefix?: string }): Uint8Array;
+  decode(bytes: Uint8Array, context?: { readonly prefix?: string }): string;
+  validate(value: string): void;
+  createObjectSuffix?(bytes: Uint8Array): string | undefined;
+  parseObjectSuffix?(suffix: string): {
+    readonly serializedSize: number;
+    readonly metadataSize: number;
+    readonly metadataDigest: string;
+    readonly range: { readonly offset: number; readonly length: number };
+  };
+  verifyObjectSuffix?(suffix: string | undefined, bytes: Uint8Array): void;
+  encodeObjectDescriptor(value: ObjectReferenceDescriptor): Uint8Array;
+  decodeObjectDescriptor(bytes: Uint8Array): ObjectReferenceDescriptor;
+  encodeIndexNodeDescriptor(value: IndexNodeReferenceDescriptor): Uint8Array;
+  decodeIndexNodeDescriptor(bytes: Uint8Array): IndexNodeReferenceDescriptor;
+  encodeCommitDescriptor(value: CommitReferenceDescriptor): Uint8Array;
+  decodeCommitDescriptor(bytes: Uint8Array): CommitReferenceDescriptor;
+}
+
+export interface LayoutCodec {
+  compile(
+    schema: CollectionDefinition,
+    previous?: unknown,
+    policy?: "compact" | "grouped" | "selective",
+  ): unknown;
+  encode(layout: unknown): Uint8Array;
+  decode(bytes: Uint8Array): unknown;
+  identity(layout: unknown): string;
+  isCompatible(layout: unknown, schema: CollectionDefinition): boolean;
+  describe(layout: unknown): {
+    readonly entity: string;
+    readonly recordPolicy: "compact" | "grouped" | "selective";
+  };
+}
+
+/** Engine-independent serialization components selected at the composition root. */
+export interface PhysicalCodec {
+  readonly id: string;
+  readonly records: RecordCodec;
+  readonly pages: IndexPageCodec;
+  readonly metadata: MetadataCodec;
+  readonly references: ReferenceCodec;
+  readonly layouts?: LayoutCodec;
+}
+
+export type PhysicalCodecConstructor = new () => PhysicalCodec;

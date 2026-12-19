@@ -9,7 +9,7 @@ import {
   stringSize,
   unframe,
   varintSize,
-} from "./binary.js";
+} from "./binary-format.js";
 
 const TYPES = ["string", "number", "boolean", "date", "json"] as const;
 

@@ -5,16 +5,16 @@ import {
   digest,
   frame,
   unframe,
-} from "../physical/strategies/adaptive/binary.js";
-import { encodeValue, decodeValue } from "../physical/strategies/adaptive/values.js";
+} from "../physical/codecs/binary/binary-format.js";
+import { encodeValue, decodeValue } from "../physical/codecs/binary/value-format.js";
 import {
   compileLayout,
   decodeLayout,
   encodeLayout,
   LayoutSnapshot,
   layoutIdentity,
-} from "../physical/strategies/adaptive/layout.js";
-import { adaptivePages } from "../physical/strategies/adaptive/pages.js";
+} from "../physical/codecs/binary/layout-format.js";
+import { adaptivePages } from "../physical/codecs/binary/page-format.js";
 import type { CollectionDefinition } from "../catalog/collection-schema-model.js";
 import type { BPlusTreeNode } from "../indexes/bptree/bptree-node.js";
 

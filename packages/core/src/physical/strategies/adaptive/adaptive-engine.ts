@@ -1,8 +1,6 @@
 import { PhysicalWorkloads } from "./workload.js";
 import { RecordWorkloads } from "./record-workload.js";
-import { rootPolicy } from "./page-policy.js";
-import { encodeValue } from "./values.js";
-import { digest } from "./binary.js";
+import { sha256 } from "../../../integrity/integrity.js";
 import {
   resolveOptimizerOptions,
   type OptimizerOptions,
@@ -14,14 +12,17 @@ import {
   resourceLimits,
   type ResourceScope,
 } from "../../../resources/resource-manager.js";
-import { emptyManifest } from "../../../commit/metadata-models.js";
+import { emptyManifest, type Manifest } from "../../../commit/metadata-models.js";
+import { normalizeCollection } from "../../../catalog/collection-schema-model.js";
 import type { PhysicalStorageContext } from "../../contracts/physical-storage-context.js";
 import type { PhysicalStorageOptions } from "../../physical-storage-options.js";
 import { createAdaptiveReferences } from "./references.js";
 import { createAdaptiveMetadata } from "./metadata.js";
 import { AdaptiveLayoutStore } from "./layout-store.js";
-import { createAdaptiveRecords } from "./record-storage.js";
+import { createAdaptiveRecords, createAdaptivePlainRecords } from "./record-storage.js";
 import { createAdaptiveIndexes } from "./adaptive-indexes.js";
+import type { PhysicalCodec } from "../../contracts/physical-codec.js";
+import type { RecordReadContext } from "../../contracts/record-storage-strategy.js";
 
 export function createAdaptiveEngine(
   options: {
@@ -30,10 +31,11 @@ export function createAdaptiveEngine(
     optimizer?: OptimizerOptions;
     physicalStorage: Extract<PhysicalStorageOptions, { strategy: "adaptive" }>;
   },
+  codec: PhysicalCodec,
   scope?: ResourceScope,
 ): PhysicalStorageContext {
   const namespace = storageNamespace(options.namespace),
-    references = createAdaptiveReferences(namespace.namespace);
+    references = createAdaptiveReferences(namespace.namespace, codec.references, codec.layouts);
 
   const resources = scope ?? databaseScope(resourceLimits());
 
@@ -53,21 +55,29 @@ export function createAdaptiveEngine(
 
   let physicalIdentity = "";
 
-  const metadata = createAdaptiveMetadata(namespace.namespace, references, {
-    snapshot: () => ({ indexes: workloads.snapshot(), records: recordWorkloads.snapshot() }),
-    restore: (value) => {
-      if (!value || typeof value !== "object") throw new Error("Invalid physical statistics");
+  const metadata = createAdaptiveMetadata(
+    namespace.namespace,
+    references,
+    {
+      snapshot: () => ({ indexes: workloads.snapshot(), records: recordWorkloads.snapshot() }),
+      restore: (value) => {
+        if (!value || typeof value !== "object") throw new Error("Invalid physical statistics");
 
-      const raw = value as { indexes: unknown; records: unknown };
+        const raw = value as { indexes: unknown; records: unknown };
 
-      if ((raw.indexes as { identity?: unknown })?.identity === physicalIdentity) {
-        workloads.restore(raw.indexes);
-        recordWorkloads.restore(raw.records);
-      }
+        if ((raw.indexes as { identity?: unknown })?.identity === physicalIdentity) {
+          workloads.restore(raw.indexes);
+          recordWorkloads.restore(raw.records);
+        }
+      },
     },
-  });
+    { requiresLayouts: Boolean(codec.layouts) },
+    codec.metadata,
+  );
 
-  const layouts = new AdaptiveLayoutStore(options.storage, references, resources);
+  const layouts = codec.layouts
+    ? new AdaptiveLayoutStore(options.storage, references, resources, codec.layouts)
+    : undefined;
 
   const policy = options.physicalStorage.records?.policy ?? "compact";
 
@@ -76,22 +86,52 @@ export function createAdaptiveEngine(
 
   let admission: Promise<void> | undefined;
 
+  async function verifyCodecCatalog(manifest: Manifest, context: RecordReadContext): Promise<void> {
+    if (!layouts) {
+      for (const [name, schema] of manifest.catalog) {
+        const expected = references.layoutKey(
+          sha256(Buffer.from(JSON.stringify([codec.id, normalizeCollection(schema)]))),
+        );
+        if (manifest.physicalLayouts?.get(name) !== expected)
+          throw new Error("Physical codec identity does not match persisted catalog");
+      }
+      return;
+    }
+    for (const [name, schema] of manifest.catalog) {
+      const reference = manifest.physicalLayouts?.get(name);
+      if (!reference || !manifest.physicalLineages?.has(name))
+        throw new Error("Missing transactional layout binding");
+      const layout = await layouts.load(
+        reference,
+        context.signal,
+        context.storage,
+        context.resources,
+      );
+      if (
+        codec.layouts?.describe(layout).entity !== name ||
+        !codec.layouts?.isCompatible(layout, schema)
+      )
+        throw new Error("Physical layout contradicts transactional schema");
+    }
+  }
+
   const physical = Object.freeze<PhysicalStorageContext["physical"]>({
     id: "adaptive-v1",
+    codec,
     references,
     metadata,
     captureSnapshot(manifest) {
       const roots = [["primary", manifest.primaryRoot], ...manifest.indexRoots] as const;
 
-      const identity = Buffer.from(
-        digest(
-          encodeValue([
+      const identity = sha256(
+        Buffer.from(
+          JSON.stringify([
             [...(manifest.physicalLayouts ?? [])].sort(),
             [...(manifest.physicalLineages ?? [])].sort(),
-            roots.map(([name, root]) => [name, root ? rootPolicy(root) : null]),
+            roots.map(([name, root]) => [name, root ? references.nodePolicy(root) : null]),
           ]),
         ),
-      ).toString("hex");
+      );
 
       workloads.bind(identity);
 
@@ -100,13 +140,21 @@ export function createAdaptiveEngine(
         physicalIdentity = identity;
       }
     },
-    records: createAdaptiveRecords(
-      references,
-      layouts,
-      policy,
-      (entity, fields, event) => recordWorkloads.observe(entity, fields, event),
-      (entity) => recordWorkloads.workload(entity),
-    ),
+    records: layouts
+      ? createAdaptiveRecords(
+          references,
+          layouts,
+          policy,
+          codec,
+          (entity, fields, event) => recordWorkloads.observe(entity, fields, event),
+          (entity) => recordWorkloads.workload(entity),
+        )
+      : createAdaptivePlainRecords(
+          references,
+          codec,
+          (entity, fields, event) => recordWorkloads.observe(entity, fields, event),
+          (entity) => recordWorkloads.workload(entity),
+        ),
     indexes: createAdaptiveIndexes(
       indexOptions,
       optimizer.storageProfile,
@@ -124,47 +172,19 @@ export function createAdaptiveEngine(
       "coordination",
       (name, event) => workloads.observe(name, event),
       (name) => workloads.get(name),
+      codec.pages,
+      references,
     ),
     diagnostics() {
       return {
-        layouts: layouts.metrics(),
+        ...(layouts ? { layouts: layouts.metrics() } : {}),
         recordObservations: recordWorkloads.snapshot(),
         observations: workloads.snapshot(),
         decisions: structuredClone(Object.fromEntries(decisions)),
       };
     },
-    async verifyCatalog(manifest, context) {
-      for (const [name, schema] of manifest.catalog) {
-        const reference = manifest.physicalLayouts?.get(name);
-
-        if (!reference || !manifest.physicalLineages?.has(name))
-          throw new Error("Missing transactional layout binding");
-
-        const layout = await layouts.load(
-          reference,
-          context.signal,
-          context.storage,
-          context.resources,
-        );
-
-        const fields = Object.entries(schema.fields ?? {});
-
-        if (
-          layout.entity !== name ||
-          layout.allowAdditionalFields !== schema.allowAdditionalFields ||
-          fields.length !== layout.fields.length ||
-          fields.some(
-            ([name, rule]) =>
-              !layout.fields.some(
-                (field) =>
-                  field.name === name &&
-                  field.type === rule.type &&
-                  field.nullable === (rule.nullable === true),
-              ),
-          )
-        )
-          throw new Error("Physical layout contradicts transactional schema");
-      }
+    verifyCatalog(manifest, context) {
+      return verifyCodecCatalog(manifest, context);
     },
     admit() {
       return (admission ??= (async () => {
@@ -173,7 +193,11 @@ export function createAdaptiveEngine(
         });
 
         if (current) {
-          metadata.decodeControlHead(current.data);
+          const head = metadata.decodeControlHead(current.data);
+          await verifyCodecCatalog(metadata.manifestFromControlHead(head), {
+            storage: options.storage,
+            resources,
+          });
           return;
         }
 
@@ -193,12 +217,14 @@ export function createAdaptiveEngine(
             maxBytes: metadata.maxManifestBytes,
           });
 
-          if (
-            !observed ||
-            metadata.decodeControlHead(observed.data).controlRevision !==
-              metadata.decodeControlHead(bytes).controlRevision
-          )
+          if (!observed) throw error;
+          const head = metadata.decodeControlHead(observed.data);
+          if (head.controlRevision !== metadata.decodeControlHead(bytes).controlRevision)
             throw error;
+          await verifyCodecCatalog(metadata.manifestFromControlHead(head), {
+            storage: options.storage,
+            resources,
+          });
 
           return;
         }
@@ -209,10 +235,40 @@ export function createAdaptiveEngine(
 
         if (!observed) throw new Error("Unresolved APSE namespace initialization");
 
-        metadata.decodeControlHead(observed.data);
+        const head = metadata.decodeControlHead(observed.data);
+        await verifyCodecCatalog(metadata.manifestFromControlHead(head), {
+          storage: options.storage,
+          resources,
+        });
       })());
     },
     async prepareLayouts(previous, changes, recreated, signal, generation, policies, resources) {
+      if (!layouts) {
+        const physicalLayouts = new Map(previous.physicalLayouts),
+          physicalLineages = new Map(previous.physicalLineages);
+
+        for (const [name, schema] of changes) {
+          signal?.throwIfAborted();
+          if (schema === null) {
+            physicalLayouts.delete(name);
+            physicalLineages.delete(name);
+          } else {
+            if (!physicalLineages.has(name) || recreated?.has(name))
+              physicalLineages.set(name, generation);
+            physicalLayouts.set(
+              name,
+              references.layoutKey(
+                sha256(Buffer.from(JSON.stringify([codec.id, normalizeCollection(schema)]))),
+              ),
+            );
+          }
+        }
+
+        return {
+          physicalLayouts,
+          physicalLineages,
+        };
+      }
       if (!changes.size)
         return {
           physicalLayouts: previous.physicalLayouts ?? new Map(),
@@ -250,7 +306,7 @@ export function createAdaptiveEngine(
       return { physicalLayouts: roots, physicalLineages: lineages };
     },
     close() {
-      layouts.close();
+      layouts?.close();
       workloads.close();
       recordWorkloads.close();
       decisionReservation.release();

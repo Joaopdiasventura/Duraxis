@@ -2,21 +2,27 @@ import { expect, it, vi } from "vitest";
 import { createAdaptiveReferences } from "../physical/strategies/adaptive/references.js";
 import { createAdaptiveMetadata } from "../physical/strategies/adaptive/metadata.js";
 import { emptyManifest } from "../commit/metadata-models.js";
-import { frame, unframe } from "../physical/strategies/adaptive/binary.js";
-import { decodeValue, encodeValue } from "../physical/strategies/adaptive/values.js";
+import { frame, unframe, digest } from "../physical/codecs/binary/binary-format.js";
+import { decodeValue, encodeValue } from "../physical/codecs/binary/value-format.js";
 import { createClassicEngine } from "../physical/strategies/classic/classic-engine.js";
+import { JSONCodec } from "../physical/codecs/json/json-codec.js";
+import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
 import {
   collectionSchemaSignature,
   normalizeCollection,
 } from "../catalog/collection-schema-model.js";
 import type { PersistedStatistics } from "../query/statistics/statistics.types.js";
-import { compileLayout, layoutIdentity } from "../physical/strategies/adaptive/layout.js";
-import { digest } from "../physical/strategies/adaptive/binary.js";
-import { encodePagePolicy } from "../physical/strategies/adaptive/page-policy.js";
+import { compileLayout, layoutIdentity } from "../physical/codecs/binary/layout-format.js";
+import { encodePagePolicy } from "../physical/codecs/binary/policy-format.js";
 
 const id = "00000000-0000-4000-8000-000000000001";
-const refs = createAdaptiveReferences("test"),
-  metadata = createAdaptiveMetadata("test", refs);
+const refs = createAdaptiveReferences(
+    "test",
+    new BinaryCodec().references,
+    new BinaryCodec().layouts,
+  ),
+  metadataCodec = new BinaryCodec().metadata,
+  metadata = createAdaptiveMetadata("test", refs, undefined, undefined, metadataCodec);
 
 it("pins deterministic wire digests for all Core binary metadata families and root policy bytes", () => {
   const lock = { ownerId: id, fencingToken: "1" };
@@ -178,10 +184,18 @@ it("binds schemas, generations, roots, identities, families and namespaces", () 
   const bytes = metadata.encodeManifest(manifest);
   expect(metadata.decodeManifest(bytes)).toEqual(manifest);
   expect(() =>
-    createAdaptiveMetadata("foreign", createAdaptiveReferences("foreign")).decodeManifest(bytes),
+    createAdaptiveMetadata(
+      "foreign",
+      createAdaptiveReferences("foreign", new BinaryCodec().references, new BinaryCodec().layouts),
+      undefined,
+      undefined,
+      metadataCodec,
+    ).decodeManifest(bytes),
   ).toThrow("namespace");
   expect(() =>
-    createClassicEngine({ namespace: "test" }).physical.metadata.decodeManifest(bytes),
+    createClassicEngine({ namespace: "test" }, new JSONCodec()).physical.metadata.decodeManifest(
+      bytes,
+    ),
   ).toThrow();
   const raw = decodeValue(unframe("DBH1", bytes)) as [string, Record<string, unknown>];
   const model = raw[1].manifest as Record<string, unknown>,

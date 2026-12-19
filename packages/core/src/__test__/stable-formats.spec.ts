@@ -6,7 +6,7 @@ import {
   decodeControlHead,
   emptyManifest,
 } from "../__test__/physical-fixtures.js";
-import { encodeNode, decodeNode } from "../physical/strategies/classic/indexes/page-codec.js";
+import { encodeNode, decodeNode } from "../physical/codecs/json/page-format.js";
 import { encodeQueryCursor, decodeQueryCursor } from "../query/model/cursor.js";
 
 it("uses distinct stable V1 control, data manifest and B+Tree identities", () => {

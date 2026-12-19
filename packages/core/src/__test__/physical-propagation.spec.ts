@@ -19,6 +19,7 @@ import type {
 import { RecordMaterializer } from "../query/context/record-materializer.js";
 import { QueryContext } from "../query/context/query-context.js";
 import { ResourceScope } from "../resources/resource-manager.js";
+import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
 import {
   resolveOptimizerOptions,
   STORAGE_COST_PROFILES,
@@ -134,7 +135,7 @@ it("propagates one instrumented runtime strategy through foreground, coordinatio
 });
 
 it("executes strategy-owned projection ranges and decoders without directory/header or JSON assumptions", async () => {
-  const base = composition.createPhysicalStorage({}),
+  const base = composition.createPhysicalStorage({}, BinaryCodec),
     storage = new MemoryStorageDriver();
   const metadata = new Uint8Array(9).fill(255),
     payload = new Uint8Array(4).fill(254);

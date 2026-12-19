@@ -6,8 +6,10 @@ import type { Manifest } from "../../commit/metadata-models.js";
 import type { CollectionDefinition } from "../../catalog/collection-schema-model.js";
 import type { RecordReadContext } from "./record-storage-strategy.js";
 import type { ResourceScope } from "../../resources/resource-manager.js";
+import type { PhysicalCodec } from "./physical-codec.js";
 
 export interface PhysicalStorageStrategy {
+  readonly codec: PhysicalCodec;
   readonly captureSnapshot?: (manifest: Manifest) => void;
   readonly verifyCatalog?: (manifest: Manifest, context: RecordReadContext) => Promise<void>;
   readonly diagnostics?: () => Readonly<Record<string, unknown>>;

@@ -594,7 +594,7 @@ class DeadlockPreventionError extends Error {}
 
 ## decodeDocument
 
-Engine/extension or supporting type. [Declaration](../../packages/core/src/physical/strategies/classic/records/record-storage.ts).
+Engine/extension or supporting type. [Declaration](../../packages/core/src/physical/codecs/json/json-codec.ts).
 
 ```ts
 function decodeDocument(bytes: Uint8Array, maxBytes?: number): DocumentRecord;
@@ -1894,34 +1894,9 @@ function normalizeColumnValue(
 Engine/extension or supporting type. [Declaration](../../packages/core/src/config.ts).
 
 ```ts
-function normalizeDuraxisConnection(options: DuraxisConnectionOptions): {
-  context: DuraxisDriverContext;
-  database: {
-    namespace?: string;
-    accessScope?: { readonly tenant: string; readonly currentTenant: () => string | undefined };
-    physicalStorage?: import("packages/core/src/physical/physical-storage-options").PhysicalStorageOptions;
-    recordFormat?: "json" | "segmented";
-    optimizer?: import("packages/core/src/index").OptimizerOptions;
-    transactions?: import("packages/core/src/index").LockOptions & {
-      concurrency?: import("packages/core/src/index").TransactionConcurrency;
-    };
-    clock?: () => Date;
-    resources?: Partial<import("packages/core/src/index").ResourceLimits>;
-    cursorEncryption?: import("packages/core/src/index").CursorKeyring;
-  };
-  schema: { readonly mode: "create" | "validate" | "validate-managed" };
-  migrations: { directory: string; snapshots: string; format: "ts" | "js" | "mts" | "mjs" };
-  name?: string;
-  driver:
-    StorageDriver | ((context: DuraxisDriverContext) => StorageDriver | Promise<StorageDriver>);
-  location?: string | URL;
-  baseDirectory?: string;
-  cursorKeyEnv?: string;
-  closeStorage?: boolean;
-  entities?:
-    readonly ConfigEntity[] | (() => readonly ConfigEntity[] | Promise<readonly ConfigEntity[]>);
-  autoLoadEntities?: boolean | EntityDiscoveryOptions;
-};
+function normalizeDuraxisConnection(
+  options: DuraxisConnectionOptions,
+): NormalizedDuraxisConnectionOptions;
 ```
 
 ## OperationCancelledError
