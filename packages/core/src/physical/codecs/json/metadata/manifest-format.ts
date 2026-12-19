@@ -1,7 +1,6 @@
 import type { Manifest, AtomicControlHead } from "../../../../commit/metadata-models.js";
 import { randomUUID } from "node:crypto";
 import { sha256, assertDigest } from "../../../../integrity/integrity.js";
-import type { PhysicalReferenceStrategy } from "../../../contracts/physical-reference-strategy.js";
 import {
   validateCollection,
   serializeDocumentJson,
@@ -9,11 +8,7 @@ import {
   type CollectionDefinition,
 } from "../../../../catalog/collection-schema-model.js";
 
-import {
-  TRANSACTION_ID,
-  validateManifest,
-  validateControlOwnership,
-} from "../../../../commit/metadata-validation.js";
+import { TRANSACTION_ID } from "../../../../commit/metadata-validation.js";
 
 export const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
 
@@ -55,12 +50,11 @@ function payload(manifest: Manifest) {
     primaryRoot: manifest.primaryRoot,
     indexRoots: sorted(manifest.indexRoots),
     catalog: normalizedCatalog(manifest.catalog),
+    ...(manifest.physicalCodecIdentity ? { codecIdentity: manifest.physicalCodecIdentity } : {}),
   };
 }
 
-function encodeDataManifest(manifest: Manifest, keys: PhysicalReferenceStrategy): Uint8Array {
-  validateManifest(manifest, keys);
-
+function encodeDataManifest(manifest: Manifest): Uint8Array {
   const data = payload(manifest);
   const checksum = sha256(encoder.encode(json(data)));
 
@@ -71,7 +65,7 @@ function encodeDataManifest(manifest: Manifest, keys: PhysicalReferenceStrategy)
   return bytes;
 }
 
-function decodeDataManifest(bytes: Uint8Array, keys: PhysicalReferenceStrategy): Manifest {
+function decodeDataManifest(bytes: Uint8Array): Manifest {
   if (bytes.byteLength > MAX_MANIFEST_BYTES) throw new Error("Duraxis manifest exceeds size limit");
 
   const parsed: unknown = JSON.parse(decoder.decode(bytes));
@@ -80,7 +74,11 @@ function decodeDataManifest(bytes: Uint8Array, keys: PhysicalReferenceStrategy):
 
   const fields = Object.keys(parsed).sort().join(",");
 
-  if (fields != "catalog,checksum,commitHead,format,identity,indexRoots,primaryRoot,transactionId")
+  if (
+    fields !== "catalog,checksum,commitHead,format,identity,indexRoots,primaryRoot,transactionId" &&
+    fields !==
+      "catalog,checksum,codecIdentity,commitHead,format,identity,indexRoots,primaryRoot,transactionId"
+  )
     throw new Error("Invalid Duraxis manifest layout");
 
   if (
@@ -89,6 +87,9 @@ function decodeDataManifest(bytes: Uint8Array, keys: PhysicalReferenceStrategy):
     typeof parsed.transactionId != "string" ||
     (parsed.commitHead != null && typeof parsed.commitHead != "string") ||
     (parsed.primaryRoot != null && typeof parsed.primaryRoot != "string") ||
+    (parsed.codecIdentity !== undefined &&
+      (typeof parsed.codecIdentity !== "string" ||
+        !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(parsed.codecIdentity))) ||
     typeof parsed.checksum != "string" ||
     !isRecord(parsed.indexRoots) ||
     !isRecord(parsed.catalog)
@@ -121,33 +122,31 @@ function decodeDataManifest(bytes: Uint8Array, keys: PhysicalReferenceStrategy):
     primaryRoot: parsed.primaryRoot!,
     indexRoots,
     catalog,
+    ...(typeof parsed.codecIdentity === "string"
+      ? { physicalCodecIdentity: parsed.codecIdentity }
+      : {}),
   };
-
-  validateManifest(manifest, keys);
 
   assertDigest(encoder.encode(json(payload(manifest))), parsed.checksum);
 
   return manifest;
 }
 
-export function encodeManifest(manifest: Manifest, keys: PhysicalReferenceStrategy): Uint8Array {
+export function encodeManifest(manifest: Manifest): Uint8Array {
   const data: AtomicControlHead = {
     format: 1,
     controlRevision: randomUUID(),
     dataGeneration: manifest.transactionId || "initial",
-    manifest: JSON.parse(decoder.decode(encodeDataManifest(manifest, keys))),
+    manifest: JSON.parse(decoder.decode(encodeDataManifest(manifest))),
     lockRoot: null,
     leaseRoot: null,
     fencingSequence: "0",
     outcomeRoot: null,
   };
-  return encodeControlHead(data, keys);
+  return encodeControlHead(data);
 }
 
-export function decodeControlHead(
-  bytes: Uint8Array,
-  keys: PhysicalReferenceStrategy,
-): AtomicControlHead {
+export function decodeControlHead(bytes: Uint8Array): AtomicControlHead {
   if (bytes.byteLength > MAX_MANIFEST_BYTES) throw new Error("Duraxis manifest exceeds size limit");
 
   const parsed: unknown = JSON.parse(decoder.decode(bytes));
@@ -185,9 +184,7 @@ export function decodeControlHead(
 
   assertDigest(encoder.encode(json(data)), parsed.checksum);
 
-  validateControlOwnership(data, keys);
-
-  const manifest = decodeDataManifest(encoder.encode(json(parsed.manifest)), keys);
+  const manifest = decodeDataManifest(encoder.encode(json(parsed.manifest)));
 
   if (parsed.dataGeneration !== (manifest.transactionId || "initial"))
     throw new Error("Control data generation mismatch");
@@ -195,15 +192,11 @@ export function decodeControlHead(
   return data as AtomicControlHead;
 }
 
-export function encodeControlHead(
-  head: AtomicControlHead,
-  keys: PhysicalReferenceStrategy,
-): Uint8Array {
-  validateControlOwnership(head, keys);
+export function encodeControlHead(head: AtomicControlHead): Uint8Array {
   if (head.format !== 1 || !TRANSACTION_ID.test(head.controlRevision))
     throw new Error("Invalid control head metadata");
 
-  const manifest = decodeDataManifest(encoder.encode(json(head.manifest)), keys);
+  const manifest = decodeDataManifest(encoder.encode(json(head.manifest)));
 
   if (head.dataGeneration !== (manifest.transactionId || "initial"))
     throw new Error("Control data generation mismatch");
@@ -228,7 +221,7 @@ export function encodeControlHead(
   return bytes;
 }
 
-export function decodeManifest(bytes: Uint8Array, keys: PhysicalReferenceStrategy): Manifest {
-  const head = decodeControlHead(bytes, keys);
-  return decodeDataManifest(encoder.encode(json(head.manifest)), keys);
+export function decodeManifest(bytes: Uint8Array): Manifest {
+  const head = decodeControlHead(bytes);
+  return decodeDataManifest(encoder.encode(json(head.manifest)));
 }

@@ -76,7 +76,10 @@ for (const create of [() => createPhysicalStorage({}).physical]) {
       });
       for (const field of layout.fields)
         expect(
-          plan.decodeField(segmented.subarray(field.offset, field.offset + field.length), field),
+          plan.fieldDecoder.decodeField(
+            segmented.subarray(field.offset, field.offset + field.length),
+            field,
+          ),
         ).toEqual(records.decode(json)[field.field]);
       const corrupt = segmented.slice();
       corrupt[corrupt.length - 1]! ^= 1;

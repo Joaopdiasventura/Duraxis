@@ -941,6 +941,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/datab
 ```ts
 export interface DuraxisDatabaseOptions {
   readonly physicalStorage?: import("../physical/physical-storage-options.js").PhysicalStorageOptions;
+  readonly physicalCodec?: import("../physical/composition/physical-codec-selection.js").PhysicalCodecSelection;
   /** Explicitly admits segmented records; existing JSON records remain readable. */
   readonly recordFormat?: "json" | "segmented";
   readonly optimizer?: OptimizerOptions;
@@ -958,6 +959,8 @@ export interface DuraxisDatabaseOptions {
   };
 }
 ```
+
+Built-in codecs are selected with `physicalCodec: "json" | "segmented" | "binary"`. Custom codec constructors and all codec contracts are exported from `@duraxis/core/codecs`.
 
 ## duraxisDriverContext
 

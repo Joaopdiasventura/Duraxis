@@ -4,6 +4,8 @@ import {
   decodeSegmentedRecord,
   encodeSegmentedRecord,
   isSegmentedRecord,
+  createObjectSuffix,
+  parseObjectSuffix,
   planStorageRead,
   MAX_RECORD_DIRECTORY_BYTES,
 } from "./segmented-format.js";
@@ -21,18 +23,23 @@ function decodeJson(bytes: Uint8Array): DocumentRecord {
 }
 
 export class SegmentedCodec implements PhysicalCodec {
-  public readonly id = "segmented-v1";
+  public readonly id: string = "segmented-v1";
+  public readonly formatIdentity: string = "cpse-json-segmented-v1";
   private readonly json = new JSONCodec();
   public readonly pages = this.json.pages;
   public readonly metadata = this.json.metadata;
   public readonly references = this.json.references;
   public readonly records: RecordCodec = Object.freeze<RecordCodec>({
-    capabilities() {
+    capabilities(representation) {
+      const ranges = representation?.selectiveRead;
       return {
         encode: { kind: "schema-independent" },
         decode: { kind: "complete-record", layoutRequired: false },
         fieldDecode: { kind: "whole-record-projection" },
-        fieldRead: { kind: "storage-ranges", authentication: "per-field" },
+        fieldRead: ranges
+          ? { kind: "storage-ranges", authentication: "per-field" }
+          : { kind: "whole-record" },
+        rewrite: { kind: "reencode" },
         sizes: { serialized: true, logical: true },
       };
     },
@@ -44,15 +51,32 @@ export class SegmentedCodec implements PhysicalCodec {
     finalize(bytes) {
       return encodeSegmentedRecord(bytes);
     },
-    encodeDetailed(value) {
-      const logical = new TextEncoder().encode(JSON.stringify(value)),
-        bytes = encodeSegmentedRecord(logical);
+    encodeDetailed(value, schema, layout, limits, encoding) {
+      const prepared = this.encode(value, schema, layout, limits, encoding),
+        bytes = this.finalize(prepared),
+        suffix = createObjectSuffix(bytes),
+        directory = suffix ? parseObjectSuffix(suffix) : undefined;
       return {
-        bytes,
+        bytes: prepared,
+        persistedBytes: bytes,
+        preparedSize: prepared.byteLength,
         serializedSize: bytes.byteLength,
-        logicalSize: logical.byteLength,
+        logicalSize: this.logicalSize(value, schema, layout),
         integrity: { algorithm: "sha-256", digest: sha256(bytes) },
-        representation: { kind: "self-describing" },
+        representation: {
+          kind: "self-describing",
+          formatIdentity: "cpse-json-segmented-v1",
+          ...(directory
+            ? {
+                selectiveRead: {
+                  kind: "authenticated-directory" as const,
+                  offset: 0,
+                  length: directory.metadataSize,
+                  digest: directory.metadataDigest,
+                },
+              }
+            : {}),
+        },
       };
     },
     decode(bytes, _schema, _layout, maxDocumentBytes) {
@@ -65,14 +89,20 @@ export class SegmentedCodec implements PhysicalCodec {
       return bytes.byteLength * 8 + MAX_RECORD_DIRECTORY_BYTES * 4;
     },
     serializedSize(value) {
-      return this.encode(value).byteLength;
+      return this.encodeDetailed(value).serializedSize;
     },
     logicalSize(value) {
       return new TextEncoder().encode(JSON.stringify(value)).byteLength;
     },
-    planStorageRead,
+    planStorageRead(reference) {
+      const plan = planStorageRead(reference);
+      return plan ? { kind: "authenticated-ranges", plan } : { kind: "complete-record" };
+    },
     verifyReference(reference, bytes) {
-      const selective = Boolean(planStorageRead(reference));
+      const selective =
+        typeof reference === "string"
+          ? Boolean(planStorageRead(reference))
+          : reference.representation.selectiveRead !== undefined;
       if (selective !== isSegmentedRecord(bytes))
         throw new Error("Document encoding does not match immutable reference");
     },

@@ -39,6 +39,31 @@ try {
 
 Factory-created drivers are owned by createDatabase; supplied instances are external unless closeStorage is explicit. Native relational results use aggregate/aggregateAll; entity-oriented queries retain their separate hydration semantics.
 
+## Physical codecs
+
+The physical engine and record representation are selected independently. CPSE
+defaults to JSON and APSE defaults to Binary. Select a built-in codec by name or
+provide a codec class implemented against `@duraxis/core/codecs` contracts:
+
+```ts
+import { DuraxisDatabase } from "@duraxis/core";
+import { BinaryCodec } from "@duraxis/core/codecs";
+import { MemoryStorageDriver } from "@duraxis/storage-memory";
+
+const storage = new MemoryStorageDriver();
+const database = new DuraxisDatabase({
+  storage,
+  physicalStorage: { strategy: "classic" },
+  physicalCodec: BinaryCodec,
+});
+await database.close();
+```
+
+Built-in identifiers are `"json"`, `"segmented"` and `"binary"`. The legacy
+CPSE `recordFormat` option remains supported but cannot be combined with
+`physicalCodec`. Custom constructors belong in TypeScript configuration; only
+built-in identifiers are serializable.
+
 ## Existing documentation anchors
 
 Earlier section links remain mapped to the centralized detailed contract.

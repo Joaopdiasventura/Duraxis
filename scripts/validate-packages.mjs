@@ -360,8 +360,8 @@ console.log("CommonJS smoke test passed");
 
   await writeFile(
     join(consumer, "typescript-smoke.ts"),
-    `import { DuraxisDatabase } from "@duraxis/core";
-import { BinaryCodec, JSONCodec, SegmentedCodec, type PhysicalCodecConstructor } from "@duraxis/core/codecs";
+    `import { defineDuraxisConfig, DuraxisDatabase } from "@duraxis/core";
+import { BinaryCodec, JSONCodec, SegmentedCodec, type PhysicalCodec, type PhysicalCodecConstructor, type PhysicalCodecSelection } from "@duraxis/core/codecs";
 import { createPhysicalStorage } from "@duraxis/core/physical-storage";
 import { DuraxisModule } from "@duraxis/nestjs";
 import type { DuraxisORM, Repository } from "@duraxis/orm";
@@ -376,8 +376,27 @@ const s3: StorageDriver = new S3StorageDriver(s3Options);
 void s3;
 const database = new DuraxisDatabase({ storage });
 const codec: PhysicalCodecConstructor = BinaryCodec;
+class ExternalCodec extends JSONCodec { override readonly id: string = "external-consumer-v1"; }
+const customCodec: PhysicalCodecConstructor = ExternalCodec;
+const builtInSelection: PhysicalCodecSelection = "binary";
+const codecValue: PhysicalCodec = new ExternalCodec();
+const customDatabase = (selected: PhysicalCodecConstructor) => new DuraxisDatabase({ storage, physicalCodec: selected });
+const binaryDatabase = () => new DuraxisDatabase({ storage, physicalCodec: "binary" });
+const serializableConfig = defineDuraxisConfig({ driver: storage, database: { physicalCodec: "segmented" } });
+const classConfig = defineDuraxisConfig({ driver: storage, database: { physicalCodec: ExternalCodec } });
+const nestSyncConfig = DuraxisModule.forRoot({ driver: storage, database: { physicalCodec: ExternalCodec } });
+const nestAsyncConfig = DuraxisModule.forRootAsync({ useFactory: () => ({ driver: storage, database: { physicalCodec: "binary" } }) });
 const physical = createPhysicalStorage({}, codec);
 void physical;
+void customCodec;
+void builtInSelection;
+void codecValue;
+void customDatabase;
+void binaryDatabase;
+void serializableConfig;
+void classConfig;
+void nestSyncConfig;
+void nestAsyncConfig;
 void JSONCodec;
 void SegmentedCodec;
 const ormTypeCheck: DuraxisORM | undefined = undefined;

@@ -92,6 +92,19 @@ export class RecordMaterializer {
       return document;
     };
 
+    const decodeSelectedFromFullBytes = async (reason: string) => {
+      context.metrics.fullDocumentReads++;
+      const bytes = await full();
+      // The full retrieval path verifies the immutable object and record binding before these
+      // bytes are returned. A decoding or integrity error is allowed to escape; it is never a
+      // reason to retry through a weaker read path.
+      const values = physicalKeys.physical.codec.records.decodeFields(bytes, fields!);
+      const document = Object.fromEntries(values) as DocumentRecord;
+      context.metrics.fieldsDecoded += values.size;
+      context.metrics.lastMaterializationReason = reason;
+      return document;
+    };
+
     const plan = await (readPlan ??
       physicalKeys.physical.records.planRead(
         ref,
@@ -109,17 +122,28 @@ export class RecordMaterializer {
           }
         : physicalKeys.physical.codec.records.capabilities());
 
+    const rangeReader = storage.getRange?.bind(storage);
+    const canReadRanges =
+      codecCapabilities.fieldRead.kind === "storage-ranges" &&
+      reference !== undefined &&
+      rangeReader !== undefined &&
+      storage.capabilities?.authenticatedRanges === true &&
+      this.options.materialization.strategy !== "full-document";
+
     if (
-      !fields ||
-      codecCapabilities.fieldRead.kind !== "storage-ranges" ||
-      !reference ||
-      !storage.getRange ||
-      !storage.capabilities?.authenticatedRanges ||
-      this.options.materialization.strategy === "full-document"
+      fields &&
+      !canReadRanges &&
+      codecCapabilities.fieldDecode.kind === "serialized-field-selective" &&
+      this.options.materialization.strategy !== "full-document"
     )
+      return decodeSelectedFromFullBytes(
+        "codec selectively decoded fields from authenticated full bytes",
+      );
+
+    if (!fields || !canReadRanges)
       return complete(
         !reference
-          ? "JSON record requires complete verification"
+          ? "codec representation requires complete verification"
           : !fields
             ? "complete entity or schema validation required"
             : "complete-read policy or driver capability",
@@ -160,7 +184,9 @@ export class RecordMaterializer {
       );
 
       if (projected.totalCost >= whole.totalCost * (1 - this.options.minimumImprovement))
-        return complete("layout and extra requests outweigh estimated field savings");
+        return codecCapabilities.fieldDecode.kind === "serialized-field-selective"
+          ? decodeSelectedFromFullBytes("full bytes cost less than authenticated field ranges")
+          : complete("layout and extra requests outweigh estimated field savings");
     }
 
     const metadataLease = context.resources.reserve({
@@ -180,7 +206,7 @@ export class RecordMaterializer {
 
         ({ layout, version } = cached);
       } else {
-        const head = await storage.getRange(ref, reference.range, {
+        const head = await rangeReader!(ref, reference.range, {
           expectedDigest: reference.expectedDigest,
           maxBytes: Math.min(reference.range.length, context.limits.maxStorageReadBytes),
           signal: context.signal,
@@ -344,7 +370,7 @@ export class RecordMaterializer {
         for (const range of ranges) {
           context.assertActive();
 
-          const read = await storage.getRange(
+          const read = await rangeReader!(
             ref,
             { offset: range.offset, length: range.length },
             {
@@ -394,9 +420,15 @@ export class RecordMaterializer {
                 first.offset - range.offset,
                 first.offset - range.offset + first.length,
               ),
-              values = reference.decodeFields
-                ? reference.decodeFields(data, group)
-                : new Map(group.map((field) => [field.field, reference.decodeField(data, field)]));
+              values =
+                reference.fieldDecoder.kind === "coalesced"
+                  ? reference.fieldDecoder.decodeFields(data, group)
+                  : new Map(
+                      group.map((field) => [
+                        field.field,
+                        reference.fieldDecoder.decodeField(data, field),
+                      ]),
+                    );
 
             for (const [field, value] of values) decoded.set(field, value);
           }

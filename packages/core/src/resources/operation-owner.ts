@@ -44,7 +44,7 @@ export class OperationOwner {
                       : this.signal,
                     maxBytes: Math.min(maxReadBytes, options.maxBytes ?? maxReadBytes),
                   }),
-                Math.min(maxReadBytes, range.length) * 3,
+                Math.min(maxReadBytes, range.length) * 2,
               ),
           } satisfies Partial<StorageDriver>)
         : {}),
@@ -65,7 +65,7 @@ export class OperationOwner {
 
             return value;
           },
-          Math.min(maxReadBytes, options?.maxBytes ?? maxReadBytes) * 3,
+          Math.min(maxReadBytes, options?.maxBytes ?? maxReadBytes) * 2,
         ),
       put: (key, data, options) =>
         this.track(() => storage.put(key, data, options), data.byteLength * 2),

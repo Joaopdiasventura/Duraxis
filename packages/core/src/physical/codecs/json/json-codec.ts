@@ -8,7 +8,8 @@ import type { PhysicalCodec, RecordCodec } from "../../contracts/physical-codec.
 import { ResourceExhaustedError } from "../../../resources/resource-manager.js";
 import { sha256 } from "../../../integrity/integrity.js";
 import { classicJsonPages } from "../shared/classic-pages.js";
-import { jsonMetadataCodec, utf8ReferenceCodec } from "../shared/basic-codec-components.js";
+import { utf8ReferenceCodec } from "../shared/basic-codec-components.js";
+import { jsonMetadataCodec } from "./metadata-codec.js";
 import {
   decodeSegmentedRecord,
   isSegmentedRecord,
@@ -34,22 +35,30 @@ function decodeJson(bytes: Uint8Array, maxDocumentBytes = Infinity): DocumentRec
 }
 
 export class JSONCodec implements PhysicalCodec {
-  public readonly id = "json-v1";
+  public readonly id: string = "json-v1";
+  public readonly formatIdentity: string = "cpse-json-segmented-v1";
   public readonly pages = classicJsonPages;
   public readonly metadata = jsonMetadataCodec;
   public readonly references = Object.freeze({
     ...utf8ReferenceCodec,
-    createObjectSuffix,
-    parseObjectSuffix,
-    verifyObjectSuffix,
+    objectSuffix: {
+      kind: "supported" as const,
+      create: createObjectSuffix,
+      parse: parseObjectSuffix,
+      verify: verifyObjectSuffix,
+    },
   });
   public readonly records: RecordCodec = Object.freeze<RecordCodec>({
-    capabilities() {
+    capabilities(representation) {
+      const legacySegmented = representation?.selectiveRead?.kind === "authenticated-directory";
       return {
         encode: { kind: "schema-independent" },
         decode: { kind: "complete-record", layoutRequired: false },
         fieldDecode: { kind: "whole-record-projection" },
-        fieldRead: { kind: "whole-record" },
+        fieldRead: legacySegmented
+          ? { kind: "storage-ranges", authentication: "per-field" }
+          : { kind: "whole-record" },
+        rewrite: { kind: "unsupported" },
         sizes: { serialized: true, logical: true },
       };
     },
@@ -60,14 +69,19 @@ export class JSONCodec implements PhysicalCodec {
     finalize(bytes) {
       return bytes;
     },
-    encodeDetailed(value) {
-      const bytes = encoder.encode(JSON.stringify(value));
+    finalizationWorkingBytes() {
+      return 0;
+    },
+    encodeDetailed(value, schema, layout, limits, encoding) {
+      const bytes = this.encode(value, schema, layout, limits, encoding);
       return {
         bytes,
+        persistedBytes: bytes,
+        preparedSize: bytes.byteLength,
         serializedSize: bytes.byteLength,
-        logicalSize: bytes.byteLength,
+        logicalSize: this.logicalSize(value, schema, layout),
         integrity: { algorithm: "sha-256", digest: sha256(bytes) },
-        representation: { kind: "self-describing" },
+        representation: { kind: "self-describing", formatIdentity: "cpse-json-segmented-v1" },
       };
     },
     decode(bytes, _schema, _layout, maxDocumentBytes) {
@@ -79,9 +93,16 @@ export class JSONCodec implements PhysicalCodec {
     logicalSize(value) {
       return encoder.encode(JSON.stringify(value)).byteLength;
     },
-    planStorageRead,
+    planStorageRead(reference) {
+      const plan = planStorageRead(reference);
+      return plan ? { kind: "authenticated-ranges", plan } : { kind: "complete-record" };
+    },
     verifyReference(reference, bytes) {
-      if (Boolean(planStorageRead(reference)) !== isSegmentedRecord(bytes))
+      const expectedSegmented =
+        typeof reference === "string"
+          ? Boolean(planStorageRead(reference))
+          : reference.representation.selectiveRead !== undefined;
+      if (expectedSegmented !== isSegmentedRecord(bytes))
         throw new Error("Document encoding does not match immutable reference");
     },
     decodeFields(bytes, fields) {

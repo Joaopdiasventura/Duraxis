@@ -21,9 +21,12 @@ export class StorageKeyManager {
     const context = storageNamespace(namespace);
     const references = classicReferences(context.namespace, {
       ...utf8ReferenceCodec,
-      createObjectSuffix,
-      parseObjectSuffix,
-      verifyObjectSuffix,
+      objectSuffix: {
+        kind: "supported",
+        create: createObjectSuffix,
+        parse: parseObjectSuffix,
+        verify: verifyObjectSuffix,
+      },
     });
 
     this.namespace = context.namespace;

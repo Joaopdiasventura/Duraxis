@@ -58,25 +58,27 @@ export class BPlusTree {
   private readonly pagePolicy;
 
   private encodeKey(key: Uint8Array): EncodedKey {
-    return (
-      (this.indexes.pages.encodeKey?.(key) as unknown as EncodedKey | undefined) ??
-      encodeIndexKey(key)
-    );
+    return this.indexes.pages.keyRepresentation.kind === "encoded"
+      ? (this.indexes.pages.keyRepresentation.encode(key) as unknown as EncodedKey)
+      : encodeIndexKey(key);
   }
 
   private decodeKey(key: EncodedKey): Uint8Array {
-    return this.indexes.pages.decodeKey?.(key) ?? decodeIndexKey(key);
+    return this.indexes.pages.keyRepresentation.kind === "encoded"
+      ? this.indexes.pages.keyRepresentation.decode(key)
+      : decodeIndexKey(key);
   }
 
   private encodeValue(value: Uint8Array): EncodedValue {
-    return (
-      (this.indexes.pages.encodeValue?.(value) as unknown as EncodedValue | undefined) ??
-      encodeIndexValue(value)
-    );
+    return this.indexes.pages.valueRepresentation.kind === "encoded"
+      ? (this.indexes.pages.valueRepresentation.encode(value) as unknown as EncodedValue)
+      : encodeIndexValue(value);
   }
 
   private decodeValue(value: EncodedValue): Uint8Array {
-    return this.indexes.pages.decodeValue?.(value) ?? decodeIndexValue(value);
+    return this.indexes.pages.valueRepresentation.kind === "encoded"
+      ? this.indexes.pages.valueRepresentation.decode(value)
+      : decodeIndexValue(value);
   }
 
   constructor(nodes: BPlusTreeNodeIO, options?: BPlusTreeOptions);

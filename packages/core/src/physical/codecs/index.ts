@@ -16,9 +16,17 @@ export type {
   IndexPageCodec,
   IndexPagePolicy,
   RecordFieldRange,
+  ProjectionFieldDecoder,
   RecordProjection,
   RecordProjectionRead,
+  AuthenticatedRangeDirectory,
+  RecordStorageReadOperation,
   MetadataCodec,
+  MetadataFamily,
   ReferenceCodec,
   LayoutCodec,
 } from "../contracts/physical-codec.js";
+export type {
+  BuiltInPhysicalCodec,
+  PhysicalCodecSelection,
+} from "../composition/physical-codec-selection.js";

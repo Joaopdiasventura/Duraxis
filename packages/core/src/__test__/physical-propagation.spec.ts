@@ -154,7 +154,10 @@ it("executes strategy-owned projection ranges and decoders without directory/hea
       if (!response) throw Error("missing test field");
       return response;
     },
-    decodeField: vi.fn(() => "strategy-decoded"),
+    fieldDecoder: {
+      kind: "individual",
+      decodeField: vi.fn(() => "strategy-decoded"),
+    },
   };
   const records: RecordStorageStrategy = {
     ...base.physical.records,
@@ -201,7 +204,7 @@ it("executes strategy-owned projection ranges and decoders without directory/hea
       { offset: 81, length: 4 },
     ]);
     expect(plan.decodeMetadata).toHaveBeenCalledTimes(1);
-    expect(plan.decodeField).toHaveBeenCalledTimes(1);
+    expect(plan.fieldDecoder.decodeField).toHaveBeenCalledTimes(1);
     expect(full).not.toHaveBeenCalled();
     expect(query.metrics.projectedPhysicalBytesRead).toBe(13);
   } finally {

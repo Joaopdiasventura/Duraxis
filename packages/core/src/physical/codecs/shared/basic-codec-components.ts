@@ -1,7 +1,6 @@
 import type {
   IndexNodeReferenceDescriptor,
   CommitReferenceDescriptor,
-  MetadataCodec,
   ObjectReferenceDescriptor,
   ReferenceCodec,
 } from "../../contracts/physical-codec.js";
@@ -25,7 +24,16 @@ function assertRepresentation(
 ): asserts value is ObjectReferenceDescriptor["representation"] {
   if (!value || typeof value !== "object") throw new Error("Invalid object representation");
   const representation = value as Record<string, unknown>;
-  if (representation.kind === "self-describing") return;
+  if (representation.kind === "self-describing") {
+    if (
+      representation.formatIdentity !== undefined &&
+      (typeof representation.formatIdentity !== "string" ||
+        !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(representation.formatIdentity))
+    )
+      throw new Error("Invalid self-describing format identity");
+    assertSelectiveRead(representation.selectiveRead);
+    return;
+  }
   if (
     representation.kind !== "layout-bound" ||
     typeof representation.layoutIdentity !== "string" ||
@@ -37,6 +45,30 @@ function assertRepresentation(
         !digestPattern.test(representation.metadataDigest)))
   )
     throw new Error("Invalid layout-bound object representation");
+  assertSelectiveRead(representation.selectiveRead);
+  if (
+    representation.selectiveRead &&
+    (representation.metadataDigest !==
+      (representation.selectiveRead as { digest: string }).digest ||
+      representation.metadataBytes !== (representation.selectiveRead as { length: number }).length)
+  )
+    throw new Error("Contradictory layout selective-read metadata");
+}
+
+function assertSelectiveRead(value: unknown): void {
+  if (value === undefined) return;
+  if (
+    !value ||
+    typeof value !== "object" ||
+    (value as Record<string, unknown>).kind !== "authenticated-directory" ||
+    !Number.isSafeInteger((value as Record<string, unknown>).offset) ||
+    ((value as Record<string, unknown>).offset as number) < 0 ||
+    !Number.isSafeInteger((value as Record<string, unknown>).length) ||
+    ((value as Record<string, unknown>).length as number) < 1 ||
+    typeof (value as Record<string, unknown>).digest !== "string" ||
+    !digestPattern.test((value as Record<string, unknown>).digest as string)
+  )
+    throw new Error("Invalid selective-read representation descriptor");
 }
 
 function assertPagePolicy(
@@ -114,22 +146,8 @@ function indexNodeDescriptor(value: unknown): IndexNodeReferenceDescriptor {
   };
 }
 
-export const jsonMetadataCodec: MetadataCodec = Object.freeze<MetadataCodec>({
-  maxBytes: 16 * 1024 * 1024,
-  encode(_kind, value) {
-    return encoder.encode(JSON.stringify(value));
-  },
-  decode(_kind, bytes) {
-    if (Buffer.from(bytes.subarray(0, 2)).toString("ascii") === "DB")
-      throw new Error("Stored metadata uses an incompatible binary codec");
-    return JSON.parse(decoder.decode(bytes)) as unknown;
-  },
-  validate(_kind, bytes) {
-    JSON.parse(decoder.decode(bytes));
-  },
-});
-
 export const utf8ReferenceCodec: ReferenceCodec = Object.freeze<ReferenceCodec>({
+  objectSuffix: { kind: "unsupported" },
   encode(value) {
     return encoder.encode(value);
   },

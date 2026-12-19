@@ -9,3 +9,4 @@ reorganization/migration APIs. CPSE remains the default with its existing persis
 formats and public contracts. Add CLI physical migration and index reorganization
 commands. Migration requires isolated namespaces and verified exclusive ownership;
 real S3 and production qualification remain pending.
+Expose built-in and custom physical codec selection through `DuraxisDatabaseOptions` and the shared `@duraxis/core/codecs` contracts. CPSE and APSE retain their existing defaults, while persisted codec identities reject incompatible compositions.

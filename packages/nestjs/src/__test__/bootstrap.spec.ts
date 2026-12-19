@@ -8,6 +8,7 @@ import { expect, it, vi } from "vitest";
 import { DuraxisModule, getDuraxisDatabaseToken, withDuraxisBootstrap } from "../index.js";
 import { DuraxisConnectionRegistry } from "../duraxis.registry.js";
 import type { DuraxisDatabase } from "@duraxis/core";
+import { JSONCodec } from "@duraxis/core/codecs";
 
 it("captures explicit APSE configuration through Nest and releases resources at shutdown", async () => {
   const storage = new MemoryStorageDriver();
@@ -34,6 +35,49 @@ it("captures explicit APSE configuration through Nest and releases resources at 
     await module.close();
   }
   expect(database.getMetrics().resources.current.workingBytes ?? 0).toBe(0);
+});
+
+it("forwards built-in identifiers and codec constructors through sync and async Nest configuration", async () => {
+  class NestCodec extends JSONCodec {
+    public override readonly id: string = "nestjs-custom-json-v1";
+  }
+  const modules = [
+    await Test.createTestingModule({
+      imports: [
+        DuraxisModule.forRoot({
+          driver: () => new MemoryStorageDriver(),
+          entities: [],
+          database: { physicalCodec: "segmented" },
+        }),
+      ],
+    }).compile(),
+    await Test.createTestingModule({
+      imports: [
+        DuraxisModule.forRootAsync({
+          useFactory: () => ({
+            driver: () => new MemoryStorageDriver(),
+            entities: [],
+            database: { physicalCodec: NestCodec },
+          }),
+        }),
+      ],
+    }).compile(),
+  ];
+  try {
+    for (const [index, module] of modules.entries()) {
+      const database = module.get<DuraxisDatabase>(getDuraxisDatabaseToken()),
+        name = `nest_codec_${index}`;
+      await database.defineCollection({
+        name,
+        fields: { id: { type: "number", primary: true } },
+        indexes: [],
+      });
+      await database.transaction((tx) => tx.insertDocument(name, { id: 1 }));
+      expect(await database.getDocument(name, 1)).toEqual({});
+    }
+  } finally {
+    await Promise.all(modules.map((module) => module.close()));
+  }
 });
 
 it("closes a created connection when an unrelated provider prevents Nest bootstrap", async () => {

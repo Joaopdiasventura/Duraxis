@@ -139,7 +139,7 @@ node --expose-gc benchmarks/document-validation.mjs
 - [packages/core/src/**test**/schema-concurrency.spec.ts](../../packages/core/src/__test__/schema-concurrency.spec.ts)
 - [packages/core/src/catalog/collection-schema-model.ts](../../packages/core/src/catalog/collection-schema-model.ts)
 - [packages/core/src/commit/commit-coordinator.ts](../../packages/core/src/commit/commit-coordinator.ts)
-- [packages/core/src/physical/strategies/classic/metadata/manifest-codec.ts](../../packages/core/src/physical/strategies/classic/metadata/manifest-codec.ts)
+- [packages/core/src/physical/codecs/json/metadata/manifest-format.ts](../../packages/core/src/physical/codecs/json/metadata/manifest-format.ts)
 - [packages/core/src/database/duraxis-database.ts](../../packages/core/src/database/duraxis-database.ts)
 - [packages/core/src/generation/generated-value.ts](../../packages/core/src/generation/generated-value.ts)
 - [packages/core/src/generation/primary-key.ts](../../packages/core/src/generation/primary-key.ts)

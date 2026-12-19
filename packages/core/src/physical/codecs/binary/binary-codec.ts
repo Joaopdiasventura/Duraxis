@@ -6,6 +6,8 @@ import type {
   PhysicalCodec,
   RecordCodec,
   RecordReadRepresentation,
+  RecordEncodingRepresentation,
+  MetadataFamily,
 } from "../../contracts/physical-codec.js";
 import type { EntityLayout } from "./layout-format.js";
 import {
@@ -29,6 +31,21 @@ import {
   ResourceExhaustedError,
   type ResourceLimits,
 } from "../../../resources/resource-manager.js";
+import { randomUUID } from "node:crypto";
+
+const metadataFamilies: Readonly<Record<MetadataFamily, string>> = Object.freeze({
+  migration: "DBX1",
+  manifest: "DBH1",
+  "control-head": "DBH1",
+  commit: "DBC1",
+  outcome: "DBO1",
+  idempotency: "DBI1",
+  sequences: "DBQ1",
+  "index-policy": "DBT1",
+  statistics: "DBS1",
+  lock: "DBL1",
+  lease: "DBE1",
+});
 
 function asLayout(layout: unknown, schema?: CollectionDefinition): EntityLayout {
   if (layout && typeof layout === "object" && "entity" in layout) return layout as EntityLayout;
@@ -58,48 +75,154 @@ function referenceFrom(bytes: Uint8Array, layout: EntityLayout): BinaryRecordRef
   };
 }
 
+function binaryReferenceSuffix(
+  bytes: Uint8Array,
+  representation?: RecordEncodingRepresentation,
+): string | undefined {
+  if (representation?.kind !== "layout-bound") return undefined;
+  if (bytes.byteLength < 52 || new TextDecoder().decode(bytes.subarray(0, 4)) !== "DBF1")
+    throw new Error("Binary layout reference does not name a DBF1 record");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+    identity = Buffer.from(bytes.subarray(16, 48)).toString("hex"),
+    metadataBytes = view.getUint32(12, true),
+    recordBytes = view.getUint32(8, true);
+  if (
+    identity !== representation.layoutIdentity ||
+    recordBytes !== bytes.byteLength ||
+    metadataBytes !== representation.metadataBytes
+  )
+    throw new Error("Binary record contradicts its immutable layout reference");
+  const metadataDigest = representation.metadataDigest ?? "-";
+  if (
+    metadataDigest !== "-" &&
+    Buffer.from(digest(bytes.subarray(0, metadataBytes))).toString("hex") !== metadataDigest
+  )
+    throw new Error("Binary record metadata integrity check failed");
+  return `binary~${identity}~${recordBytes}~${metadataBytes}~${metadataDigest}`;
+}
+
+function parseBinaryReferenceSuffix(suffix: string) {
+  const match = /^binary~([a-f0-9]{64})~([1-9][0-9]{0,9})~([1-9][0-9]{0,9})~(-|[a-f0-9]{64})$/.exec(
+    suffix,
+  );
+  if (!match) throw new Error("Invalid binary record reference metadata");
+  const serializedSize = Number(match[2]),
+    metadataSize = Number(match[3]),
+    metadataDigest = match[4] === "-" ? undefined : match[4];
+  if (
+    !Number.isSafeInteger(serializedSize) ||
+    !Number.isSafeInteger(metadataSize) ||
+    metadataSize < 52 ||
+    metadataSize > serializedSize ||
+    serializedSize > MAX_BINARY_BYTES
+  )
+    throw new Error("Invalid binary record reference bounds");
+  return {
+    serializedSize,
+    metadataSize,
+    ...(metadataDigest ? { metadataDigest } : {}),
+    ...(metadataDigest ? { range: { offset: 0, length: metadataSize } } : {}),
+    representation: {
+      kind: "layout-bound" as const,
+      layoutIdentity: match[1]!,
+      metadataBytes: metadataSize,
+      ...(metadataDigest
+        ? {
+            metadataDigest,
+            selectiveRead: {
+              kind: "authenticated-directory" as const,
+              offset: 0,
+              length: metadataSize,
+              digest: metadataDigest,
+            },
+          }
+        : {}),
+    },
+  };
+}
+
+function verifyBinaryReferenceSuffix(suffix: string | undefined, bytes: Uint8Array): void {
+  if (suffix === undefined) return;
+  const reference = parseBinaryReferenceSuffix(suffix);
+  if (
+    bytes.byteLength !== reference.serializedSize ||
+    bytes.byteLength < 52 ||
+    new TextDecoder().decode(bytes.subarray(0, 4)) !== "DBF1"
+  )
+    throw new Error("Binary record reference size mismatch");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (
+    Buffer.from(bytes.subarray(16, 48)).toString("hex") !==
+      reference.representation.layoutIdentity ||
+    view.getUint32(8, true) !== reference.serializedSize ||
+    view.getUint32(12, true) !== reference.metadataSize
+  )
+    throw new Error("Binary record reference binding mismatch");
+  if (
+    reference.metadataDigest &&
+    Buffer.from(digest(bytes.subarray(0, reference.metadataSize))).toString("hex") !==
+      reference.metadataDigest
+  )
+    throw new Error("Binary record metadata integrity check failed");
+}
+
 export class BinaryCodec implements PhysicalCodec {
-  public readonly id = "binary-v1";
+  public readonly id: string = "binary-v1";
+  public readonly formatIdentity: string = "binary-v1";
   public readonly pages = adaptivePages;
   public readonly metadata = Object.freeze({
     maxBytes: MAX_BINARY_BYTES,
-    encode(kind: string, value: unknown) {
-      const family =
-        (
-          {
-            migration: "DBX1",
-            "control-head": "DBH1",
-            commit: "DBC1",
-            outcome: "DBO1",
-            idempotency: "DBI1",
-            sequences: "DBQ1",
-            "index-policy": "DBT1",
-            statistics: "DBS1",
-            lock: "DBL1",
-            lease: "DBE1",
-          } as Record<string, string>
-        )[kind] ?? "DBM1";
-      return frame(family as Parameters<typeof frame>[0], encodeValue(value));
+    encode(kind: MetadataFamily, value: unknown) {
+      if (kind === "manifest") {
+        const manifest = value as {
+          format: 1;
+          transactionId: string;
+          commitHead: string | null;
+          primaryRoot: string | null;
+          indexRoots: ReadonlyMap<string, string | null>;
+          catalog: ReadonlyMap<string, unknown>;
+          physicalCodecIdentity?: string;
+        };
+        const persisted = {
+          identity: "duraxis.stable.manifest",
+          format: manifest.format,
+          transactionId: manifest.transactionId,
+          commitHead: manifest.commitHead,
+          primaryRoot: manifest.primaryRoot,
+          indexRoots: Object.fromEntries(
+            [...manifest.indexRoots].sort(([a], [b]) => a.localeCompare(b)),
+          ),
+          catalog: Object.fromEntries([...manifest.catalog].sort(([a], [b]) => a.localeCompare(b))),
+          ...(manifest.physicalCodecIdentity
+            ? { codecIdentity: manifest.physicalCodecIdentity }
+            : {}),
+        };
+        const head = {
+          identity: "duraxis.stable.control",
+          format: 1,
+          controlRevision: randomUUID(),
+          dataGeneration: manifest.transactionId || "initial",
+          manifest: persisted,
+          lockRoot: null,
+          leaseRoot: null,
+          fencingSequence: "0",
+          outcomeRoot: null,
+        };
+        return frame("DBH1", encodeValue(metadataValue(head)));
+      }
+      const family = metadataFamilies[kind];
+      return frame(family as Parameters<typeof frame>[0], encodeValue(metadataValue(value)));
     },
-    decode(kind: string, bytes: Uint8Array) {
-      const family =
-        (
-          {
-            migration: "DBX1",
-            "control-head": "DBH1",
-            commit: "DBC1",
-            outcome: "DBO1",
-            idempotency: "DBI1",
-            sequences: "DBQ1",
-            "index-policy": "DBT1",
-            statistics: "DBS1",
-            lock: "DBL1",
-            lease: "DBE1",
-          } as Record<string, string>
-        )[kind] ?? "DBM1";
-      return decodeValue(unframe(family as Parameters<typeof unframe>[0], bytes));
+    decode(kind: MetadataFamily, bytes: Uint8Array) {
+      const family = metadataFamilies[kind];
+      const value = decodeValue(unframe(family as Parameters<typeof unframe>[0], bytes));
+      if (kind === "manifest") {
+        const head = value as { manifest?: Record<string, unknown> };
+        return head.manifest;
+      }
+      return value;
     },
-    validate(kind: string, bytes: Uint8Array) {
+    validate(kind: MetadataFamily, bytes: Uint8Array) {
       this.decode(kind, bytes);
     },
   });
@@ -119,6 +242,12 @@ export class BinaryCodec implements PhysicalCodec {
     },
     validate(value: string) {
       if (!value || value.includes("\0")) throw new Error("Invalid physical reference");
+    },
+    objectSuffix: {
+      kind: "supported" as const,
+      create: binaryReferenceSuffix,
+      parse: parseBinaryReferenceSuffix,
+      verify: verifyBinaryReferenceSuffix,
     },
     ...binaryReferenceFormat,
   });
@@ -149,17 +278,22 @@ export class BinaryCodec implements PhysicalCodec {
     },
   });
   public readonly records: RecordCodec = Object.freeze<RecordCodec>({
-    capabilities(layout) {
-      const compiled = layout as EntityLayout | undefined;
+    capabilities(representation, layout) {
+      const compiled = layout as EntityLayout | undefined,
+        supportsRanges =
+          representation?.kind === "layout-bound" &&
+          typeof representation.metadataDigest === "string";
       return {
-        encode: compiled
-          ? { kind: "schema-dependent", layoutRequired: true }
-          : { kind: "schema-independent" },
-        decode: { kind: "complete-record", layoutRequired: Boolean(compiled) },
+        encode: { kind: "schema-dependent", layoutRequired: true },
+        decode: {
+          kind: "complete-record",
+          layoutRequired: representation?.kind !== "self-describing",
+        },
         fieldDecode: { kind: "whole-record-projection" },
-        fieldRead: compiled
+        fieldRead: supportsRanges
           ? { kind: "storage-ranges", authentication: "per-field" }
           : { kind: "whole-record" },
+        rewrite: { kind: "unsupported" },
         sizes: { serialized: true, logical: true },
       };
     },
@@ -167,18 +301,24 @@ export class BinaryCodec implements PhysicalCodec {
       const logicalBytes = logicalValueBytes(value);
       if (limits && logicalBytes > limits.maxDocumentBytes)
         throw new ResourceExhaustedError("documentBytes", limits.maxDocumentBytes);
-      return layout
-        ? encodeBinaryRecord(asLayout(layout, schema), value).bytes
-        : frame("DBO1", encodeValue(value));
+      if (!layout) throw new TypeError("New BinaryCodec records require a compiled DBF1 layout");
+      return encodeBinaryRecord(asLayout(layout, schema), value).bytes;
     },
     finalize(bytes) {
       return bytes;
     },
-    encodeDetailed(value, schema, layout) {
+    finalizationWorkingBytes() {
+      return 0;
+    },
+    encodeDetailed(value, schema, layout, limits, encoding) {
       if (layout) {
         const encoded = encodeBinaryRecord(asLayout(layout, schema), value);
+        if (limits && logicalValueBytes(value) > limits.maxDocumentBytes)
+          throw new ResourceExhaustedError("documentBytes", limits.maxDocumentBytes);
         return {
           bytes: encoded.bytes,
+          persistedBytes: encoded.bytes,
+          preparedSize: encoded.bytes.byteLength,
           serializedSize: encoded.reference.recordBytes,
           logicalSize: logicalValueBytes(value),
           integrity: { algorithm: "sha-256", digest: encoded.reference.recordDigest },
@@ -189,31 +329,67 @@ export class BinaryCodec implements PhysicalCodec {
             ...(encoded.reference.metadataDigest === undefined
               ? {}
               : { metadataDigest: encoded.reference.metadataDigest }),
+            ...(encoded.reference.metadataDigest === undefined
+              ? {}
+              : {
+                  selectiveRead: {
+                    kind: "authenticated-directory" as const,
+                    offset: 0,
+                    length: encoded.reference.metadataBytes,
+                    digest: encoded.reference.metadataDigest,
+                  },
+                }),
           },
         };
       }
-      const bytes = frame("DBO1", encodeValue(value));
+      if (!layout) throw new TypeError("New BinaryCodec records require a compiled DBF1 layout");
+      const encoded = encodeBinaryRecord(asLayout(layout, schema), value);
+      if (limits && logicalValueBytes(value) > limits.maxDocumentBytes)
+        throw new ResourceExhaustedError("documentBytes", limits.maxDocumentBytes);
       return {
-        bytes,
-        serializedSize: bytes.byteLength,
+        bytes: encoded.bytes,
+        persistedBytes: encoded.bytes,
+        preparedSize: encoded.bytes.byteLength,
+        serializedSize: encoded.reference.recordBytes,
         logicalSize: logicalValueBytes(value),
-        integrity: { algorithm: "sha-256", digest: Buffer.from(digest(bytes)).toString("hex") },
-        representation: { kind: "self-describing" },
+        integrity: { algorithm: "sha-256", digest: encoded.reference.recordDigest },
+        representation: {
+          kind: "layout-bound",
+          layoutIdentity: encoded.reference.layout,
+          metadataBytes: encoded.reference.metadataBytes,
+          ...(encoded.reference.metadataDigest === undefined
+            ? {}
+            : { metadataDigest: encoded.reference.metadataDigest }),
+          ...(encoded.reference.metadataDigest === undefined
+            ? {}
+            : {
+                selectiveRead: {
+                  kind: "authenticated-directory" as const,
+                  offset: 0,
+                  length: encoded.reference.metadataBytes,
+                  digest: encoded.reference.metadataDigest,
+                },
+              }),
+        },
       };
     },
-    decode(bytes, schema, layout, maxDocumentBytes) {
-      if (Buffer.from(bytes.subarray(0, 4)).toString("ascii") === "DBO1") {
-        const value = decodeValue(unframe("DBO1", bytes));
-        if (!value || typeof value !== "object" || Array.isArray(value))
-          throw new Error("Invalid binary document");
-        if (logicalValueBytes(value) > (maxDocumentBytes ?? Infinity))
-          throw new ResourceExhaustedError("documentBytes", maxDocumentBytes!);
-        return value as DocumentRecord;
-      }
+    decode(bytes, schema, layout, maxDocumentBytes, reference) {
+      if (Buffer.from(bytes.subarray(0, 4)).toString("ascii") === "DBO1")
+        throw new Error("Legacy experimental DBO1 documents are unsupported by BinaryCodec");
       const compiled = asLayout(layout, schema);
       const value = decodeBinaryRecord(
         bytes,
-        referenceFrom(bytes, compiled),
+        reference?.representation.kind === "layout-bound"
+          ? {
+              layout: reference.representation.layoutIdentity,
+              recordBytes: reference.serializedSize,
+              metadataBytes: reference.representation.metadataBytes,
+              ...(reference.representation.metadataDigest === undefined
+                ? {}
+                : { metadataDigest: reference.representation.metadataDigest }),
+              recordDigest: reference.integrity.digest,
+            }
+          : referenceFrom(bytes, compiled),
         new LayoutSnapshot([compiled]),
       );
       if (logicalValueBytes(value) > (maxDocumentBytes ?? Infinity))
@@ -228,19 +404,48 @@ export class BinaryCodec implements PhysicalCodec {
     },
     planStorageRead(reference: string | RecordReadRepresentation, layout) {
       if (typeof reference === "string" || reference.representation.kind !== "layout-bound")
-        return undefined;
+        return { kind: "complete-record" };
+      const metadataDigest =
+        reference.representation.selectiveRead?.digest ?? reference.representation.metadataDigest;
+      if (!metadataDigest) return { kind: "complete-record" };
       if (!layout) throw new TypeError("Binary projection requires a compiled layout");
       const compiled = asLayout(layout),
         descriptor: BinaryRecordReference = {
           layout: reference.representation.layoutIdentity,
           recordBytes: reference.serializedSize,
           metadataBytes: reference.representation.metadataBytes,
-          ...(reference.representation.metadataDigest === undefined
-            ? {}
-            : { metadataDigest: reference.representation.metadataDigest }),
+          metadataDigest,
           recordDigest: reference.integrity.digest,
         };
-      return binaryRecordProjection(descriptor, new LayoutSnapshot([compiled]));
+      const plan = binaryRecordProjection(descriptor, new LayoutSnapshot([compiled]));
+      return plan ? { kind: "authenticated-ranges", plan } : { kind: "complete-record" };
+    },
+    verifyReference(reference, bytes) {
+      const magic = new TextDecoder().decode(bytes.subarray(0, 4));
+      if (magic === "DBO1")
+        throw new Error("Legacy experimental DBO1 documents are unsupported by BinaryCodec");
+      if (magic !== "DBF1") throw new Error("Binary document representation mismatch");
+      if (
+        bytes.byteLength < 52 ||
+        new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(8, true) !==
+          bytes.byteLength
+      )
+        throw new Error("Invalid binary record reference binding");
+      if (typeof reference !== "string" && reference.representation.kind === "layout-bound") {
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+          layoutIdentity = Buffer.from(bytes.subarray(16, 48)).toString("hex"),
+          metadataBytes = view.getUint32(12, true);
+        if (
+          reference.serializedSize !== bytes.byteLength ||
+          layoutIdentity !== reference.representation.layoutIdentity ||
+          metadataBytes !== reference.representation.metadataBytes ||
+          Buffer.from(digest(bytes)).toString("hex") !== reference.integrity.digest ||
+          (reference.representation.metadataDigest !== undefined &&
+            Buffer.from(digest(bytes.subarray(0, metadataBytes))).toString("hex") !==
+              reference.representation.metadataDigest)
+        )
+          throw new Error("Binary record contradicts its authenticated reference");
+      }
     },
     decodeFields(bytes, fields, schema, layout) {
       const decoded = this.decode(bytes, schema, layout);
@@ -251,4 +456,16 @@ export class BinaryCodec implements PhysicalCodec {
       );
     },
   });
+}
+
+function metadataValue(value: unknown): unknown {
+  if (value instanceof Map)
+    return Object.fromEntries([...value].map(([key, entry]) => [key, metadataValue(entry)]));
+  if (Array.isArray(value)) return value.map(metadataValue);
+  if (!value || typeof value !== "object" || ArrayBuffer.isView(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, entry]) => entry !== undefined)
+      .map(([key, entry]) => [key, metadataValue(entry)]),
+  );
 }

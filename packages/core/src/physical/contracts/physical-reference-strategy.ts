@@ -1,7 +1,10 @@
 import type { BPlusTreeOptions } from "../../indexes/bptree/bptree-node.js";
 import type { IndexPagePolicy } from "./index-storage-strategy.js";
+import type { RecordReadRepresentation } from "./physical-codec.js";
 
 export interface PhysicalReferenceStrategy {
+  layoutKey?(identity: string): string;
+  validateLayoutKey?(reference: string): string;
   readonly auxiliaryPrefixes?: readonly string[];
   validateAuxiliary?(reference: string): void;
   verifyAuxiliary?(reference: string, bytes: Uint8Array): void;
@@ -13,7 +16,8 @@ export interface PhysicalReferenceStrategy {
   readonly commitPrefix: string;
   readonly indexNodePrefix: string;
   readonly nodePrefix: string;
-  objectKey(bytes: Uint8Array): string;
+  objectKey(bytes: Uint8Array, representation?: RecordReadRepresentation | boolean): string;
+  recordRepresentation?(reference: string): RecordReadRepresentation | undefined;
   validateObjectKey(reference: string): void;
   verifyObject(reference: string, bytes: Uint8Array): void;
   commitKey(id: string, bytes: Uint8Array): string;

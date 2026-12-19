@@ -11,7 +11,7 @@ import { QueryPlanningService } from "../query/planner/query-planning-service.js
 import {
   decodeStatistics,
   encodeStatistics,
-} from "../physical/strategies/classic/metadata/statistics-codec.js";
+} from "../physical/codecs/json/metadata/statistics-format.js";
 import { collectionSchemaSignature, recordKey } from "../catalog/collection-schema-model.js";
 import { StorageKeyManager } from "../security/storage-key-manager.js";
 

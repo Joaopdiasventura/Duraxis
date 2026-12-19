@@ -223,7 +223,9 @@ describe("document safety at Core admission", () => {
     const { db } = await fixture({
       maxDocumentBytes: 2_000_000,
       maxDatabaseWorkingBytes: 20_000_000,
-      maxStorageReadBytes: 4096,
+      // Keep this test focused on the shared working budget while allowing either
+      // 1 MiB document to fit the independent persisted-read byte limit.
+      maxStorageReadBytes: 2_000_000,
     });
     await db.transaction(async (tx) => {
       const results = await Promise.allSettled([

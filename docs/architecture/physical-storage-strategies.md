@@ -31,7 +31,7 @@ the stable default. APSE remains opt-in and experimental; see
 - Encapsulate the existing stable persistence behavior behind internal, composable contracts.
 - Keep CPSE as the default physical engine.
 - Let either physical engine use the JSON, Segmented or Binary codec.
-- Preserve existing public APIs, configuration, persisted bytes, storage identities and operational guarantees.
+- Preserve existing public APIs, defaults, stable persisted bytes, storage identities and operational guarantees.
 - Ensure that foreground, background and administrative operations resolve the same physical strategy.
 - Establish reusable compatibility and conformance tests for future implementations.
 - Allow future physical strategies to be developed independently without duplicating the logical database engine.
@@ -44,7 +44,7 @@ This refactoring does not introduce:
 - New binary record, page, reference or metadata formats.
 - Entity physical manifests, adaptive fanout, new compression or physical cost models.
 - Changes to query optimizer objectives, defaults or existing cost estimates.
-- New persisted strategy markers, format identifiers, namespace layouts or format versions.
+- New binary format versions or changes to stable CPSE default bytes. Non-default codec identity metadata is used to reject incompatible compositions.
 - Automatic conversion, physical migration commands, index rebuilds or data rewrites.
 - Changes to storage driver envelopes, journal formats, ownership or conditional operation semantics.
 - Destructive S3 garbage collection or distributed coordination capabilities.
@@ -122,6 +122,8 @@ interface PhysicalStorageStrategy {
 
 interface PhysicalCodec {
   readonly id: string;
+  /** Stable identity for the persisted representation and its readers. */
+  readonly formatIdentity: string;
   readonly records: RecordCodec;
   readonly pages: IndexPageCodec;
   readonly metadata: MetadataCodec;
@@ -252,19 +254,26 @@ Where shared validation is retained outside the strategy, keep a single authorit
 
 Resolve both the engine and codec once for each database runtime through
 `physical/composition/physical-storage-factory.ts`. The factory accepts a
-`PhysicalCodecConstructor`, constructs one immutable codec instance and injects
-it into the selected engine. Derived roots and index strategies retain the same
-instance. The public `@duraxis/core/physical-storage` subpath accepts the
-constructor directly, while the existing root Core API remains unchanged.
+`PhysicalCodecConstructor`, constructs one codec instance and injects it into
+the selected engine. Derived roots and index strategies retain the same
+instance. `DuraxisDatabaseOptions.physicalCodec` accepts a built-in identifier
+or a custom constructor, and the `@duraxis/core/physical-storage` factory also
+accepts a constructor directly.
 
 ```typescript
 const context = createPhysicalStorage(options, BinaryCodec);
+const database = new DuraxisDatabase({ storage, physicalCodec: "segmented" });
+const custom = new DuraxisDatabase({ storage, physicalCodec: MyCodec });
 ```
 
 Defaults are resolved at this composition root: CPSE uses JSON (or Segmented
-when `recordFormat: "segmented"` is specified); APSE uses Binary. Passing
-`JSONCodec`, `SegmentedCodec` or `BinaryCodec` overrides the codec independently
-of the selected engine. `recordFormat` remains a CPSE compatibility option.
+when `recordFormat: "segmented"` is specified); APSE uses Binary. The built-in
+identifiers are `"json"`, `"segmented"` and `"binary"`. Passing a constructor
+selects that implementation independently of the engine. `recordFormat` remains
+a CPSE compatibility option and cannot be combined with `physicalCodec`.
+Serial configuration accepts the built-in identifiers; custom constructors are
+provided directly by TypeScript configuration and are never dynamically loaded
+from strings.
 
 The selected composition remains stable for the database lifetime and is
 propagated through transaction-scoped and resource-scoped stores. Independent
@@ -272,12 +281,18 @@ database instances do not share a mutable codec registry or singleton.
 
 ### Persistence compatibility
 
-The CPSE default composition continues to use existing stable identities and
-bytes. APSE admission checks that the persisted codec identity matches the
-selected codec before record interpretation. Opening a database with another
-codec does not implicitly convert it; incompatible compositions fail closed.
+The CPSE JSON/Segmented default composition continues to use existing stable
+identities and bytes. Non-default CPSE compositions persist their format identity
+in metadata. APSE admission checks the persisted codec identity before record
+interpretation. New APSE manifests carry this optional identity while retaining
+the DBH1 envelope; existing Binary V1 databases without it remain readable by
+BinaryCodec. Opening a database with another codec does not implicitly convert
+it; incompatible compositions fail closed.
 
-Old supported databases must open without a conversion step. New databases created after the refactoring must remain readable by a compatible pre-refactoring runtime using the same configuration and persistence features.
+Old supported CPSE databases and existing APSE Binary V1 databases open without
+a conversion step. Compatibility with older runtimes is governed by the
+existing package compatibility contract; custom codec identities are additive
+metadata and require a runtime that understands this codec configuration.
 
 This requirement does not expand the existing compatibility contract for segmented records, beta formats, runtime downgrade, cursors or ownership transitions. Existing unsupported configurations remain unsupported.
 
@@ -331,9 +346,9 @@ The codec/engine boundary is integrated in the runtime. Future changes should
 extend the typed capability contract only when a concrete codec operation
 requires it.
 
-The conformance matrix exercises six compositions: CPSE/APSE crossed with JSON,
-Segmented and Binary codecs. Compatibility fixtures continue to pin CPSE JSON,
-Segmented and B+Tree bytes.
+The parameterized conformance suites exercise CPSE/APSE crossed with JSON,
+Segmented, Binary and a distinguishable custom codec on Memory, Disk and the S3 SDK test transport.
+Compatibility fixtures continue to pin CPSE JSON, Segmented and B+Tree bytes.
 
 ## Compatibility and conformance tests
 

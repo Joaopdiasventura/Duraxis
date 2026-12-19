@@ -71,7 +71,11 @@ export function createAdaptiveEngine(
         }
       },
     },
-    { requiresLayouts: Boolean(codec.layouts) },
+    {
+      requiresLayouts: Boolean(codec.layouts),
+      codecIdentity: codec.formatIdentity,
+      legacyCodecIdentity: codec.id,
+    },
     codec.metadata,
   );
 
@@ -87,7 +91,13 @@ export function createAdaptiveEngine(
   let admission: Promise<void> | undefined;
 
   async function verifyCodecCatalog(manifest: Manifest, context: RecordReadContext): Promise<void> {
+    if (
+      manifest.physicalCodecIdentity !== undefined &&
+      manifest.physicalCodecIdentity !== codec.formatIdentity
+    )
+      throw new Error("Physical codec identity does not match persisted catalog");
     if (!layouts) {
+      if (manifest.physicalCodecIdentity !== undefined) return;
       for (const [name, schema] of manifest.catalog) {
         const expected = references.layoutKey(
           sha256(Buffer.from(JSON.stringify([codec.id, normalizeCollection(schema)]))),
@@ -244,29 +254,22 @@ export function createAdaptiveEngine(
     },
     async prepareLayouts(previous, changes, recreated, signal, generation, policies, resources) {
       if (!layouts) {
-        const physicalLayouts = new Map(previous.physicalLayouts),
-          physicalLineages = new Map(previous.physicalLineages);
+        const physicalLineages = new Map(previous.physicalLineages);
 
         for (const [name, schema] of changes) {
           signal?.throwIfAborted();
           if (schema === null) {
-            physicalLayouts.delete(name);
             physicalLineages.delete(name);
           } else {
             if (!physicalLineages.has(name) || recreated?.has(name))
               physicalLineages.set(name, generation);
-            physicalLayouts.set(
-              name,
-              references.layoutKey(
-                sha256(Buffer.from(JSON.stringify([codec.id, normalizeCollection(schema)]))),
-              ),
-            );
           }
         }
 
         return {
-          physicalLayouts,
+          physicalLayouts: new Map(),
           physicalLineages,
+          physicalCodecIdentity: codec.formatIdentity,
         };
       }
       if (!changes.size)

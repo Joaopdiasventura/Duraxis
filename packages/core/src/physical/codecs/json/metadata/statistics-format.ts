@@ -30,6 +30,10 @@ export function decodeStatistics(
   bytes: Uint8Array,
   catalog: ReadonlyMap<string, CollectionDefinition>,
 ): readonly PersistedStatistics[] {
+  return restoreStatisticsEntries(decodeStatisticsEntries(bytes), catalog);
+}
+
+export function decodeStatisticsEntries(bytes: Uint8Array): readonly unknown[] {
   let parsed: unknown;
 
   try {
@@ -58,5 +62,5 @@ export function decodeStatistics(
   )
     return [];
 
-  return restoreStatisticsEntries(parsed.entries, catalog);
+  return parsed.entries;
 }

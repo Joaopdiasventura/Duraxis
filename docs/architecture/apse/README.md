@@ -127,10 +127,20 @@ codec. APSE's layout store receives its `LayoutCodec` when available.
 The materializer uses the read plan and capabilities for the selected stored
 representation, then checks the storage driver's authenticated-range support.
 Segmented directory and field decoding is in the Segmented codec. Binary's
-layout-backed records can use authenticated projections; layoutless Binary records
-and JSON records use complete reads. The Memory conformance matrix exercises
-create, insert, query, update, rollback, integrity verification and reopen for all
-six engine/codec pairs.
+layout-backed records use authenticated projections only when their stored layout
+contains authenticated groups; compact Binary records and ordinary JSON records
+use complete reads. The parameterized conformance suites exercise
+create, insert, query, update, rollback, integrity verification and reopen for
+CPSE/APSE with JSON, Segmented, Binary and a distinguishable custom codec on
+Memory, Disk and the S3 SDK test transport (24 engine/codec/driver combinations).
+The S3 results use a fake SDK transport and are not live AWS qualification.
+
+Applications select built-ins with `physicalCodec: "json" | "segmented" |
+"binary"`, or pass a `PhysicalCodec` class directly. CPSE defaults to JSON and
+APSE defaults to Binary. Existing CPSE `recordFormat` configuration remains
+supported and is mutually exclusive with `physicalCodec`. Persisted
+`formatIdentity` binds new compositions to compatible readers; old APSE Binary
+V1 manifests without the optional identity remain admitted by BinaryCodec.
 
 The APSE reference adapter now owns namespace prefixes, storage-key construction
 and reference lifecycle. Object, commit and index-node descriptor payloads,

@@ -8,6 +8,8 @@ export interface Manifest {
   readonly physicalLineages?: ReadonlyMap<string, string>;
   /** @internal */
   readonly physicalMaintenance?: ReadonlyMap<string, number>;
+  /** @internal Stable identity for a layout-independent physical codec. */
+  readonly physicalCodecIdentity?: string;
   readonly format: 1;
   readonly transactionId: string;
   readonly commitHead: string | null;

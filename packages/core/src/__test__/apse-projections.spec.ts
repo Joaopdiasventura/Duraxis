@@ -74,11 +74,16 @@ it.for(["selective", "grouped"] as const)(
       ref = refs.recordKey(record.bytes, readReference(record.reference));
     await storage.put(ref, record.bytes, { condition: { type: "if-absent" } });
     const projection = binaryRecordProjection(record.reference, snapshot)!;
-    const decodeGroup = vi.spyOn(projection, "decodeFields");
+    if (projection.fieldDecoder.kind !== "coalesced")
+      throw new Error("Binary projections must support coalesced field decoding");
+    const decodeGroup = vi.spyOn(projection.fieldDecoder, "decodeFields");
     const plan = {
       maxBytes: record.bytes.length,
       projection,
-      capabilities: new BinaryCodec().records.capabilities(layout),
+      capabilities: new BinaryCodec().records.capabilities(
+        readReference(record.reference).representation,
+        layout,
+      ),
     };
     const context = new QueryContext(
       storage,

@@ -7,6 +7,8 @@ export const classicJsonPages: IndexPageCodec = Object.freeze({
   encode: encodeNode,
   decode: decodeNode,
   measure: nodeSize,
+  keyRepresentation: { kind: "tree-default" as const },
+  valueRepresentation: { kind: "tree-default" as const },
   cloneForStaging(node: BPlusTreeNode) {
     return JSON.parse(Buffer.from(this.encode(node)).toString("utf8")) as BPlusTreeNode;
   },

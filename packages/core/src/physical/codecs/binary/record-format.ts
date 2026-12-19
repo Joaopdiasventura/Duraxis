@@ -587,67 +587,70 @@ export function binaryRecordProjection(
 
       return response;
     },
-    decodeField(bytes, range) {
-      const field = layoutField(layout, range.field);
-
-      if (
-        !field ||
-        range.length !== bytes.length ||
-        range.valueOffset === undefined ||
-        range.valueLength === undefined
-      )
-        throw new Error("Invalid APSE projection field");
-
-      bounded(range.valueOffset, bytes.length);
-      bounded(range.valueLength, bytes.length - range.valueOffset);
-
-      authenticate(bytes, fromDigest(range.digest));
-
-      return decodeField(
-        field,
-        bytes.subarray(range.valueOffset, range.valueOffset + range.valueLength),
-      );
-    },
-    decodeFields(bytes, ranges) {
-      if (!ranges.length) return new Map();
-
-      const first = ranges[0]!;
-
-      if (
-        bytes.length !== first.length ||
-        ranges.some(
-          (range) =>
-            range.offset !== first.offset ||
-            range.length !== first.length ||
-            range.digest !== first.digest ||
-            range.valueOffset === undefined ||
-            range.valueLength === undefined,
-        )
-      )
-        throw new Error("Invalid APSE projection group");
-
-      authenticate(bytes, fromDigest(first.digest));
-
-      const decoded = new Map<string, unknown>();
-
-      for (const range of ranges) {
+    fieldDecoder: {
+      kind: "coalesced",
+      decodeField(bytes, range) {
         const field = layoutField(layout, range.field);
 
-        if (!field) throw new Error("Invalid APSE projection field");
+        if (
+          !field ||
+          range.length !== bytes.length ||
+          range.valueOffset === undefined ||
+          range.valueLength === undefined
+        )
+          throw new Error("Invalid APSE projection field");
 
-        bounded(range.valueOffset!, bytes.length);
-        bounded(range.valueLength!, bytes.length - range.valueOffset!);
+        bounded(range.valueOffset, bytes.length);
+        bounded(range.valueLength, bytes.length - range.valueOffset);
 
-        decoded.set(
-          range.field,
-          decodeField(
-            field,
-            bytes.subarray(range.valueOffset!, range.valueOffset! + range.valueLength!),
-          ),
+        authenticate(bytes, fromDigest(range.digest));
+
+        return decodeField(
+          field,
+          bytes.subarray(range.valueOffset, range.valueOffset + range.valueLength),
         );
-      }
+      },
+      decodeFields(bytes, ranges) {
+        if (!ranges.length) return new Map();
 
-      return decoded;
+        const first = ranges[0]!;
+
+        if (
+          bytes.length !== first.length ||
+          ranges.some(
+            (range) =>
+              range.offset !== first.offset ||
+              range.length !== first.length ||
+              range.digest !== first.digest ||
+              range.valueOffset === undefined ||
+              range.valueLength === undefined,
+          )
+        )
+          throw new Error("Invalid APSE projection group");
+
+        authenticate(bytes, fromDigest(first.digest));
+
+        const decoded = new Map<string, unknown>();
+
+        for (const range of ranges) {
+          const field = layoutField(layout, range.field);
+
+          if (!field) throw new Error("Invalid APSE projection field");
+
+          bounded(range.valueOffset!, bytes.length);
+          bounded(range.valueLength!, bytes.length - range.valueOffset!);
+
+          decoded.set(
+            range.field,
+            decodeField(
+              field,
+              bytes.subarray(range.valueOffset!, range.valueOffset! + range.valueLength!),
+            ),
+          );
+        }
+
+        return decoded;
+      },
     },
   };
 }

@@ -158,7 +158,9 @@ describe("APSE DBF records", () => {
       const range = metadata.fields.find((f) => f.field === name)!;
       const data = record.bytes.subarray(range.offset, range.offset + range.length);
       readBytes += data.length;
-      expect(plan.decodeField(data, range)).toEqual(name === "id" ? "a" : name === "n" ? 7 : null);
+      expect(plan.fieldDecoder.decodeField(data, range)).toEqual(
+        name === "id" ? "a" : name === "n" ? 7 : null,
+      );
       expect(() =>
         plan.validateFieldResponse(
           {
@@ -175,7 +177,7 @@ describe("APSE DBF records", () => {
       if (data.length) {
         const corrupt = data.slice();
         corrupt[0] = corrupt[0]! ^ 1;
-        expect(() => plan.decodeField(corrupt, range)).toThrow();
+        expect(() => plan.fieldDecoder.decodeField(corrupt, range)).toThrow();
       }
     }
     expect(readBytes).toBeLessThan(record.bytes.length / 10);
@@ -239,7 +241,10 @@ it.for(["compact", "grouped", "selective"] as const)(
       expect(range.length).toBeGreaterThan(0);
       expect(range.digest).toMatch(/^[a-f0-9]{64}$/);
       expect(
-        plan!.decodeField(record.bytes.subarray(range.offset, range.offset + range.length), range),
+        plan!.fieldDecoder.decodeField(
+          record.bytes.subarray(range.offset, range.offset + range.length),
+          range,
+        ),
       ).toEqual(input[range.field as keyof typeof input]);
     }
     const bad = record.bytes.slice();

@@ -5,9 +5,15 @@ import { createClassicIndexes } from "./indexes/index-storage.js";
 import { createClassicMetadata } from "./metadata/metadata-storage.js";
 import type { PhysicalStorageContext } from "../../contracts/physical-storage-context.js";
 import type { PhysicalCodec } from "../../contracts/physical-codec.js";
+import type { StorageDriver } from "@duraxis/storage";
+import type { ResourceScope } from "../../../resources/resource-manager.js";
+import type { Manifest } from "../../../commit/metadata-models.js";
+import { PhysicalLayoutStore } from "../../shared/layouts/layout-store.js";
 
 export interface ClassicEngineOptions {
   readonly namespace?: string;
+  readonly storage?: StorageDriver;
+  readonly resources?: ResourceScope;
 }
 
 export function createClassicEngine(
@@ -15,15 +21,59 @@ export function createClassicEngine(
   codec: PhysicalCodec,
 ): PhysicalStorageContext {
   const scope = storageNamespace(options.namespace),
-    references = classicReferences(scope.namespace, codec.references);
+    references = classicReferences(scope.namespace, codec.references, codec.layouts),
+    layouts =
+      codec.layouts && options.storage && options.resources
+        ? new PhysicalLayoutStore(options.storage, references, options.resources, codec.layouts)
+        : undefined;
+
+  const prepareLayouts = layouts
+    ? async (
+        previous: Manifest,
+        changes: ReadonlyMap<
+          string,
+          import("../../../catalog/collection-schema-model.js").CollectionDefinition | null
+        >,
+        recreated: ReadonlySet<string> | undefined,
+        signal: AbortSignal | undefined,
+        _generation: string,
+        policies?: ReadonlyMap<string, "compact" | "grouped" | "selective">,
+        resources?: ResourceScope,
+      ) => {
+        const physicalLayouts = new Map(previous.physicalLayouts ?? []),
+          physicalLineages = new Map(previous.physicalLineages ?? []);
+        for (const [name, schema] of changes) {
+          signal?.throwIfAborted();
+          if (schema === null) {
+            physicalLayouts.delete(name);
+            physicalLineages.delete(name);
+            continue;
+          }
+          const old = recreated?.has(name) ? undefined : physicalLayouts.get(name),
+            prepared = await layouts.prepare(
+              schema,
+              old,
+              policies?.get(name) ?? (old ? undefined : "compact"),
+              signal,
+              resources,
+            );
+          physicalLayouts.set(name, prepared.reference);
+          if (!physicalLineages.has(name) || recreated?.has(name))
+            physicalLineages.set(name, previous.transactionId || "initial");
+        }
+        return { physicalLayouts, physicalLineages };
+      }
+    : undefined;
 
   const physical = Object.freeze({
     id: "classic-v1",
     codec,
     references,
-    records: createClassicRecords(references, codec),
+    records: createClassicRecords(references, codec, layouts),
     indexes: createClassicIndexes(codec.pages),
-    metadata: createClassicMetadata(references, codec.metadata),
+    metadata: createClassicMetadata(references, codec.metadata, codec.formatIdentity),
+    ...(prepareLayouts ? { prepareLayouts } : {}),
+    ...(layouts ? { close: () => layouts.close() } : {}),
   });
 
   return Object.freeze({

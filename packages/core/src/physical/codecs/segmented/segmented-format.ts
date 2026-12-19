@@ -3,7 +3,11 @@ import type { DocumentRecord } from "../../../catalog/collection-schema-model.js
 import { ResourceExhaustedError } from "../../../resources/resource-manager.js";
 import { estimateBytes } from "../../../resources/resource-manager.js";
 import type { StorageRangeObject } from "@duraxis/storage";
-import type { RecordFieldRange, RecordProjectionRead } from "../../contracts/physical-codec.js";
+import type {
+  RecordFieldRange,
+  RecordProjectionRead,
+  RecordReadRepresentation,
+} from "../../contracts/physical-codec.js";
 
 const MAGIC = Buffer.from("DXREC002");
 
@@ -32,6 +36,7 @@ export interface SegmentedObjectSuffix {
   readonly metadataSize: number;
   readonly metadataDigest: string;
   readonly range: { readonly offset: number; readonly length: number };
+  readonly representation?: RecordReadRepresentation["representation"];
 }
 
 const record = (v: unknown): v is Record<string, unknown> =>
@@ -65,6 +70,16 @@ export function parseObjectSuffix(suffix: string): SegmentedObjectSuffix {
     metadataSize,
     metadataDigest: match[3]!,
     range: { offset: 0, length: metadataSize },
+    representation: {
+      kind: "self-describing",
+      formatIdentity: "cpse-json-segmented-v1",
+      selectiveRead: {
+        kind: "authenticated-directory",
+        offset: 0,
+        length: metadataSize,
+        digest: match[3]!,
+      },
+    },
   };
 }
 
@@ -81,12 +96,28 @@ export function verifyObjectSuffix(suffix: string | undefined, data: Uint8Array)
     throw new Error("Segmented record size mismatch");
 }
 
-export function planStorageRead(reference: string): RecordProjectionRead | undefined {
-  const match = /~([1-9][0-9]{0,5})~([1-9][0-9]{0,9})~([a-f0-9]{64})$/.exec(reference);
-  if (!match) return undefined;
-  const metadataSize = Number(match[1]),
-    serializedSize = Number(match[2]),
+export function planStorageRead(
+  reference: string | RecordReadRepresentation,
+): RecordProjectionRead | undefined {
+  let metadataSize: number, serializedSize: number, expectedDigest: string;
+  if (typeof reference === "string") {
+    const match = /~([1-9][0-9]{0,5})~([1-9][0-9]{0,9})~([a-f0-9]{64})$/.exec(reference);
+    if (!match) return undefined;
+    metadataSize = Number(match[1]);
+    serializedSize = Number(match[2]);
     expectedDigest = match[3]!;
+  } else {
+    const directory = reference.representation.selectiveRead;
+    if (
+      reference.representation.kind !== "self-describing" ||
+      reference.representation.formatIdentity !== "cpse-json-segmented-v1" ||
+      directory?.kind !== "authenticated-directory"
+    )
+      return undefined;
+    metadataSize = directory.length;
+    serializedSize = reference.serializedSize;
+    expectedDigest = directory.digest;
+  }
   if (
     metadataSize < RECORD_HEADER_BYTES ||
     metadataSize > MAX_RECORD_DIRECTORY_BYTES ||
@@ -131,9 +162,12 @@ export function planStorageRead(reference: string): RecordProjectionRead | undef
         throw new Error("Invalid segmented field range response");
       return response;
     },
-    decodeField(data: Uint8Array, field: RecordFieldRange) {
-      assertDigest(data, field.digest);
-      return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(data));
+    fieldDecoder: {
+      kind: "individual",
+      decodeField(data: Uint8Array, field: RecordFieldRange) {
+        assertDigest(data, field.digest);
+        return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(data));
+      },
     },
   };
 }

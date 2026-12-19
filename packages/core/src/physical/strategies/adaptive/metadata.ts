@@ -21,7 +21,7 @@ import { restoreStatisticsEntries } from "../../../query/statistics/persisted-st
 import { storageNamespace } from "../../../security/storage-namespace.js";
 import type { PersistedStatistics } from "../../../query/statistics/statistics.types.js";
 import type { IndexPagePolicy } from "../../contracts/index-storage-strategy.js";
-import type { MetadataCodec } from "../../contracts/physical-codec.js";
+import type { MetadataCodec, MetadataFamily } from "../../contracts/physical-codec.js";
 import { sha256 } from "../../../integrity/integrity.js";
 
 function record(value: unknown): asserts value is Record<string, unknown> {
@@ -54,7 +54,11 @@ export function createAdaptiveMetadata(
   namespace: string,
   references: PhysicalReferenceStrategy,
   physical?: { snapshot(): unknown; restore(value: unknown): void },
-  options: { readonly requiresLayouts?: boolean } = {},
+  options: {
+    readonly requiresLayouts?: boolean;
+    readonly codecIdentity?: string;
+    readonly legacyCodecIdentity?: string;
+  } = {},
   codec?: MetadataCodec,
 ) {
   storageNamespace(namespace);
@@ -63,12 +67,19 @@ export function createAdaptiveMetadata(
     throw new TypeError("Physical metadata codec must declare a valid size limit");
   const metadataCodec = codec;
 
-  function encode(kind: string, value: unknown): Uint8Array {
+  function encode(kind: MetadataFamily, value: unknown): Uint8Array {
     return metadataCodec.encode(kind, [namespace, value]);
   }
 
-  function decode(kind: string, bytes: Uint8Array): unknown {
-    const value = metadataCodec.decode(kind, bytes);
+  function decode(kind: MetadataFamily, bytes: Uint8Array): unknown {
+    let value: unknown;
+    try {
+      value = metadataCodec.decode(kind, bytes);
+    } catch (cause) {
+      throw new Error("Persisted metadata is incompatible with the selected physical codec", {
+        cause,
+      });
+    }
 
     if (!Array.isArray(value) || value.length !== 2 || value[0] !== namespace)
       throw new Error("Foreign APSE metadata namespace");
@@ -88,15 +99,18 @@ export function createAdaptiveMetadata(
       catalog: Object.fromEntries(
         [...manifest.catalog].map(([name, schema]) => [name, normalizeCollection(schema)]),
       ),
-      layouts: Object.fromEntries(manifest.physicalLayouts ?? []),
+      layouts: Object.fromEntries(
+        options.requiresLayouts === false ? [] : (manifest.physicalLayouts ?? []),
+      ),
       lineages: Object.fromEntries(manifest.physicalLineages ?? []),
       maintenance: Object.fromEntries(manifest.physicalMaintenance ?? []),
+      ...(options.codecIdentity ? { codecIdentity: options.codecIdentity } : {}),
     };
   }
 
   function manifestValue(value: unknown): Manifest {
     record(value);
-    shape(value, [
+    const fields = [
       "format",
       "transactionId",
       "commitHead",
@@ -106,7 +120,9 @@ export function createAdaptiveMetadata(
       "layouts",
       "lineages",
       "maintenance",
-    ]);
+    ];
+    if (Object.hasOwn(value, "codecIdentity")) fields.push("codecIdentity");
+    shape(value, fields);
 
     if (
       value.format !== 1 ||
@@ -173,6 +189,9 @@ export function createAdaptiveMetadata(
       primaryRoot: value.primaryRoot,
       indexRoots,
       catalog,
+      ...(typeof value.codecIdentity === "string"
+        ? { physicalCodecIdentity: value.codecIdentity }
+        : {}),
       ...(physicalLayouts.size ? { physicalLayouts } : {}),
       ...(physicalLineages.size ? { physicalLineages } : {}),
       ...(physicalMaintenance.size ? { physicalMaintenance } : {}),
@@ -194,6 +213,26 @@ export function createAdaptiveMetadata(
         !physicalLineages.has(name)
       )
         throw new Error("Missing APSE physical catalog binding");
+
+    if (value.codecIdentity !== undefined) {
+      if (options.codecIdentity !== undefined && value.codecIdentity !== options.codecIdentity)
+        throw new Error("Physical codec identity does not match persisted catalog");
+    } else if (options.requiresLayouts === false) {
+      // Accept catalogs written by the earlier experimental synthetic-layout adapter.
+      for (const [name, schema] of catalog) {
+        const expected = references.layoutKey!(
+          sha256(
+            Buffer.from(JSON.stringify([options.legacyCodecIdentity, normalizeCollection(schema)])),
+          ),
+        );
+        if (physicalLayouts.get(name) !== expected)
+          throw new Error("Physical codec identity does not match persisted catalog");
+      }
+    } else if (options.codecIdentity !== undefined && options.codecIdentity !== "binary-v1") {
+      // Existing DBF1 catalogs predate the optional identity field. Their format
+      // identity is fixed; new layout-backed codecs must not claim them implicitly.
+      throw new Error("Persisted physical codec identity is missing");
+    }
 
     for (const name of [...physicalLayouts.keys(), ...physicalLineages.keys()])
       if (!catalog.has(name)) throw new Error("Undeclared APSE physical catalog binding");

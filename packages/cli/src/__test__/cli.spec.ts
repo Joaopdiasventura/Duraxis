@@ -70,7 +70,7 @@ describe("CLI", () => {
 import { AsyncDiskStorageDriver } from "@duraxis/storage-disk";
 export default defineDuraxisConfig({ defaultConnection: "source", connections: {
 source: { driver: () => AsyncDiskStorageDriver.open({ directory: ${JSON.stringify(sourcePath)} }), database: { namespace: "source" } },
-target: { driver: () => AsyncDiskStorageDriver.open({ directory: ${JSON.stringify(targetPath)} }), database: { namespace: "target", physicalStorage: { strategy: "adaptive" } } }
+target: { driver: () => AsyncDiskStorageDriver.open({ directory: ${JSON.stringify(targetPath)} }), database: { namespace: "target", physicalStorage: { strategy: "adaptive" }, physicalCodec: "json" } }
 } });`,
     );
     await exec(
@@ -121,7 +121,7 @@ target: { driver: () => AsyncDiskStorageDriver.open({ directory: ${JSON.stringif
       [
         "--input-type=module",
         "-e",
-        `import { DuraxisDatabase } from "@duraxis/core"; import { AsyncDiskStorageDriver } from "@duraxis/storage-disk"; const db = new DuraxisDatabase({ storage: await AsyncDiskStorageDriver.open({ directory: ${JSON.stringify(targetPath)} }), namespace: "target", physicalStorage: { strategy: "adaptive" } }); if ((await db.getDocument("items",1))?.value !== "persisted") throw Error("Migration lost document"); await db.verifyIntegrity(); await db.close({ closeStorage: true });`,
+        `import { DuraxisDatabase } from "@duraxis/core"; import { AsyncDiskStorageDriver } from "@duraxis/storage-disk"; const db = new DuraxisDatabase({ storage: await AsyncDiskStorageDriver.open({ directory: ${JSON.stringify(targetPath)} }), namespace: "target", physicalStorage: { strategy: "adaptive" }, physicalCodec: "json" }); if ((await db.getDocument("items",1))?.value !== "persisted") throw Error("Migration lost document"); await db.verifyIntegrity(); await db.close({ closeStorage: true });`,
       ],
       { cwd: root },
     );

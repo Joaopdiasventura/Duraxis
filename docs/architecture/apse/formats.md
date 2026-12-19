@@ -193,6 +193,11 @@ DBH1 requires engine identity/version, format, control revision, data generation
 embedded data manifest, lock/lease/outcome roots and fencing sequence, with no
 unknown fields. The embedded manifest carries format, transaction ID, commit head,
 primary root, index roots, normalized catalog, layouts, lineages and maintenance.
+New manifests also carry the optional `codecIdentity` string used to reject an
+incompatible codec before data mutation. Existing Binary V1 manifests without
+that field remain readable by BinaryCodec; new layout-backed codec compositions
+must not claim an unmarked legacy catalog. This additive metadata field does not
+change the DBH1 envelope or DBM1/DBF1/DBP1 byte formats.
 Layouts and lineages are exact maps keyed by current collection name; every schema
 requires both bindings and undeclared bindings reject. Lineages are transaction
 UUIDs independent of content-deduplicated DBM identities. Maintenance timestamps

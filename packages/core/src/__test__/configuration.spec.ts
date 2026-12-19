@@ -7,8 +7,47 @@ import {
   selectDuraxisConnection,
 } from "../config.js";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
+import { JSONCodec } from "../physical/codecs/json/json-codec.js";
 
 describe("shared configuration lifecycle", () => {
+  it("preserves built-in and constructor codec selections through named connection normalization", async () => {
+    class NamedCodec extends JSONCodec {
+      public override readonly id: string = "named-config-json-v1";
+    }
+    const config = defineDuraxisConfig({
+      connections: {
+        segmented: {
+          driver: () => new MemoryStorageDriver(),
+          database: { physicalCodec: "segmented" },
+        },
+        custom: {
+          driver: () => new MemoryStorageDriver(),
+          database: { physicalCodec: NamedCodec },
+        },
+      },
+    });
+    expect(
+      normalizeDuraxisConnection(selectDuraxisConnection(config, "segmented")).database
+        .physicalCodec,
+    ).toBe("segmented");
+    expect(
+      normalizeDuraxisConnection(selectDuraxisConnection(config, "custom")).database.physicalCodec,
+    ).toBe(NamedCodec);
+    for (const name of ["segmented", "custom"]) {
+      const database = await createDatabase(config, name);
+      try {
+        await database.defineCollection({
+          name,
+          fields: { id: { type: "number", primary: true } },
+          indexes: [],
+        });
+        await database.transaction((tx) => tx.insertDocument(name, { id: 1 }));
+        expect(await database.getDocument(name, 1)).toEqual({});
+      } finally {
+        await database.close();
+      }
+    }
+  });
   it("owns factory-created storage, preserves externally owned drivers and supports explicit ownership", async () => {
     for (const factory of [true, false]) {
       const storage = Object.assign(new MemoryStorageDriver(), { close: vi.fn(async () => {}) });

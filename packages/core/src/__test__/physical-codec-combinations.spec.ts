@@ -1,7 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import { DuraxisDatabase } from "../database/duraxis-database.js";
-import type { DuraxisDatabaseOptions } from "../database/duraxis-database.js";
 import { JSONCodec } from "../physical/codecs/json/json-codec.js";
 import { SegmentedCodec } from "../physical/codecs/segmented/segmented-codec.js";
 import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
@@ -9,69 +8,11 @@ import { createPhysicalStorage } from "../physical/composition/physical-storage-
 import type { PhysicalCodec } from "../physical/contracts/physical-codec.js";
 import { compileLayout } from "../physical/codecs/binary/layout-format.js";
 import { encodePagePolicy } from "../physical/codecs/binary/policy-format.js";
+import { STORAGE_COST_PROFILES } from "../query/planner/optimizer-options.js";
+import { DEFAULT_RESOURCE_LIMITS } from "../resources/resource-manager.js";
+import { definePhysicalCodecDriverSuite } from "./physical-codec-driver-conformance.js";
 
-const codecs = [JSONCodec, SegmentedCodec, BinaryCodec] as const;
-
-for (const strategy of ["classic", "adaptive"] as const)
-  for (const Codec of codecs)
-    it(`${strategy} engine composes with ${Codec.name} and reopens its records`, async () => {
-      const storage = new MemoryStorageDriver();
-      const options = {
-        storage,
-        physicalCodec: Codec,
-        ...(strategy === "adaptive"
-          ? { physicalStorage: { strategy: "adaptive" as const, indexes: { maxEntries: 3 } } }
-          : {}),
-      } as DuraxisDatabaseOptions;
-      const db = new DuraxisDatabase(options);
-      const schema = {
-        name: "matrix",
-        fields: {
-          id: { type: "number" as const, primary: true },
-          value: { type: "string" as const },
-        },
-        indexes: [{ name: "by_value", field: "value", unique: false }],
-      };
-      try {
-        await db.defineCollection(schema);
-        await db.transaction(async (tx) => {
-          for (let id = 0; id < 40; id++)
-            await tx.insertDocument("matrix", { id, value: id === 1 ? "héllo" : `value-${id}` });
-        });
-        expect(await db.getDocument("matrix", 1)).toEqual({ value: "héllo" });
-        expect(await db.queryAll({ collection: "matrix" })).toHaveLength(40);
-        await db.transaction((tx) => tx.updateDocument("matrix", 2, { value: "changed" }));
-        await expect(
-          db.transaction(async (tx) => {
-            await tx.updateDocument("matrix", 2, { value: "rolled-back" });
-            throw new Error("rollback");
-          }),
-        ).rejects.toThrow("rollback");
-        expect(await db.getDocument("matrix", 2)).toEqual({ value: "changed" });
-        await db.verifyIntegrity();
-      } finally {
-        await db.close();
-      }
-      const reopened = new DuraxisDatabase(options);
-      try {
-        expect(await reopened.getDocument("matrix", 1)).toEqual({ value: "héllo" });
-        expect(await reopened.queryAll({ collection: "matrix" })).toHaveLength(40);
-      } finally {
-        await reopened.close();
-      }
-      if (strategy === "adaptive") {
-        const Incompatible = Codec === JSONCodec ? SegmentedCodec : JSONCodec;
-        const mismatched = new DuraxisDatabase({
-          ...options,
-          physicalCodec: Incompatible,
-        } as DuraxisDatabaseOptions);
-        try {
-          await expect(mismatched.getDocument("matrix", 1)).rejects.toThrow(/codec|layout/i);
-        } finally {
-          await mismatched.close();
-        }
-      }
-    });
+definePhysicalCodecDriverSuite("Memory", () => new MemoryStorageDriver());
 
 it("instantiates an injected codec class once per physical storage and invokes its record codec", () => {
   let instances = 0,
@@ -117,9 +58,49 @@ it("advertises record operations for the actual representation", () => {
 
   expect(json.records.capabilities().fieldDecode.kind).toBe("whole-record-projection");
   expect(json.records.capabilities().fieldRead.kind).toBe("whole-record");
-  expect(segmented.records.capabilities().fieldRead.kind).toBe("storage-ranges");
+  expect(segmented.records.capabilities().fieldRead.kind).toBe("whole-record");
+  const segmentedRecord = segmented.records.encodeDetailed({ id: "1", label: "item" });
+  expect(segmented.records.capabilities(segmentedRecord.representation).fieldRead.kind).toBe(
+    "storage-ranges",
+  );
   expect(binary.records.capabilities().fieldRead.kind).toBe("whole-record");
-  expect(binary.records.capabilities(layout).fieldRead.kind).toBe("storage-ranges");
+  const encoded = binary.records.encodeDetailed({ id: 1, label: "item" }, undefined, layout);
+  expect(binary.records.capabilities(encoded.representation, layout).fieldRead.kind).toBe(
+    "storage-ranges",
+  );
+  const compactLayout = compileLayout(schema, undefined, "compact"),
+    compact = binary.records.encodeDetailed({ id: 1, label: "item" }, undefined, compactLayout);
+  expect(binary.records.capabilities(compact.representation, compactLayout).fieldRead.kind).toBe(
+    "whole-record",
+  );
+});
+
+it("measures finalized Segmented bytes and enforces persisted read bounds", async () => {
+  const codec = new SegmentedCodec(),
+    document = { id: "1", value: "x".repeat(256) },
+    encoded = codec.records.encodeDetailed(document);
+  expect(encoded.preparedSize).toBe(encoded.bytes.byteLength);
+  expect(encoded.serializedSize).toBe(encoded.persistedBytes.byteLength);
+  expect(codec.records.serializedSize(document)).toBe(encoded.serializedSize);
+  expect(encoded.serializedSize).toBeGreaterThan(encoded.preparedSize);
+
+  const physical = createPhysicalStorage({}, SegmentedCodec).physical,
+    schema = {
+      name: "bounded",
+      fields: {
+        id: { type: "string" as const, primary: true },
+        value: { type: "string" as const },
+      },
+      indexes: [],
+    },
+    limits = {
+      ...DEFAULT_RESOURCE_LIMITS,
+      maxDocumentBytes: 1024,
+      maxStorageReadBytes: encoded.serializedSize - 1,
+    };
+  await expect(
+    physical.records.prepareDocument(document, schema, undefined, limits),
+  ).rejects.toThrow(/storageReadBytes/);
 });
 
 it("round-trips reference descriptors and pins the Binary v1 reference payload bytes", () => {
@@ -140,7 +121,7 @@ it("round-trips reference descriptors and pins the Binary v1 reference payload b
       integrity: { algorithm: "sha-256" as const, digest: recordDigest },
     };
 
-  for (const Codec of codecs) {
+  for (const Codec of [JSONCodec, SegmentedCodec, BinaryCodec] as const) {
     const references = new Codec().references,
       object = {
         objectId,
@@ -226,4 +207,345 @@ it("retains the injected page codec through APSE root, index and policy strategi
   expect(physical.indexes.forRoot?.(null).pages).toBe(physical.codec.pages);
   expect(physical.indexes.forIndex?.("value").pages).toBe(physical.codec.pages);
   expect(physical.indexes.withPolicy?.(policy).pages).toBe(physical.codec.pages);
+});
+
+it("selects built-in codecs by public identifier and keeps runtimes independent", async () => {
+  const jsonStorage = new MemoryStorageDriver(),
+    binaryStorage = new MemoryStorageDriver(),
+    json = new DuraxisDatabase({ storage: jsonStorage, physicalCodec: "json" }),
+    binary = new DuraxisDatabase({ storage: binaryStorage, physicalCodec: BinaryCodec });
+  try {
+    const schema = {
+      name: "items",
+      fields: { id: { type: "number" as const, primary: true } },
+      indexes: [],
+    };
+    await json.defineCollection(schema);
+    await binary.defineCollection(schema);
+    await json.transaction((tx) => tx.insertDocument("items", { id: 1, value: "json" }));
+    await binary.transaction((tx) => tx.insertDocument("items", { id: 1, value: "binary" }));
+    expect((await json.queryAll({ collection: "items" })).map((row) => row.document)).toEqual([
+      { value: "json" },
+    ]);
+    expect((await binary.queryAll({ collection: "items" })).map((row) => row.document)).toEqual([
+      { value: "binary" },
+    ]);
+  } finally {
+    await Promise.all([json.close(), binary.close()]);
+  }
+});
+
+it("rejects explicit codec and legacy recordFormat selections before any storage write", () => {
+  const storage = new MemoryStorageDriver();
+  expect(
+    () =>
+      new DuraxisDatabase({
+        storage,
+        recordFormat: "json",
+        physicalCodec: "json",
+      }),
+  ).toThrow(/cannot be configured together/);
+  expect(storage.getMetrics().writes).toBe(0);
+});
+
+it("rejects the former CPSE Binary DBO1 composition before mutating it", async () => {
+  const storage = new MemoryStorageDriver(),
+    binary = new BinaryCodec(),
+    oldManifest = binary.metadata.encode("manifest", {
+      format: 1,
+      transactionId: "",
+      commitHead: null,
+      primaryRoot: null,
+      indexRoots: new Map(),
+      catalog: new Map(),
+    });
+  expect(() => binary.records.decode(new TextEncoder().encode("DBO1"))).toThrow(
+    /legacy experimental DBO1.*unsupported/i,
+  );
+  await storage.put("__duraxis/v1/manifest", oldManifest, { condition: { type: "if-absent" } });
+  const writes = storage.getMetrics().writes,
+    database = new DuraxisDatabase({ storage, physicalCodec: BinaryCodec });
+  try {
+    await expect(database.getCollectionDefinitions()).rejects.toThrow(/codec identity is missing/i);
+    expect(storage.getMetrics().writes).toBe(writes);
+  } finally {
+    await database.close();
+  }
+});
+
+it("binds layout-backed APSE compositions to the persisted codec identity", async () => {
+  class LayoutCodec extends BinaryCodec {
+    public override readonly id = "test-layout-codec-v1";
+    public override readonly formatIdentity = "test-layout-codec-v1";
+  }
+  const storage = new MemoryStorageDriver(),
+    database = new DuraxisDatabase({
+      storage,
+      physicalStorage: { strategy: "adaptive" },
+      physicalCodec: LayoutCodec,
+    });
+  await database.defineCollection({
+    name: "identity",
+    fields: { id: { type: "number", primary: true } },
+    indexes: [],
+  });
+  await database.close();
+
+  const writes = storage.getMetrics().writes,
+    incompatible = new DuraxisDatabase({
+      storage,
+      physicalStorage: { strategy: "adaptive" },
+      physicalCodec: BinaryCodec,
+    });
+  try {
+    await expect(incompatible.getCollectionDefinitions()).rejects.toThrow(/codec identity/i);
+    expect(storage.getMetrics().writes).toBe(writes);
+  } finally {
+    await incompatible.close();
+  }
+});
+
+it("rejects corrupted APSE codec identity before storage mutation", async () => {
+  const storage = new MemoryStorageDriver(),
+    database = new DuraxisDatabase({
+      storage,
+      physicalStorage: { strategy: "adaptive" },
+      physicalCodec: BinaryCodec,
+    });
+  await database.defineCollection({
+    name: "identity",
+    fields: { id: { type: "number", primary: true } },
+    indexes: [],
+  });
+  await database.close();
+
+  const manifestKey = "__duraxis/v1/manifest",
+    originalGet = storage.get.bind(storage),
+    original = await originalGet(manifestKey);
+  if (!original) throw new Error("Missing APSE control head fixture");
+
+  const binary = new BinaryCodec(),
+    decoded: unknown = binary.metadata.decode("control-head", original.data);
+  if (!Array.isArray(decoded) || typeof decoded[0] !== "string")
+    throw new Error("Invalid binary metadata fixture");
+  const head = decoded[1];
+  if (!head || typeof head !== "object" || !("manifest" in head))
+    throw new Error("Invalid APSE control head fixture");
+  const persistedManifest = head.manifest;
+  if (!persistedManifest || typeof persistedManifest !== "object")
+    throw new Error("Invalid APSE manifest fixture");
+
+  const corrupt = binary.metadata.encode("control-head", [
+    decoded[0],
+    {
+      ...head,
+      manifest: { ...persistedManifest, codecIdentity: "corrupted-v1" },
+    },
+  ]);
+  storage.get = async (key, options) => {
+    const value = await originalGet(key, options);
+    return key === manifestKey && value ? { ...value, data: corrupt } : value;
+  };
+
+  const writes = storage.getMetrics().writes,
+    reopened = new DuraxisDatabase({
+      storage,
+      physicalStorage: { strategy: "adaptive" },
+      physicalCodec: BinaryCodec,
+    });
+  try {
+    await expect(reopened.getCollectionDefinitions()).rejects.toThrow(/codec identity/i);
+    expect(storage.getMetrics().writes).toBe(writes);
+  } finally {
+    storage.get = originalGet;
+    await reopened.close();
+  }
+});
+
+it("reopens legacy APSE Binary manifests without a codec identity marker", async () => {
+  const storage = new MemoryStorageDriver(),
+    database = new DuraxisDatabase({
+      storage,
+      physicalStorage: { strategy: "adaptive" },
+      physicalCodec: BinaryCodec,
+    });
+  await database.defineCollection({
+    name: "legacy_identity",
+    fields: { id: { type: "number", primary: true } },
+    indexes: [],
+  });
+  await database.transaction((transaction) =>
+    transaction.insertDocument("legacy_identity", { id: 1 }),
+  );
+  await database.close();
+
+  const manifestKey = "__duraxis/v1/manifest",
+    originalGet = storage.get.bind(storage),
+    original = await originalGet(manifestKey);
+  if (!original) throw new Error("Missing APSE control head fixture");
+  const binary = new BinaryCodec(),
+    decoded: unknown = binary.metadata.decode("control-head", original.data);
+  if (!Array.isArray(decoded) || typeof decoded[0] !== "string")
+    throw new Error("Invalid binary metadata fixture");
+  const head = decoded[1];
+  if (!head || typeof head !== "object" || !("manifest" in head))
+    throw new Error("Invalid APSE control head fixture");
+  const manifest = head.manifest;
+  if (!manifest || typeof manifest !== "object") throw new Error("Invalid APSE manifest fixture");
+  const { codecIdentity: _ignored, ...legacyManifest } = manifest as Record<string, unknown>,
+    legacyBytes = binary.metadata.encode("control-head", [
+      decoded[0],
+      { ...head, manifest: legacyManifest },
+    ]);
+  storage.get = async (key, options) => {
+    const value = await originalGet(key, options);
+    return key === manifestKey && value ? { ...value, data: legacyBytes } : value;
+  };
+
+  const reopened = new DuraxisDatabase({
+    storage,
+    physicalStorage: { strategy: "adaptive" },
+    physicalCodec: BinaryCodec,
+  });
+  try {
+    expect(await reopened.getDocument("legacy_identity", 1)).toEqual({});
+  } finally {
+    storage.get = originalGet;
+    await reopened.close();
+  }
+});
+
+it("accepts a custom codec class directly through public database options", async () => {
+  class CustomCodec extends JSONCodec {
+    public override readonly id: string = "custom-json-v1";
+  }
+  const storage = new MemoryStorageDriver(),
+    database = new DuraxisDatabase({ storage, physicalCodec: CustomCodec });
+  try {
+    await database.defineCollection({
+      name: "custom",
+      fields: { id: { type: "number", primary: true } },
+      indexes: [],
+    });
+    await database.transaction((tx) => tx.insertDocument("custom", { id: 1, value: "works" }));
+    expect(await database.getDocument("custom", 1)).toEqual({ value: "works" });
+  } finally {
+    await database.close();
+  }
+});
+
+it("uses authenticated storage ranges for SegmentedCodec with CPSE and APSE", async () => {
+  for (const strategy of ["classic", "adaptive"] as const) {
+    const storage = new MemoryStorageDriver(),
+      db = new DuraxisDatabase({
+        storage,
+        physicalCodec: SegmentedCodec,
+        optimizer: {
+          strategy: "cost-based",
+          statistics: { autoAnalyze: false, persist: false },
+          storageProfile: {
+            ...STORAGE_COST_PROFILES.memory,
+            requestCost: 0,
+            randomReadCost: 0,
+            readByteCost: 1,
+            cpuUnitCost: 0,
+          },
+        },
+        ...(strategy === "adaptive" ? { physicalStorage: { strategy: "adaptive" as const } } : {}),
+      });
+    try {
+      await db.defineCollection({
+        name: "range_items",
+        fields: {
+          id: { type: "number", primary: true },
+          small: { type: "string" },
+          large: { type: "string" },
+        },
+        indexes: [],
+      });
+      await db.transaction((tx) =>
+        tx.insertDocument("range_items", {
+          id: 1,
+          small: "selected",
+          large: "x".repeat(200_000),
+        }),
+      );
+      const native = storage.getRange!.bind(storage),
+        rangeRead = vi.fn(native);
+      storage.getRange = rangeRead;
+      expect(
+        await db.queryAll({
+          collection: "range_items",
+          where: { type: "comparison", field: "$id", operator: "eq", value: 1 },
+          projection: ["small"],
+        }),
+      ).toEqual([{ id: 1, document: { small: "selected" } }]);
+      expect(rangeRead).toHaveBeenCalled();
+    } finally {
+      await db.close();
+    }
+  }
+});
+
+it("uses a custom codec's serialized-field decode operation after one full verified read", async () => {
+  let fieldDecodes = 0;
+  class SelectiveJsonCodec extends JSONCodec {
+    public override readonly id: string = "custom-selective-json-v1";
+    public override readonly records = Object.freeze({
+      ...new JSONCodec().records,
+      capabilities(
+        representation?: Parameters<PhysicalCodec["records"]["capabilities"]>[0],
+        layout?: unknown,
+      ) {
+        return {
+          ...new JSONCodec().records.capabilities(representation, layout),
+          fieldDecode: { kind: "serialized-field-selective" as const, layoutRequired: false },
+        };
+      },
+      decodeFields(
+        bytes: Uint8Array,
+        fields: readonly string[],
+        schema?: Parameters<PhysicalCodec["records"]["decodeFields"]>[2],
+        layout?: unknown,
+      ) {
+        fieldDecodes++;
+        const value = new JSONCodec().records.decode(bytes, schema, layout);
+        return new Map(
+          fields
+            .filter((field) => Object.hasOwn(value, field))
+            .map((field) => [field, value[field]]),
+        );
+      },
+    });
+  }
+  const storage = new MemoryStorageDriver(),
+    db = new DuraxisDatabase({
+      storage,
+      physicalCodec: SelectiveJsonCodec,
+      optimizer: { strategy: "cost-based", statistics: { autoAnalyze: false, persist: false } },
+    });
+  try {
+    await db.defineCollection({
+      name: "selective_items",
+      fields: {
+        id: { type: "number", primary: true },
+        keep: { type: "string" },
+        drop: { type: "string" },
+      },
+      indexes: [],
+    });
+    await db.transaction((tx) =>
+      tx.insertDocument("selective_items", { id: 1, keep: "yes", drop: "x".repeat(100_000) }),
+    );
+    expect(
+      await db.queryAll({
+        collection: "selective_items",
+        where: { type: "comparison", field: "$id", operator: "eq", value: 1 },
+        projection: ["keep"],
+      }),
+    ).toEqual([{ id: 1, document: { keep: "yes" } }]);
+    expect(fieldDecodes).toBeGreaterThan(0);
+  } finally {
+    await db.close();
+  }
 });

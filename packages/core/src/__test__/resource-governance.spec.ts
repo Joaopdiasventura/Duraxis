@@ -86,6 +86,19 @@ describe("hierarchical resource governance", () => {
     owner.cancel();
     expect(disposed).toBe(1);
   });
+  it("accounts concurrent bounded reads without charging three maximum-sized copies per request", async () => {
+    const scope = new ResourceScope({ workingBytes: 32 * 1024 * 1024 });
+    const storage = new MemoryStorageDriver();
+    const owner = new OperationOwner(scope, storage, 10_000, () => {}, 4 * 1024 * 1024);
+
+    await Promise.all(
+      Array.from({ length: 3 }, (_, index) => owner.storage.get(`missing-${index}`)),
+    );
+
+    expect(scope.metrics().highWater.workingBytes).toBe(24 * 1024 * 1024);
+    expect(scope.metrics().current.workingBytes).toBe(0);
+    owner.finish();
+  });
   async function seedPageItems(db: DuraxisDatabase) {
     await db.transaction(async (tx) => {
       tx.defineCollection({

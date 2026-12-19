@@ -6,6 +6,7 @@ import type {
   LayoutCodec,
   ObjectReferenceDescriptor,
   RecordReadRepresentation,
+  RecordEncodingRepresentation,
   ReferenceCodec,
 } from "../../contracts/physical-codec.js";
 import { sha256 } from "../../../integrity/integrity.js";
@@ -35,6 +36,8 @@ function decodeToken(key: string, prefix: string): Uint8Array {
 }
 
 type AdaptiveReferences = PhysicalReferenceStrategy & {
+  objectKey(bytes: Uint8Array, representation?: RecordReadRepresentation | boolean): string;
+  recordRepresentation(key: string): RecordReadRepresentation | undefined;
   recordKey(bytes: Uint8Array, reference: RecordReadRepresentation): string;
   recordReference(key: string):
     | (RecordReadRepresentation & {
@@ -81,6 +84,24 @@ export function createAdaptiveReferences(
       throw new Error("Physical object size mismatch");
     if (sha256(bytes) !== value.integrity.digest)
       throw new Error("Physical object integrity check failed");
+    const range =
+      value.representation.kind === "layout-bound"
+        ? value.representation.selectiveRead
+        : value.representation.selectiveRead;
+    if (range) {
+      const { offset, length } = range;
+      if (
+        !Number.isSafeInteger(offset) ||
+        !Number.isSafeInteger(length) ||
+        offset < 0 ||
+        length < 1 ||
+        offset + length > bytes.byteLength ||
+        !DIGEST.test(range.digest)
+      )
+        throw new Error("Invalid physical record selective-read binding");
+      if (sha256(bytes.subarray(offset, offset + length)) !== range.digest)
+        throw new Error("Physical record metadata integrity check failed");
+    }
     if (value.representation.kind === "layout-bound") {
       const length = value.representation.metadataBytes;
       if (!Number.isSafeInteger(length) || length < 1 || length > bytes.byteLength)
@@ -94,7 +115,7 @@ export function createAdaptiveReferences(
   }
 
   const references: AdaptiveReferences = {
-    auxiliaryPrefixes: Object.freeze([layoutPrefix]),
+    auxiliaryPrefixes: Object.freeze(layouts ? [layoutPrefix] : []),
     validateAuxiliary(key) {
       this.validateLayoutKey(key);
     },
@@ -120,15 +141,22 @@ export function createAdaptiveReferences(
     commitPrefix,
     indexNodePrefix,
     nodePrefix: indexNodePrefix,
-    objectKey(bytes) {
+    objectKey(bytes, representation) {
+      const details =
+        typeof representation === "object" && representation !== null ? representation : undefined;
+      if (details && details.serializedSize !== bytes.byteLength)
+        throw new Error("Physical object size contradicts its encoded reference descriptor");
+      const digest = sha256(bytes);
+      if (details && details.integrity.digest !== digest)
+        throw new Error("Physical object bytes contradict their encoded reference descriptor");
       return (
         objectPrefix +
         Buffer.from(
           codec.encodeObjectDescriptor({
             objectId: uuidBytes(randomUUID()),
             serializedSize: bytes.byteLength,
-            integrity: { algorithm: "sha-256", digest: sha256(bytes) },
-            representation: { kind: "self-describing" },
+            integrity: details?.integrity ?? { algorithm: "sha-256", digest },
+            representation: details?.representation ?? { kind: "self-describing" },
           }),
         ).toString("base64url")
       );
@@ -167,6 +195,32 @@ export function createAdaptiveReferences(
         serializedSize: value.serializedSize,
         integrity: value.integrity,
         representation: value.representation,
+      };
+    },
+    recordRepresentation(key) {
+      const value = object(key);
+      if (value.serializedSize === undefined) return undefined;
+      if (
+        value.representation.kind === "self-describing" &&
+        value.representation.formatIdentity === undefined
+      )
+        return undefined;
+      const representation =
+        value.representation.kind === "layout-bound" && value.representation.metadataDigest
+          ? {
+              ...value.representation,
+              selectiveRead: {
+                kind: "authenticated-directory" as const,
+                offset: 0,
+                length: value.representation.metadataBytes,
+                digest: value.representation.metadataDigest,
+              },
+            }
+          : value.representation;
+      return {
+        serializedSize: value.serializedSize,
+        integrity: value.integrity,
+        representation: representation as RecordEncodingRepresentation,
       };
     },
     validateObjectKey(key) {

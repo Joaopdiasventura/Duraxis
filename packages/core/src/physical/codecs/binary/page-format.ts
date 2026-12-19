@@ -75,10 +75,16 @@ function payloadSize(node: BPlusTreeNode): number {
 
 export const adaptivePages: IndexPageCodec = Object.freeze({
   maxBytes: MAX_PAGE_BYTES,
-  encodeKey: encodeAdaptiveKey,
-  decodeKey: decodeAdaptiveKey,
-  encodeValue: encodeAdaptiveValue,
-  decodeValue: decodeAdaptiveValue,
+  keyRepresentation: {
+    kind: "encoded" as const,
+    encode: encodeAdaptiveKey,
+    decode: decodeAdaptiveKey,
+  },
+  valueRepresentation: {
+    kind: "encoded" as const,
+    encode: encodeAdaptiveValue,
+    decode: decodeAdaptiveValue,
+  },
   measure(node: BPlusTreeNode) {
     profile("pageMeasures");
     return payloadSize(node) + 48;

@@ -1743,7 +1743,9 @@ export class Transaction {
       this.limits.maxDocumentDepth,
     );
 
-    const budget = this.resources.reserve({ workingBytes: inputBytes * 4 });
+    // captureDocument already accounts for the captured input snapshot. This lease
+    // covers the generated/normalized write representation and is resized for prior data.
+    const budget = this.resources.reserve({ workingBytes: inputBytes });
 
     try {
       for (const [name, value] of Object.entries(input))
@@ -1757,7 +1759,7 @@ export class Transaction {
 
         if (raw) {
           budget.resize({
-            workingBytes: inputBytes * 4 + raw.byteLength * 16 + this.limits.maxDocumentDepth * 128,
+            workingBytes: inputBytes + raw.byteLength * 16 + this.limits.maxDocumentDepth * 128,
           });
 
           previous = this.keys.physical.records.decode(raw, this.limits.maxDocumentBytes);
@@ -1805,7 +1807,7 @@ export class Transaction {
           )
         : 0;
 
-      const generationBytes = (inputBytes + previousBytes + defaultBytes) * 4;
+      const generationBytes = inputBytes + previousBytes * 4 + defaultBytes * 4;
 
       budget.resize({ workingBytes: generationBytes });
 
@@ -1844,7 +1846,7 @@ export class Transaction {
       const normalized = normalizeOwnedDocument(schema, document, this.limits, true);
       const encoding = measureDocumentEncoding(normalized, this.limits);
 
-      budget.resize({ workingBytes: Math.max(generationBytes, encoding.bytes * 4) });
+      budget.resize({ workingBytes: Math.max(generationBytes, encoding.bytes) });
 
       if (previous && jsonValuesEqual(normalized, previous)) return { id, document: normalized };
 

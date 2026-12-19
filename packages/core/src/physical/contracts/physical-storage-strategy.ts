@@ -26,6 +26,7 @@ export interface PhysicalStorageStrategy {
   ) => Promise<{
     physicalLayouts: ReadonlyMap<string, string>;
     physicalLineages: ReadonlyMap<string, string>;
+    physicalCodecIdentity?: string;
   }>;
   readonly id: string;
   readonly records: RecordStorageStrategy;
