@@ -111,8 +111,10 @@ function inspectSurface(symbols, label) {
     seen.add(type);
     for (const declaration of type.aliasSymbol?.declarations ?? type.symbol?.declarations ?? []) {
       const file = declaration.getSourceFile().fileName.replaceAll("\\", "/");
+      const publicCodecExtension = file.endsWith("/physical/contracts/physical-codec.d.ts");
       assert(
-        !file.includes("/physical/contracts/") && !file.endsWith("/physical/public-boundary.d.ts"),
+        (!file.includes("/physical/contracts/") || publicCodecExtension) &&
+          !file.endsWith("/physical/public-boundary.d.ts"),
         path + ": internal strategy contract exposed",
       );
     }
@@ -163,12 +165,15 @@ const baselineSignatures = inspectSurface(before, "baseline");
 // Deliberate additive APSE administration APIs. Existing overloads and the internal
 // contract traversal above retain the same compatibility checks.
 const additiveAdministration = new Set(
-  ["migratePhysicalStorage", "reorganizePhysicalIndex", "reorganizePhysicalRecords"].map(
-    (name) => `DuraxisDatabase().${name}:0`,
-  ),
+  [
+    "migratePhysicalStorage",
+    "reorganizePhysicalIndex",
+    "reorganizePhysicalRecords",
+    "physicalCodec",
+  ].map((name) => `DuraxisDatabase().${name}:0`),
 );
 for (const [path, count] of inspectSurface(after, "current"))
-  if (additiveAdministration.has(path))
+  if (additiveAdministration.has(path) || path.startsWith("DuraxisDatabase.options.physicalCodec:"))
     assert.equal(count, 1, path + ": administrative API overload count");
   else
     assert(count <= (baselineSignatures.get(path) ?? 0), path + ": newly exposed public overload");

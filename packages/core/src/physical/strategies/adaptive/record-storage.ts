@@ -4,25 +4,21 @@ import type {
 } from "../../contracts/record-storage-strategy.js";
 import type { createAdaptiveReferences } from "./references.js";
 import { AdaptiveLayoutStore } from "./layout-store.js";
-import { estimateBytes, ResourceExhaustedError } from "../../../resources/resource-manager.js";
-import type {
-  PhysicalCodec,
-  RecordEncodingDescriptor,
-  RecordReadRepresentation,
-} from "../../contracts/physical-codec.js";
+import { ResourceExhaustedError } from "../../../resources/resource-manager.js";
+import type { PhysicalCodec, RecordReadRepresentation } from "../../contracts/physical-codec.js";
 import type {
   CollectionDefinition,
   DocumentRecord,
 } from "../../../catalog/collection-schema-model.js";
 import type { ResourceLimits } from "../../../resources/resource-manager.js";
 import { sha256 } from "../../../integrity/integrity.js";
+import { RecordLifecycle } from "../../shared/records/record-lifecycle.js";
 type LayoutRecordReference = RecordReadRepresentation & {
   readonly representation: Extract<
     RecordReadRepresentation["representation"],
     { kind: "layout-bound" }
   >;
 };
-type Binding = { reference: LayoutRecordReference; layout: unknown; logical: number };
 
 export function createAdaptiveRecords(
   references: ReturnType<typeof createAdaptiveReferences>,
@@ -32,14 +28,23 @@ export function createAdaptiveRecords(
   observeRead?: RecordStorageStrategy["observeRead"],
   workload?: RecordStorageStrategy["workload"],
 ): RecordStorageStrategy {
-  const bindings = new WeakMap<Uint8Array, Binding>();
+  const lifecycle = new RecordLifecycle(codec);
 
   const required = (bytes: Uint8Array) => {
-    const value = bindings.get(bytes);
+    const value = lifecycle.binding(bytes);
 
-    if (!value) throw new Error("APSE document has no authenticated layout binding");
+    if (!value || value.descriptor.representation.kind !== "layout-bound")
+      throw new Error("APSE document has no authenticated layout binding");
 
-    return value;
+    return {
+      reference: {
+        serializedSize: value.descriptor.serializedSize,
+        integrity: value.descriptor.integrity,
+        representation: value.descriptor.representation,
+      },
+      layout: value.layout,
+      logical: value.descriptor.logicalSize,
+    };
   };
 
   async function resolve(
@@ -122,75 +127,33 @@ export function createAdaptiveRecords(
       };
     },
     copyBytes(bytes) {
-      const data = new Uint8Array(bytes),
-        binding = bindings.get(bytes);
-
-      if (binding) bindings.set(data, binding);
-
-      return data;
+      return lifecycle.copy(bytes);
     },
     logicalBytes(bytes) {
-      return bindings.get(bytes)?.logical ?? bytes.length;
+      return lifecycle.logicalSize(bytes);
     },
     async prepareDocument(document, schema, previous, limits, resources, signal, requestedPolicy) {
-      const estimatedWorking = estimateBytes(
-        document,
-        limits.maxTransactionWorkingBytes,
-        limits.maxDocumentDepth,
+      const prepared = await layouts.prepare(
+        schema,
+        previous,
+        requestedPolicy ?? (previous ? undefined : policy),
+        signal,
+        resources,
       );
-      const held = resources?.reserve({
-        workingBytes: estimatedWorking * 8,
-      });
 
-      try {
-        const prepared = await layouts.prepare(
-          schema,
-          previous,
-          requestedPolicy ?? (previous ? undefined : policy),
-          signal,
-          resources,
-        );
-
-        signal?.throwIfAborted();
-
-        const encoded = codec.records.encodeDetailed(document, schema, prepared.layout);
-        if (encoded.preparedSize !== encoded.bytes.byteLength)
-          throw new Error("Codec returned inconsistent prepared record size");
-        if (encoded.serializedSize > limits.maxStorageReadBytes)
-          throw new ResourceExhaustedError("storageReadBytes", limits.maxStorageReadBytes);
-        if (encoded.representation.kind !== "layout-bound")
-          throw new Error(
-            "Layout-backed physical engine requires a layout-bound record descriptor",
-          );
-        const reference: LayoutRecordReference = {
-          serializedSize: encoded.serializedSize,
-          integrity: encoded.integrity,
-          representation: encoded.representation,
-        };
-        const size = encoded.logicalSize;
-
-        if (size > limits.maxDocumentBytes)
-          throw new ResourceExhaustedError("documentBytes", limits.maxDocumentBytes);
-        held?.resize({
-          workingBytes: Math.max(
-            estimatedWorking * 8,
-            estimatedWorking * 2 +
-              encoded.preparedSize +
-              encoded.serializedSize +
-              codec.records.finalizationWorkingBytes(encoded.bytes),
-          ),
-        });
-
-        bindings.set(encoded.bytes, {
-          reference,
-          layout: prepared.layout,
-          logical: size,
-        });
-
-        return encoded.bytes;
-      } finally {
-        held?.release();
-      }
+      const encoded = await lifecycle.prepare(
+        document,
+        schema,
+        prepared.layout,
+        limits,
+        resources,
+        signal,
+        undefined,
+        8,
+      );
+      if (encoded.representation.kind !== "layout-bound")
+        throw new Error("Layout-backed physical engine requires a layout-bound record descriptor");
+      return encoded.bytes;
     },
     decode(bytes, maximum = Infinity) {
       const binding = required(bytes);
@@ -205,7 +168,7 @@ export function createAdaptiveRecords(
       return {
         cacheKey: sha256(bytes),
         workingBytes: bytes.length * 2,
-        encode: () => bytes,
+        encode: () => new Uint8Array(lifecycle.persistedBytes(bytes, document)),
         reference: (data) =>
           bound ? references.recordKey(data, bound.reference) : references.objectKey(data),
       };
@@ -232,7 +195,20 @@ export function createAdaptiveRecords(
         undefined,
         bound.reference,
       );
-      bindings.set(bytes, { ...bound, logical: codec.records.logicalSize(document) });
+      const existing = lifecycle.binding(bytes)?.descriptor;
+      lifecycle.bind(
+        bytes,
+        {
+          bytes: existing?.bytes ?? bytes,
+          persistedBytes: existing?.persistedBytes ?? bytes,
+          preparedSize: existing?.preparedSize ?? bytes.byteLength,
+          serializedSize: bound.reference.serializedSize,
+          logicalSize: codec.records.logicalSize(document, undefined, bound.layout),
+          integrity: bound.reference.integrity,
+          representation: bound.reference.representation,
+        },
+        bound.layout,
+      );
     },
     referencedLayouts(key) {
       const ref = references.recordRepresentation(key);
@@ -264,20 +240,16 @@ export function createAdaptivePlainRecords(
 ): RecordStorageStrategy {
   if (codec.layouts) throw new TypeError("Layout codec requires the layout-backed record adapter");
   const hash = sha256,
-    descriptors = new WeakMap<Uint8Array, RecordEncodingDescriptor>();
+    lifecycle = new RecordLifecycle(codec);
   return Object.freeze<RecordStorageStrategy>({
     workload,
     observeRead,
     copyBytes(bytes) {
-      const copy = new Uint8Array(bytes),
-        descriptor = descriptors.get(bytes);
-      if (descriptor) descriptors.set(copy, descriptor);
-      return copy;
+      return lifecycle.copy(bytes);
     },
     logicalBytes(bytes) {
-      const descriptor = descriptors.get(bytes);
       // Unbound byte writes are opaque key/value payloads, not codec records.
-      return descriptor?.logicalSize ?? bytes.byteLength;
+      return lifecycle.logicalSize(bytes);
     },
     async prepareDocument(
       document: DocumentRecord,
@@ -289,55 +261,39 @@ export function createAdaptivePlainRecords(
       _policy,
       encoding,
     ) {
-      signal?.throwIfAborted();
-      const estimatedWorking = estimateBytes(
-          document,
-          limits.maxTransactionWorkingBytes,
-          limits.maxDocumentDepth,
-        ),
-        held = resources?.reserve({ workingBytes: estimatedWorking * 2 });
-      try {
-        const encoded = codec.records.encodeDetailed(document, schema, undefined, limits, encoding);
-        if (encoded.logicalSize > limits.maxDocumentBytes)
-          throw new ResourceExhaustedError("documentBytes", limits.maxDocumentBytes);
-        if (encoded.preparedSize !== encoded.bytes.byteLength)
-          throw new Error("Codec returned inconsistent prepared record size");
-        if (encoded.serializedSize > limits.maxStorageReadBytes)
-          throw new ResourceExhaustedError("storageReadBytes", limits.maxStorageReadBytes);
-        if (encoded.serializedSize !== encoded.persistedBytes.byteLength)
-          throw new Error("Codec returned an inconsistent persisted record size");
-        held?.resize({
-          workingBytes: Math.max(
-            estimatedWorking * 2,
-            estimatedWorking +
-              encoded.preparedSize +
-              encoded.serializedSize +
-              codec.records.finalizationWorkingBytes(encoded.bytes),
-          ),
-        });
-        descriptors.set(encoded.bytes, encoded);
-        return encoded.bytes;
-      } finally {
-        held?.release();
-      }
+      return (
+        await lifecycle.prepare(document, schema, undefined, limits, resources, signal, encoding)
+      ).bytes;
     },
     assertConversionSupported() {
       throw new Error("This record codec does not support physical layout conversion");
     },
     decode(bytes, maxBytes = Infinity) {
-      const document = codec.records.decode(bytes);
-      if (codec.records.logicalSize(document) > maxBytes)
+      const binding = lifecycle.binding(bytes);
+      if (binding && binding.descriptor.logicalSize > maxBytes)
+        throw new ResourceExhaustedError("documentBytes", maxBytes);
+      const document = codec.records.decode(
+        bytes,
+        undefined,
+        binding?.layout,
+        maxBytes,
+        binding && {
+          serializedSize: binding.descriptor.serializedSize,
+          integrity: binding.descriptor.integrity,
+          representation: binding.descriptor.representation,
+        },
+      );
+      if (codec.records.logicalSize(document, undefined, binding?.layout) > maxBytes)
         throw new ResourceExhaustedError("documentBytes", maxBytes);
       return document;
     },
     planWrite(bytes, document) {
-      const owned = new Uint8Array(bytes),
-        descriptor = document ? descriptors.get(bytes) : undefined;
-      if (descriptor) descriptors.set(owned, descriptor);
+      const owned = lifecycle.copy(bytes),
+        binding = document ? lifecycle.binding(bytes) : undefined;
       return {
         cacheKey: `${codec.id}:${hash(owned)}`,
-        encode: () => new Uint8Array(descriptor?.persistedBytes ?? owned),
-        reference: (data) => references.objectKey(data, descriptor),
+        encode: () => new Uint8Array(lifecycle.persistedBytes(bytes, document)),
+        reference: (data) => references.objectKey(data, binding?.descriptor),
       };
     },
     planRead(reference, documentLimit, storageLimit) {

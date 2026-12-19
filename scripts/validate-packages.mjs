@@ -376,7 +376,22 @@ const s3: StorageDriver = new S3StorageDriver(s3Options);
 void s3;
 const database = new DuraxisDatabase({ storage });
 const codec: PhysicalCodecConstructor = BinaryCodec;
-class ExternalCodec extends JSONCodec { override readonly id: string = "external-consumer-v1"; }
+class ExternalCodec implements PhysicalCodec {
+  readonly id = "external-consumer-v1";
+  readonly formatIdentity = "external-consumer-v1";
+  readonly records: PhysicalCodec["records"];
+  readonly pages: PhysicalCodec["pages"];
+  readonly metadata: PhysicalCodec["metadata"];
+  readonly references: PhysicalCodec["references"];
+  readonly layouts?: PhysicalCodec["layouts"];
+  constructor() {
+    const json = new JSONCodec();
+    this.records = json.records;
+    this.pages = json.pages;
+    this.metadata = json.metadata;
+    this.references = json.references;
+  }
+}
 const customCodec: PhysicalCodecConstructor = ExternalCodec;
 const builtInSelection: PhysicalCodecSelection = "binary";
 const codecValue: PhysicalCodec = new ExternalCodec();

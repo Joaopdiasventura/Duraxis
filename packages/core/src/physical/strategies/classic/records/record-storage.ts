@@ -1,22 +1,17 @@
 import { sha256 } from "../../../../integrity/integrity.js";
 import type { RecordStorageStrategy } from "../../../contracts/record-storage-strategy.js";
 import type { classicReferences } from "../references/reference-storage.js";
-import { estimateBytes, ResourceExhaustedError } from "../../../../resources/resource-manager.js";
-import type {
-  PhysicalCodec,
-  RecordEncodingDescriptor,
-  RecordReadRepresentation,
-} from "../../../contracts/physical-codec.js";
+import { ResourceExhaustedError } from "../../../../resources/resource-manager.js";
+import type { PhysicalCodec, RecordReadRepresentation } from "../../../contracts/physical-codec.js";
 import type { PhysicalLayoutStore } from "../../../shared/layouts/layout-store.js";
-
-type PreparedBinding = { readonly descriptor: RecordEncodingDescriptor; readonly layout?: unknown };
+import { RecordLifecycle } from "../../../shared/records/record-lifecycle.js";
 
 export function createClassicRecords(
   references: ReturnType<typeof classicReferences>,
   codec: PhysicalCodec,
   layouts?: PhysicalLayoutStore,
 ): RecordStorageStrategy {
-  const bindings = new WeakMap<Uint8Array, PreparedBinding>();
+  const lifecycle = new RecordLifecycle(codec);
 
   async function resolveLayout(
     reference: RecordReadRepresentation | undefined,
@@ -39,59 +34,29 @@ export function createClassicRecords(
       if (policy !== undefined && !codec.layouts)
         throw new Error("Selected codec does not support schema layouts");
 
-      const working = estimateBytes(
-        document,
-        limits.maxTransactionWorkingBytes,
-        limits.maxDocumentDepth,
-      );
-      const reservation = resources?.reserve({ workingBytes: encoding?.bytes ?? working });
-      try {
-        let layout: unknown;
-        if (codec.layouts) {
-          if (!layouts) throw new Error("Layout-dependent codec requires a storage layout manager");
-          layout = (await layouts.prepare(schema, previous, policy ?? "compact", signal, resources))
-            .layout;
-        }
-
-        const descriptor = codec.records.encodeDetailed(document, schema, layout, limits, encoding);
-        if (descriptor.logicalSize > limits.maxDocumentBytes)
-          throw new ResourceExhaustedError("documentBytes", limits.maxDocumentBytes);
-        if (descriptor.serializedSize > limits.maxStorageReadBytes)
-          throw new ResourceExhaustedError("storageReadBytes", limits.maxStorageReadBytes);
-        if (
-          descriptor.preparedSize !== descriptor.bytes.byteLength ||
-          descriptor.serializedSize !== descriptor.persistedBytes.byteLength
-        )
-          throw new Error("Codec returned inconsistent record size metadata");
-        reservation?.resize({
-          workingBytes:
-            descriptor.preparedSize +
-            descriptor.serializedSize +
-            codec.records.finalizationWorkingBytes(descriptor.bytes),
-        });
-        bindings.set(descriptor.bytes, { descriptor, ...(layout === undefined ? {} : { layout }) });
-        return descriptor.bytes;
-      } finally {
-        reservation?.release();
+      let layout: unknown;
+      if (codec.layouts) {
+        if (!layouts) throw new Error("Layout-dependent codec requires a storage layout manager");
+        layout = (await layouts.prepare(schema, previous, policy ?? "compact", signal, resources))
+          .layout;
       }
+      return (
+        await lifecycle.prepare(document, schema, layout, limits, resources, signal, encoding, 1)
+      ).bytes;
     },
     copyBytes(bytes) {
-      const copy = new Uint8Array(bytes),
-        binding = bindings.get(bytes);
-      if (binding) bindings.set(copy, binding);
-      return copy;
+      return lifecycle.copy(bytes);
     },
     logicalBytes(bytes) {
-      const binding = bindings.get(bytes);
       // Unbound byte writes come from the low-level key/value API, not document encoding.
-      return binding?.descriptor.logicalSize ?? bytes.byteLength;
+      return lifecycle.logicalSize(bytes);
     },
     assertConversionSupported() {
       if (codec.records.capabilities().rewrite.kind !== "reencode")
         throw new Error("Record conversion requires the segmented writer encoding");
     },
     decode(bytes, maxBytes = Infinity) {
-      const binding = bindings.get(bytes),
+      const binding = lifecycle.binding(bytes),
         reference: RecordReadRepresentation | undefined = binding
           ? {
               serializedSize: binding.descriptor.serializedSize,
@@ -105,15 +70,11 @@ export function createClassicRecords(
       return document;
     },
     planWrite(bytes, document) {
-      const binding = document ? bindings.get(bytes) : undefined;
+      const binding = document ? lifecycle.binding(bytes) : undefined;
       return {
         cacheKey: `${codec.formatIdentity}:${sha256(bytes)}`,
         // Metadata and low-level key/value writes are already encoded by their own boundary.
-        encode: () =>
-          new Uint8Array(
-            binding?.descriptor.persistedBytes ??
-              (document ? codec.records.finalize(bytes) : bytes),
-          ),
+        encode: () => new Uint8Array(lifecycle.persistedBytes(bytes, document)),
         reference: (data) =>
           binding
             ? references.objectKey(data, {
@@ -151,19 +112,18 @@ export function createClassicRecords(
         layout = await resolveLayout(representation, context);
       codec.records.verifyReference(representation ?? reference, bytes);
       const document = codec.records.decode(bytes, undefined, layout, undefined, representation);
-      if (representation)
-        bindings.set(bytes, {
-          descriptor: {
-            bytes,
-            persistedBytes: bytes,
-            preparedSize: bytes.byteLength,
-            serializedSize: representation.serializedSize,
-            logicalSize: codec.records.logicalSize(document, undefined, layout),
-            integrity: representation.integrity,
-            representation: representation.representation,
-          },
-          ...(layout === undefined ? {} : { layout }),
-        });
+      if (representation) {
+        const descriptor = {
+          bytes,
+          persistedBytes: bytes,
+          preparedSize: bytes.byteLength,
+          serializedSize: representation.serializedSize,
+          logicalSize: codec.records.logicalSize(document, undefined, layout),
+          integrity: representation.integrity,
+          representation: representation.representation,
+        };
+        lifecycle.bind(bytes, descriptor, layout);
+      }
     },
     referencedLayouts(reference) {
       const representation = references.recordRepresentation?.(reference);

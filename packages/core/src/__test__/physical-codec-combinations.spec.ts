@@ -10,6 +10,8 @@ import { compileLayout } from "../physical/codecs/binary/layout-format.js";
 import { encodePagePolicy } from "../physical/codecs/binary/policy-format.js";
 import { STORAGE_COST_PROFILES } from "../query/planner/optimizer-options.js";
 import { DEFAULT_RESOURCE_LIMITS } from "../resources/resource-manager.js";
+import { ResourceScope } from "../resources/resource-manager.js";
+import { sha256 } from "../integrity/integrity.js";
 import { definePhysicalCodecDriverSuite } from "./physical-codec-driver-conformance.js";
 import type { Snapshot } from "../commit/metadata-models.js";
 
@@ -524,6 +526,106 @@ it("uses authenticated storage ranges for SegmentedCodec with CPSE and APSE", as
       await db.close();
     }
   }
+});
+
+it("preserves prepared and persisted descriptors through both engines and skips opaque finalization", async () => {
+  let finalizations = 0,
+    preparations = 0;
+  class FramedJsonCodec extends JSONCodec {
+    public override readonly id = "framed-json-test-v1";
+    public override readonly records: PhysicalCodec["records"];
+    public constructor() {
+      super();
+      const base = new JSONCodec().records;
+      this.records = Object.freeze({
+        ...base,
+        encodeDetailed(...args: Parameters<typeof base.encodeDetailed>) {
+          preparations++;
+          const prepared = base.encodeDetailed(...args),
+            persistedBytes = Uint8Array.from([...prepared.bytes, 0x20]);
+          return {
+            ...prepared,
+            persistedBytes,
+            serializedSize: persistedBytes.byteLength,
+            integrity: { algorithm: "sha-256" as const, digest: sha256(persistedBytes) },
+          };
+        },
+        finalize() {
+          finalizations++;
+          throw new Error("descriptor-backed writes must use the finalized representation");
+        },
+      });
+    }
+  }
+
+  const schema = {
+    name: "lifecycle_items",
+    fields: { id: { type: "number" as const, primary: true }, value: { type: "string" as const } },
+    indexes: [],
+  };
+  for (const strategy of ["classic", "adaptive"] as const) {
+    for (const Codec of [JSONCodec, SegmentedCodec, BinaryCodec] as const) {
+      const storage = new MemoryStorageDriver(),
+        physical = createPhysicalStorage(
+          { physicalStorage: { strategy }, storage },
+          new ResourceScope({ workingBytes: 512 * 1024 * 1024 }),
+          Codec,
+        ).physical,
+        prepared = await physical.records.prepareDocument(
+          { id: 1, value: `${strategy}-${Codec.name}` },
+          schema,
+          undefined,
+          DEFAULT_RESOURCE_LIMITS,
+        ),
+        copied = physical.records.copyBytes(prepared),
+        write = physical.records.planWrite(copied, true),
+        persisted = write.encode(),
+        reference = write.reference(persisted);
+
+      await physical.records.verifyReference(reference, persisted, {
+        storage,
+      });
+      expect(physical.records.decode(persisted)).toEqual({
+        id: 1,
+        value: `${strategy}-${Codec.name}`,
+      });
+
+      const opaque = Uint8Array.of(0x01, 0x02, 0x03),
+        opaqueWrite = physical.records.planWrite(opaque, false);
+      expect(opaqueWrite.encode()).toEqual(opaque);
+    }
+  }
+
+  for (const strategy of ["classic", "adaptive"] as const) {
+    const storage = new MemoryStorageDriver(),
+      physical = createPhysicalStorage(
+        { physicalStorage: { strategy }, storage },
+        new ResourceScope({ workingBytes: 512 * 1024 * 1024 }),
+        FramedJsonCodec,
+      ).physical,
+      prepared = await physical.records.prepareDocument(
+        { id: 2, value: "distinct persisted representation" },
+        schema,
+        undefined,
+        DEFAULT_RESOURCE_LIMITS,
+      ),
+      copied = physical.records.copyBytes(prepared),
+      write = physical.records.planWrite(copied, true),
+      persisted = write.encode(),
+      reference = write.reference(persisted);
+
+    expect(persisted).not.toEqual(prepared);
+    await physical.records.verifyReference(reference, persisted, { storage });
+    expect(physical.records.decode(persisted)).toEqual({
+      id: 2,
+      value: "distinct persisted representation",
+    });
+    const opaque = Uint8Array.of(0x04, 0x05),
+      opaqueWrite = physical.records.planWrite(opaque, false);
+    expect(opaqueWrite.encode()).toEqual(opaque);
+  }
+  expect(preparations).toBe(2);
+  expect(finalizations).toBe(0);
 });
 
 it("uses a custom codec's serialized-field decode operation after one full verified read", async () => {
