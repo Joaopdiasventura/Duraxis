@@ -51,6 +51,15 @@ function payload(manifest: Manifest) {
     indexRoots: sorted(manifest.indexRoots),
     catalog: normalizedCatalog(manifest.catalog),
     ...(manifest.physicalCodecIdentity ? { codecIdentity: manifest.physicalCodecIdentity } : {}),
+    ...(manifest.physicalLayouts?.size
+      ? { physicalLayouts: sorted(manifest.physicalLayouts) }
+      : {}),
+    ...(manifest.physicalLineages?.size
+      ? { physicalLineages: sorted(manifest.physicalLineages) }
+      : {}),
+    ...(manifest.physicalMaintenance?.size
+      ? { physicalMaintenance: sorted(manifest.physicalMaintenance) }
+      : {}),
   };
 }
 
@@ -73,11 +82,32 @@ function decodeDataManifest(bytes: Uint8Array): Manifest {
   if (!isRecord(parsed)) throw new Error("Invalid Duraxis manifest");
 
   const fields = Object.keys(parsed).sort().join(",");
-
+  const allowedFields = new Set([
+    "catalog",
+    "checksum",
+    "codecIdentity",
+    "commitHead",
+    "format",
+    "identity",
+    "indexRoots",
+    "physicalLayouts",
+    "physicalLineages",
+    "physicalMaintenance",
+    "primaryRoot",
+    "transactionId",
+  ]);
   if (
-    fields !== "catalog,checksum,commitHead,format,identity,indexRoots,primaryRoot,transactionId" &&
-    fields !==
-      "catalog,checksum,codecIdentity,commitHead,format,identity,indexRoots,primaryRoot,transactionId"
+    ![
+      "catalog",
+      "checksum",
+      "commitHead",
+      "format",
+      "identity",
+      "indexRoots",
+      "primaryRoot",
+      "transactionId",
+    ].every((field) => Object.hasOwn(parsed, field)) ||
+    Object.keys(parsed).some((field) => !allowedFields.has(field))
   )
     throw new Error("Invalid Duraxis manifest layout");
 
@@ -115,6 +145,23 @@ function decodeDataManifest(bytes: Uint8Array): Manifest {
     catalog.set(name, normalizeCollection(schema));
   }
 
+  const stringMap = (field: string): Map<string, string> | undefined => {
+    const value = parsed[field];
+    if (value === undefined) return undefined;
+    if (!isRecord(value) || Object.values(value).some((entry) => typeof entry !== "string"))
+      throw new Error(`Invalid ${field} manifest metadata`);
+    return new Map(Object.entries(value) as [string, string][]);
+  };
+  const physicalMaintenance = parsed.physicalMaintenance;
+  if (
+    physicalMaintenance !== undefined &&
+    (!isRecord(physicalMaintenance) ||
+      Object.values(physicalMaintenance).some(
+        (entry) => typeof entry !== "number" || !Number.isSafeInteger(entry) || entry < 0,
+      ))
+  )
+    throw new Error("Invalid physical maintenance manifest metadata");
+
   const manifest: Manifest = {
     format: parsed.format,
     transactionId: parsed.transactionId,
@@ -124,6 +171,11 @@ function decodeDataManifest(bytes: Uint8Array): Manifest {
     catalog,
     ...(typeof parsed.codecIdentity === "string"
       ? { physicalCodecIdentity: parsed.codecIdentity }
+      : {}),
+    ...(stringMap("physicalLayouts") ? { physicalLayouts: stringMap("physicalLayouts") } : {}),
+    ...(stringMap("physicalLineages") ? { physicalLineages: stringMap("physicalLineages") } : {}),
+    ...(physicalMaintenance
+      ? { physicalMaintenance: new Map(Object.entries(physicalMaintenance) as [string, number][]) }
       : {}),
   };
 

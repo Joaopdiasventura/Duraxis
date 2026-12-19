@@ -2,6 +2,7 @@ import type { PersistedStatistics } from "../../../../query/statistics/statistic
 import { type CollectionDefinition } from "../../../../catalog/collection-schema-model.js";
 import { sha256 } from "../../../../integrity/integrity.js";
 import { restoreStatisticsEntries } from "../../../../query/statistics/persisted-statistics-validation.js";
+import { compactStatistics } from "../../shared/statistics.js";
 
 const record = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
@@ -10,15 +11,7 @@ export function encodeStatistics(statistics: readonly PersistedStatistics[]): Ui
   const payload = {
     identity: "duraxis.query-statistics",
     format: 1,
-    entries: statistics.map((s) => ({
-      ...s,
-      schemaSignature: sha256(Buffer.from(s.schemaSignature)),
-      indexes: s.indexes.map((i) => ({
-        ...i,
-        distinctPrefixesExact: i.distinctPrefixes.map(() => false),
-      })),
-      fields: s.fields.map((f) => ({ ...f, distinctValuesExact: false, valueCounts: [] })),
-    })),
+    entries: compactStatistics(statistics),
   };
 
   return Buffer.from(

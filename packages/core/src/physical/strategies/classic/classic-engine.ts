@@ -36,7 +36,7 @@ export function createClassicEngine(
         >,
         recreated: ReadonlySet<string> | undefined,
         signal: AbortSignal | undefined,
-        _generation: string,
+        generation: string,
         policies?: ReadonlyMap<string, "compact" | "grouped" | "selective">,
         resources?: ResourceScope,
       ) => {
@@ -59,7 +59,7 @@ export function createClassicEngine(
             );
           physicalLayouts.set(name, prepared.reference);
           if (!physicalLineages.has(name) || recreated?.has(name))
-            physicalLineages.set(name, previous.transactionId || "initial");
+            physicalLineages.set(name, generation || "initial");
         }
         return { physicalLayouts, physicalLineages };
       }

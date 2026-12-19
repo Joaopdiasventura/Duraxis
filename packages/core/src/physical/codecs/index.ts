@@ -5,6 +5,7 @@ export { BinaryCodec } from "./binary/binary-codec.js";
 export type {
   PhysicalCodec,
   PhysicalCodecConstructor,
+  PersistedIndexPolicy,
   RecordCodec,
   RecordCodecCapabilities,
   RecordEncodingDescriptor,
@@ -22,10 +23,29 @@ export type {
   AuthenticatedRangeDirectory,
   RecordStorageReadOperation,
   MetadataCodec,
+  MetadataFamilyCodec,
   MetadataFamily,
+  MetadataContext,
+  OutcomeMetadata,
   ReferenceCodec,
   LayoutCodec,
 } from "../contracts/physical-codec.js";
+export type {
+  AtomicControlHead,
+  CommitRecord,
+  IdempotencyLedger,
+  Manifest,
+  OwnershipLease,
+  OwnershipLock,
+  PhysicalMigrationProgress,
+} from "../../commit/metadata-models.js";
+export type {
+  PersistedStatistics,
+  PhysicalPageObservation,
+  PhysicalRecordObservation,
+  PhysicalStatisticsSnapshot,
+  StatisticsMetadata,
+} from "../../query/statistics/statistics.types.js";
 export type {
   BuiltInPhysicalCodec,
   PhysicalCodecSelection,

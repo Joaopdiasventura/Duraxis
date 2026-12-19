@@ -11,6 +11,7 @@ import { encodePagePolicy } from "../physical/codecs/binary/policy-format.js";
 import { STORAGE_COST_PROFILES } from "../query/planner/optimizer-options.js";
 import { DEFAULT_RESOURCE_LIMITS } from "../resources/resource-manager.js";
 import { definePhysicalCodecDriverSuite } from "./physical-codec-driver-conformance.js";
+import type { Snapshot } from "../commit/metadata-models.js";
 
 definePhysicalCodecDriverSuite("Memory", () => new MemoryStorageDriver());
 
@@ -251,14 +252,17 @@ it("rejects explicit codec and legacy recordFormat selections before any storage
 it("rejects the former CPSE Binary DBO1 composition before mutating it", async () => {
   const storage = new MemoryStorageDriver(),
     binary = new BinaryCodec(),
-    oldManifest = binary.metadata.encode("manifest", {
-      format: 1,
-      transactionId: "",
-      commitHead: null,
-      primaryRoot: null,
-      indexRoots: new Map(),
-      catalog: new Map(),
-    });
+    oldManifest = binary.metadata.manifests.encode(
+      {
+        format: 1,
+        transactionId: "",
+        commitHead: null,
+        primaryRoot: null,
+        indexRoots: new Map(),
+        catalog: new Map(),
+      },
+      { scope: "global" },
+    );
   expect(() => binary.records.decode(new TextEncoder().encode("DBO1"))).toThrow(
     /legacy experimental DBO1.*unsupported/i,
   );
@@ -325,23 +329,18 @@ it("rejects corrupted APSE codec identity before storage mutation", async () => 
   if (!original) throw new Error("Missing APSE control head fixture");
 
   const binary = new BinaryCodec(),
-    decoded: unknown = binary.metadata.decode("control-head", original.data);
-  if (!Array.isArray(decoded) || typeof decoded[0] !== "string")
-    throw new Error("Invalid binary metadata fixture");
-  const head = decoded[1];
-  if (!head || typeof head !== "object" || !("manifest" in head))
-    throw new Error("Invalid APSE control head fixture");
+    head = binary.metadata.controlHeads.decode(original.data, {
+      scope: "namespace",
+      namespace: "__duraxis/v1",
+    });
   const persistedManifest = head.manifest;
   if (!persistedManifest || typeof persistedManifest !== "object")
     throw new Error("Invalid APSE manifest fixture");
 
-  const corrupt = binary.metadata.encode("control-head", [
-    decoded[0],
-    {
-      ...head,
-      manifest: { ...persistedManifest, codecIdentity: "corrupted-v1" },
-    },
-  ]);
+  const corrupt = binary.metadata.controlHeads.encode(
+    { ...head, manifest: { ...persistedManifest, codecIdentity: "corrupted-v1" } },
+    { scope: "namespace", namespace: "__duraxis/v1" },
+  );
   storage.get = async (key, options) => {
     const value = await originalGet(key, options);
     return key === manifestKey && value ? { ...value, data: corrupt } : value;
@@ -384,19 +383,17 @@ it("reopens legacy APSE Binary manifests without a codec identity marker", async
     original = await originalGet(manifestKey);
   if (!original) throw new Error("Missing APSE control head fixture");
   const binary = new BinaryCodec(),
-    decoded: unknown = binary.metadata.decode("control-head", original.data);
-  if (!Array.isArray(decoded) || typeof decoded[0] !== "string")
-    throw new Error("Invalid binary metadata fixture");
-  const head = decoded[1];
-  if (!head || typeof head !== "object" || !("manifest" in head))
-    throw new Error("Invalid APSE control head fixture");
+    head = binary.metadata.controlHeads.decode(original.data, {
+      scope: "namespace",
+      namespace: "__duraxis/v1",
+    });
   const manifest = head.manifest;
   if (!manifest || typeof manifest !== "object") throw new Error("Invalid APSE manifest fixture");
-  const { codecIdentity: _ignored, ...legacyManifest } = manifest as Record<string, unknown>,
-    legacyBytes = binary.metadata.encode("control-head", [
-      decoded[0],
+  const { codecIdentity: _ignored, ...legacyManifest } = manifest,
+    legacyBytes = binary.metadata.controlHeads.encode(
       { ...head, manifest: legacyManifest },
-    ]);
+      { scope: "namespace", namespace: "__duraxis/v1" },
+    );
   storage.get = async (key, options) => {
     const value = await originalGet(key, options);
     return key === manifestKey && value ? { ...value, data: legacyBytes } : value;
@@ -414,6 +411,48 @@ it("reopens legacy APSE Binary manifests without a codec identity marker", async
     await reopened.close();
   }
 });
+
+it.for(["classic", "adaptive"] as const)(
+  "preserves and compares physical codec identity in %s transaction snapshots and rebases",
+  async (strategy) => {
+    const storage = new MemoryStorageDriver(),
+      database = new DuraxisDatabase({
+        storage,
+        physicalStorage: { strategy },
+        physicalCodec: BinaryCodec,
+      });
+    try {
+      await database.defineCollection({
+        name: "snapshot_identity",
+        fields: { id: { type: "number", primary: true } },
+        indexes: [],
+      });
+      let snapshot: Snapshot;
+      const captured = new Error("capture prepared snapshot");
+      await expect(
+        database.transaction(async (transaction) => {
+          snapshot = transaction.prepareForCommit().snapshot;
+          expect(snapshot.manifest.physicalCodecIdentity).toBe("binary-v1");
+          throw captured;
+        }),
+      ).rejects.toBe(captured);
+      await database.transaction(async (transaction) => {
+        await expect(
+          transaction.validateRebase(
+            {
+              ...snapshot!,
+              storageVersion: "same-generation-different-publication",
+              manifest: { ...snapshot!.manifest, physicalCodecIdentity: "other-format-v1" },
+            },
+            false,
+          ),
+        ).rejects.toThrow("Data generation reused with inconsistent snapshot");
+      });
+    } finally {
+      await database.close();
+    }
+  },
+);
 
 it("accepts a custom codec class directly through public database options", async () => {
   class CustomCodec extends JSONCodec {

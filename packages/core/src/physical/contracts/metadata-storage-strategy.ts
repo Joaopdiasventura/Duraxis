@@ -6,13 +6,14 @@ import type {
   OwnershipLock,
   OwnershipLease,
   DurableOutcome,
+  PhysicalMigrationProgress,
 } from "../../commit/metadata-models.js";
 import type { PersistedStatistics } from "../../query/statistics/statistics.types.js";
 import type { CollectionDefinition } from "../../catalog/collection-schema-model.js";
 
 export interface MetadataStorageStrategy {
-  encodeMigration(value: Readonly<Record<string, unknown>>): Uint8Array;
-  decodeMigration(bytes: Uint8Array): Record<string, unknown>;
+  encodeMigration(value: PhysicalMigrationProgress): Uint8Array;
+  decodeMigration(bytes: Uint8Array): PhysicalMigrationProgress;
   readonly maxManifestBytes: number;
   decodeIdempotency(bytes: Uint8Array): IdempotencyLedger;
   encodeIdempotency(value: IdempotencyLedger): Uint8Array;

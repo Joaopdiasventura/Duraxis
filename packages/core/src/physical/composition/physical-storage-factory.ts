@@ -89,11 +89,41 @@ function validateCodec(codec: PhysicalCodec): void {
     typeof codec.pages.decode !== "function" ||
     !Number.isSafeInteger(codec.pages.maxBytes) ||
     codec.pages.maxBytes < 1 ||
-    typeof codec.metadata.encode !== "function" ||
-    typeof codec.metadata.decode !== "function" ||
-    typeof codec.metadata.validate !== "function" ||
     !Number.isSafeInteger(codec.metadata.maxBytes) ||
     codec.metadata.maxBytes < 1 ||
+    !codec.metadata.outcomes ||
+    typeof codec.metadata.outcomes.encode !== "function" ||
+    typeof codec.metadata.outcomes.decode !== "function" ||
+    !codec.metadata.commits ||
+    typeof codec.metadata.commits.encode !== "function" ||
+    typeof codec.metadata.commits.decode !== "function" ||
+    !codec.metadata.sequences ||
+    typeof codec.metadata.sequences.encode !== "function" ||
+    typeof codec.metadata.sequences.decode !== "function" ||
+    !codec.metadata.idempotency ||
+    typeof codec.metadata.idempotency.encode !== "function" ||
+    typeof codec.metadata.idempotency.decode !== "function" ||
+    !codec.metadata.locks ||
+    typeof codec.metadata.locks.encode !== "function" ||
+    typeof codec.metadata.locks.decode !== "function" ||
+    !codec.metadata.leases ||
+    typeof codec.metadata.leases.encode !== "function" ||
+    typeof codec.metadata.leases.decode !== "function" ||
+    !codec.metadata.migrations ||
+    typeof codec.metadata.migrations.encode !== "function" ||
+    typeof codec.metadata.migrations.decode !== "function" ||
+    !codec.metadata.indexPolicies ||
+    typeof codec.metadata.indexPolicies.encode !== "function" ||
+    typeof codec.metadata.indexPolicies.decode !== "function" ||
+    !codec.metadata.statistics ||
+    typeof codec.metadata.statistics.encode !== "function" ||
+    typeof codec.metadata.statistics.decode !== "function" ||
+    !codec.metadata.manifests ||
+    typeof codec.metadata.manifests.encode !== "function" ||
+    typeof codec.metadata.manifests.decode !== "function" ||
+    !codec.metadata.controlHeads ||
+    typeof codec.metadata.controlHeads.encode !== "function" ||
+    typeof codec.metadata.controlHeads.decode !== "function" ||
     typeof codec.references.encode !== "function" ||
     typeof codec.references.decode !== "function" ||
     !codec.references.objectSuffix ||

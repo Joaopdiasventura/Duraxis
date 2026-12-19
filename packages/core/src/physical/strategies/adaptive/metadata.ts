@@ -19,9 +19,12 @@ import {
 } from "../../../catalog/collection-schema-model.js";
 import { restoreStatisticsEntries } from "../../../query/statistics/persisted-statistics-validation.js";
 import { storageNamespace } from "../../../security/storage-namespace.js";
-import type { PersistedStatistics } from "../../../query/statistics/statistics.types.js";
+import type {
+  PersistedStatistics,
+  PhysicalStatisticsSnapshot,
+} from "../../../query/statistics/statistics.types.js";
 import type { IndexPagePolicy } from "../../contracts/index-storage-strategy.js";
-import type { MetadataCodec, MetadataFamily } from "../../contracts/physical-codec.js";
+import type { MetadataCodec } from "../../contracts/physical-codec.js";
 import { sha256 } from "../../../integrity/integrity.js";
 
 function record(value: unknown): asserts value is Record<string, unknown> {
@@ -53,7 +56,10 @@ function validateIndexPolicy(value: { maxKeys: number; maxNodeBytes: number }): 
 export function createAdaptiveMetadata(
   namespace: string,
   references: PhysicalReferenceStrategy,
-  physical?: { snapshot(): unknown; restore(value: unknown): void },
+  physical?: {
+    snapshot(): PhysicalStatisticsSnapshot;
+    restore(value: PhysicalStatisticsSnapshot | null): void;
+  },
   options: {
     readonly requiresLayouts?: boolean;
     readonly codecIdentity?: string;
@@ -66,26 +72,6 @@ export function createAdaptiveMetadata(
   if (!Number.isSafeInteger(codec.maxBytes) || codec.maxBytes < 1)
     throw new TypeError("Physical metadata codec must declare a valid size limit");
   const metadataCodec = codec;
-
-  function encode(kind: MetadataFamily, value: unknown): Uint8Array {
-    return metadataCodec.encode(kind, [namespace, value]);
-  }
-
-  function decode(kind: MetadataFamily, bytes: Uint8Array): unknown {
-    let value: unknown;
-    try {
-      value = metadataCodec.decode(kind, bytes);
-    } catch (cause) {
-      throw new Error("Persisted metadata is incompatible with the selected physical codec", {
-        cause,
-      });
-    }
-
-    if (!Array.isArray(value) || value.length !== 2 || value[0] !== namespace)
-      throw new Error("Foreign APSE metadata namespace");
-
-    return value[1];
-  }
 
   function manifestData(manifest: Manifest): Record<string, unknown> {
     validateManifest(manifest, references);
@@ -322,12 +308,10 @@ export function createAdaptiveMetadata(
     decodeIndexPolicy(bytes: Uint8Array): IndexPagePolicy;
   } = {
     encodeMigration(value) {
-      return encode("migration", value);
+      return metadataCodec.migrations.encode(value, { scope: "namespace", namespace });
     },
     decodeMigration(bytes) {
-      const value = decode("migration", bytes);
-      record(value);
-      return value;
+      return metadataCodec.migrations.decode(bytes, { scope: "namespace", namespace });
     },
     maxManifestBytes: metadataCodec.maxBytes,
     encodeManifest(manifest) {
@@ -343,7 +327,9 @@ export function createAdaptiveMetadata(
       });
     },
     decodeManifest(bytes) {
-      return validateHead(decode("control-head", bytes)).manifest;
+      return validateHead(
+        metadataCodec.controlHeads.decode(bytes, { scope: "namespace", namespace }),
+      ).manifest;
     },
     manifestFromControlHead(head) {
       const value = validateHead({ ...head, engine: "adaptive", engineVersion: 1 });
@@ -352,10 +338,18 @@ export function createAdaptiveMetadata(
     encodeControlHead(head) {
       const value = { ...head, engine: "adaptive", engineVersion: 1 };
       validateHead(value);
-      return encode("control-head", value);
+      return metadataCodec.controlHeads.encode(value, { scope: "namespace", namespace });
     },
     decodeControlHead(bytes) {
-      return validateHead(decode("control-head", bytes)).head;
+      let value: AtomicControlHead;
+      try {
+        value = metadataCodec.controlHeads.decode(bytes, { scope: "namespace", namespace });
+      } catch (cause) {
+        throw new Error("Persisted metadata is incompatible with the selected physical codec", {
+          cause,
+        });
+      }
+      return validateHead(value).head;
     },
     encodeCommitRecord(value) {
       if (value.format !== 1) throw new Error("Invalid APSE commit format");
@@ -364,12 +358,13 @@ export function createAdaptiveMetadata(
 
       commit(tuple);
 
-      return encode("commit", tuple);
+      return metadataCodec.commits.encode(value, { scope: "namespace", namespace });
     },
     decodeCommitRecord(bytes, key) {
       if (bytes.length > 2048) throw new Error("APSE commit record too large");
 
-      const value = commit(decode("commit", bytes));
+      const value = metadataCodec.commits.decode(bytes, { scope: "namespace", namespace });
+      commit([value.transactionId, value.previous]);
 
       if (references.commitKey(value.transactionId, bytes) !== key)
         throw new Error("APSE commit identity mismatch");
@@ -377,11 +372,17 @@ export function createAdaptiveMetadata(
       return value;
     },
     encodeOwnership(value, lease) {
-      validateOwnership(value, lease);
-      return encode(lease ? "lease" : "lock", value);
+      if (lease) {
+        validateOwnership(value, true);
+        return metadataCodec.leases.encode(value, { scope: "namespace", namespace });
+      }
+      validateOwnership(value, false);
+      return metadataCodec.locks.encode(value, { scope: "namespace", namespace });
     },
     decodeOwnership(bytes, lease) {
-      const value = decode(lease ? "lease" : "lock", bytes);
+      const value = lease
+        ? metadataCodec.leases.decode(bytes, { scope: "namespace", namespace })
+        : metadataCodec.locks.decode(bytes, { scope: "namespace", namespace });
 
       validateOwnership(value, lease);
 
@@ -391,80 +392,53 @@ export function createAdaptiveMetadata(
       if (!TRANSACTION_ID.test(id) || (status !== "committed" && status !== "not_committed"))
         throw new Error("Invalid APSE outcome");
 
-      return encode("outcome", [id, status === "committed" ? 1 : 0]);
+      return metadataCodec.outcomes.encode({ id, status }, { scope: "namespace", namespace });
     },
     decodeOutcome(bytes, id) {
-      const value = decode("outcome", bytes);
-
-      if (
-        !Array.isArray(value) ||
-        value.length !== 2 ||
-        value[0] !== id ||
-        !TRANSACTION_ID.test(id) ||
-        (value[1] !== 0 && value[1] !== 1)
-      )
-        throw new Error("APSE outcome identity mismatch");
-
-      return value[1] ? "committed" : "not_committed";
+      if (!TRANSACTION_ID.test(id)) throw new Error("APSE outcome identity mismatch");
+      return metadataCodec.outcomes.decode(bytes, id, { scope: "namespace", namespace }).status;
     },
     encodeIdempotency(value) {
-      return encode("idempotency", idempotency(value));
+      return metadataCodec.idempotency.encode(idempotency(value), {
+        scope: "namespace",
+        namespace,
+      });
     },
     decodeIdempotency(bytes) {
-      return idempotency(decode("idempotency", bytes));
+      return idempotency(
+        metadataCodec.idempotency.decode(bytes, { scope: "namespace", namespace }),
+      );
     },
     encodeSequences(value) {
-      return encode("sequences", sequences(value));
+      return metadataCodec.sequences.encode(sequences(value), { scope: "namespace", namespace });
     },
     decodeSequences(bytes) {
-      return sequences(decode("sequences", bytes));
+      return sequences(metadataCodec.sequences.decode(bytes, { scope: "namespace", namespace }));
     },
     encodeIndexPolicy(value) {
       const policy = validateIndexPolicy(value);
 
-      return encode("index-policy", [policy.maxKeys, policy.maxNodeBytes]);
+      return metadataCodec.indexPolicies.encode(
+        { maxKeys: policy.maxKeys, maxNodeBytes: policy.maxNodeBytes },
+        { scope: "namespace", namespace },
+      );
     },
     decodeIndexPolicy(bytes) {
-      const value = decode("index-policy", bytes);
-
-      if (!Array.isArray(value) || value.length !== 2 || !number(value[0]) || !number(value[1]))
-        throw new Error("Invalid APSE index policy");
-
-      return validateIndexPolicy({ maxKeys: value[0], maxNodeBytes: value[1] });
+      return validateIndexPolicy(
+        metadataCodec.indexPolicies.decode(bytes, { scope: "namespace", namespace }),
+      );
     },
     encodeStatistics(value: readonly PersistedStatistics[]) {
       if (value.length > 1024) throw new Error("APSE statistics entry limit exceeded");
-
-      const entries = value.map((entry) => ({
-        ...Object.fromEntries(Object.entries(entry).filter(([, value]) => value !== undefined)),
-        schemaSignature: sha256(Buffer.from(entry.schemaSignature)),
-        indexes: entry.indexes.map((index) => ({
-          ...index,
-          distinctPrefixesExact: index.distinctPrefixes.map(() => false),
-        })),
-        fields: entry.fields.map((field) => ({
-          ...field,
-          distinctValuesExact: false,
-          valueCounts: [],
-        })),
-      }));
-
-      return encode("statistics", { entries, physical: physical?.snapshot() ?? null });
+      return metadataCodec.statistics.encode(
+        { entries: value, physical: physical?.snapshot() ?? null },
+        { scope: "namespace", namespace },
+      );
     },
     decodeStatistics(bytes, catalog) {
-      const payload = decode("statistics", bytes);
-
-      record(payload);
-      shape(payload, ["entries", "physical"]);
-
-      const entries = payload.entries;
-
-      if (!Array.isArray(entries) || entries.length > 1024)
-        throw new Error("Invalid APSE statistics entries");
-
+      const payload = metadataCodec.statistics.decode(bytes, { scope: "namespace", namespace });
       physical?.restore(payload.physical);
-
-      return restoreStatisticsEntries(entries, catalog);
+      return restoreStatisticsEntries(payload.entries, catalog);
     },
   };
 

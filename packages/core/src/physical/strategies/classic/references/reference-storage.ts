@@ -174,6 +174,9 @@ export function classicReferences(
         throw new Error("Foreign physical layout reference");
       return identity;
     },
+    validateAuxiliary(reference: string): void {
+      this.validateLayoutKey(reference);
+    },
     verifyAuxiliary(reference: string, bytes: Uint8Array): void {
       const identity = this.validateLayoutKey(reference);
       if (sha256(bytes) !== identity) throw new Error("Physical layout integrity check failed");

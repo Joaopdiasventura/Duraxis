@@ -7,8 +7,22 @@ import type {
   RecordCodec,
   RecordReadRepresentation,
   RecordEncodingRepresentation,
-  MetadataFamily,
+  MetadataContext,
+  OutcomeMetadata,
+  MetadataFamilyCodec,
+  PersistedIndexPolicy,
 } from "../../contracts/physical-codec.js";
+import type {
+  CommitRecord,
+  AtomicControlHead,
+  IdempotencyLedger,
+  Manifest,
+  OwnershipLock,
+  OwnershipLease,
+  PhysicalMigrationProgress,
+} from "../../../commit/metadata-models.js";
+import { TRANSACTION_ID } from "../../../commit/metadata-validation.js";
+import { validateOwnership } from "../../../concurrency/ownership-validation.js";
 import type { EntityLayout } from "./layout-format.js";
 import {
   compileLayout,
@@ -32,20 +46,13 @@ import {
   type ResourceLimits,
 } from "../../../resources/resource-manager.js";
 import { randomUUID } from "node:crypto";
-
-const metadataFamilies: Readonly<Record<MetadataFamily, string>> = Object.freeze({
-  migration: "DBX1",
-  manifest: "DBH1",
-  "control-head": "DBH1",
-  commit: "DBC1",
-  outcome: "DBO1",
-  idempotency: "DBI1",
-  sequences: "DBQ1",
-  "index-policy": "DBT1",
-  statistics: "DBS1",
-  lock: "DBL1",
-  lease: "DBE1",
-});
+import type { StatisticsMetadata } from "../../../query/statistics/statistics.types.js";
+import {
+  compactStatistics,
+  compactStatisticsEntries,
+  validatePhysicalStatistics,
+} from "../shared/statistics.js";
+import { decodeManifestSemantic } from "../shared/manifest.js";
 
 function asLayout(layout: unknown, schema?: CollectionDefinition): EntityLayout {
   if (layout && typeof layout === "object" && "entity" in layout) return layout as EntityLayout;
@@ -172,59 +179,254 @@ export class BinaryCodec implements PhysicalCodec {
   public readonly pages = adaptivePages;
   public readonly metadata = Object.freeze({
     maxBytes: MAX_BINARY_BYTES,
-    encode(kind: MetadataFamily, value: unknown) {
-      if (kind === "manifest") {
-        const manifest = value as {
-          format: 1;
-          transactionId: string;
-          commitHead: string | null;
-          primaryRoot: string | null;
-          indexRoots: ReadonlyMap<string, string | null>;
-          catalog: ReadonlyMap<string, unknown>;
-          physicalCodecIdentity?: string;
+    outcomes: Object.freeze({
+      encode(value: OutcomeMetadata, context: MetadataContext) {
+        if (!value.id || (value.status !== "committed" && value.status !== "not_committed"))
+          throw new Error("Invalid transaction outcome metadata");
+        const payload =
+          context.scope === "namespace"
+            ? [context.namespace, [value.id, value.status === "committed" ? 1 : 0]]
+            : [value.id, value.status];
+        return frame("DBO1", encodeValue(metadataValue(payload)));
+      },
+      decode(bytes: Uint8Array, expectedIdentity: string, context: MetadataContext) {
+        const payload = decodeValue(unframe("DBO1", bytes));
+        const tuple =
+          context.scope === "namespace"
+            ? Array.isArray(payload) && payload[0] === context.namespace
+              ? payload[1]
+              : undefined
+            : payload;
+        const expectedStatus = (status: unknown): boolean =>
+          context.scope === "namespace"
+            ? status === 1 || status === 0
+            : status === "committed" || status === "not_committed";
+        if (
+          !Array.isArray(tuple) ||
+          tuple.length !== 2 ||
+          tuple[0] !== expectedIdentity ||
+          !expectedStatus(tuple[1])
+        )
+          throw new Error("Transaction outcome identity mismatch");
+        return {
+          id: expectedIdentity,
+          status:
+            context.scope === "namespace"
+              ? tuple[1] === 1
+                ? "committed"
+                : "not_committed"
+              : tuple[1],
         };
-        const persisted = {
-          identity: "duraxis.stable.manifest",
-          format: manifest.format,
-          transactionId: manifest.transactionId,
-          commitHead: manifest.commitHead,
-          primaryRoot: manifest.primaryRoot,
-          indexRoots: Object.fromEntries(
-            [...manifest.indexRoots].sort(([a], [b]) => a.localeCompare(b)),
-          ),
-          catalog: Object.fromEntries([...manifest.catalog].sort(([a], [b]) => a.localeCompare(b))),
-          ...(manifest.physicalCodecIdentity
-            ? { codecIdentity: manifest.physicalCodecIdentity }
-            : {}),
-        };
-        const head = {
-          identity: "duraxis.stable.control",
-          format: 1,
-          controlRevision: randomUUID(),
-          dataGeneration: manifest.transactionId || "initial",
-          manifest: persisted,
-          lockRoot: null,
-          leaseRoot: null,
-          fencingSequence: "0",
-          outcomeRoot: null,
-        };
-        return frame("DBH1", encodeValue(metadataValue(head)));
-      }
-      const family = metadataFamilies[kind];
-      return frame(family as Parameters<typeof frame>[0], encodeValue(metadataValue(value)));
-    },
-    decode(kind: MetadataFamily, bytes: Uint8Array) {
-      const family = metadataFamilies[kind];
-      const value = decodeValue(unframe(family as Parameters<typeof unframe>[0], bytes));
-      if (kind === "manifest") {
-        const head = value as { manifest?: Record<string, unknown> };
-        return head.manifest;
-      }
-      return value;
-    },
-    validate(kind: MetadataFamily, bytes: Uint8Array) {
-      this.decode(kind, bytes);
-    },
+      },
+    }),
+    commits: Object.freeze<MetadataFamilyCodec<CommitRecord>>({
+      encode(value, context) {
+        const payload =
+          context.scope === "namespace"
+            ? [context.namespace, [value.transactionId, value.previous]]
+            : value;
+        return frame("DBC1", encodeValue(metadataValue(payload)));
+      },
+      decode(bytes, context) {
+        const payload = decodeValue(unframe("DBC1", bytes));
+        if (context.scope === "global") {
+          if (
+            !payload ||
+            typeof payload !== "object" ||
+            (payload as CommitRecord).format !== 1 ||
+            typeof (payload as CommitRecord).transactionId !== "string" ||
+            ((payload as CommitRecord).previous !== null &&
+              typeof (payload as CommitRecord).previous !== "string")
+          )
+            throw new Error("Invalid commit metadata");
+          return payload as CommitRecord;
+        }
+        const tuple =
+          Array.isArray(payload) && payload[0] === context.namespace ? payload[1] : undefined;
+        if (
+          !Array.isArray(tuple) ||
+          tuple.length !== 2 ||
+          typeof tuple[0] !== "string" ||
+          (tuple[1] !== null && typeof tuple[1] !== "string")
+        )
+          throw new Error("Invalid namespaced commit metadata");
+        return { format: 1, transactionId: tuple[0], previous: tuple[1] };
+      },
+    }),
+    sequences: Object.freeze<MetadataFamilyCodec<Readonly<Record<string, number>>>>({
+      encode(value, context) {
+        validateSequenceMetadata(value);
+        const payload = context.scope === "namespace" ? [context.namespace, value] : value;
+        return frame("DBQ1", encodeValue(metadataValue(payload)));
+      },
+      decode(bytes, context) {
+        let value = decodeValue(unframe("DBQ1", bytes));
+        if (context.scope === "namespace") {
+          if (!Array.isArray(value) || value.length !== 2 || value[0] !== context.namespace)
+            throw new Error("Foreign namespaced sequences metadata");
+          value = value[1];
+        }
+        validateSequenceMetadata(value);
+        return value;
+      },
+    }),
+    idempotency: Object.freeze<MetadataFamilyCodec<IdempotencyLedger>>({
+      encode(value, context) {
+        validateIdempotencyMetadata(value);
+        const payload = context.scope === "namespace" ? [context.namespace, value] : value;
+        return frame("DBI1", encodeValue(metadataValue(payload)));
+      },
+      decode(bytes, context) {
+        let value = decodeValue(unframe("DBI1", bytes));
+        if (context.scope === "namespace") {
+          if (!Array.isArray(value) || value.length !== 2 || value[0] !== context.namespace)
+            throw new Error("Foreign namespaced idempotency metadata");
+          value = value[1];
+        }
+        validateIdempotencyMetadata(value);
+        return value;
+      },
+    }),
+    locks: Object.freeze<MetadataFamilyCodec<OwnershipLock>>({
+      encode(value, context) {
+        validateLockMetadata(value);
+        const payload = context.scope === "namespace" ? [context.namespace, value] : value;
+        return frame("DBL1", encodeValue(metadataValue(payload)));
+      },
+      decode(bytes, context) {
+        let value = decodeValue(unframe("DBL1", bytes));
+        if (context.scope === "namespace") {
+          if (!Array.isArray(value) || value.length !== 2 || value[0] !== context.namespace)
+            throw new Error("Foreign namespaced lock metadata");
+          value = value[1];
+        }
+        validateLockMetadata(value);
+        return { ownerId: value.ownerId, fencingToken: value.fencingToken };
+      },
+    }),
+    leases: Object.freeze<MetadataFamilyCodec<OwnershipLease>>({
+      encode(value, context) {
+        validateOwnership(value, true);
+        const payload = context.scope === "namespace" ? [context.namespace, value] : value;
+        return frame("DBE1", encodeValue(metadataValue(payload)));
+      },
+      decode(bytes, context) {
+        let value = decodeValue(unframe("DBE1", bytes));
+        if (context.scope === "namespace") {
+          if (!Array.isArray(value) || value.length !== 2 || value[0] !== context.namespace)
+            throw new Error("Foreign namespaced lease metadata");
+          value = value[1];
+        }
+        validateOwnership(value, true);
+        return value;
+      },
+    }),
+    migrations: Object.freeze<MetadataFamilyCodec<PhysicalMigrationProgress>>({
+      encode(value, context) {
+        validateMigrationMetadata(value);
+        const payload = context.scope === "namespace" ? [context.namespace, value] : value;
+        return frame("DBX1", encodeValue(metadataValue(payload)));
+      },
+      decode(bytes, context) {
+        let value = decodeValue(unframe("DBX1", bytes));
+        if (context.scope === "namespace") {
+          if (!Array.isArray(value) || value.length !== 2 || value[0] !== context.namespace)
+            throw new Error("Foreign namespaced physical migration progress");
+          value = value[1];
+        }
+        validateMigrationMetadata(value);
+        return value;
+      },
+    }),
+    indexPolicies: Object.freeze<MetadataFamilyCodec<PersistedIndexPolicy>>({
+      encode(value, context) {
+        validateIndexPolicyMetadata(value);
+        const policy = [value.maxKeys, value.maxNodeBytes],
+          payload = context.scope === "namespace" ? [context.namespace, policy] : policy;
+        return frame("DBT1", encodeValue(metadataValue(payload)));
+      },
+      decode(bytes, context) {
+        let value = decodeValue(unframe("DBT1", bytes));
+        if (context.scope === "namespace") {
+          if (!Array.isArray(value) || value.length !== 2 || value[0] !== context.namespace)
+            throw new Error("Foreign namespaced index policy metadata");
+          value = value[1];
+        }
+        if (!Array.isArray(value) || value.length !== 2)
+          throw new Error("Invalid index policy metadata");
+        const policy = { maxKeys: value[0], maxNodeBytes: value[1] };
+        validateIndexPolicyMetadata(policy);
+        return policy;
+      },
+    }),
+    statistics: Object.freeze<MetadataFamilyCodec<StatisticsMetadata>>({
+      encode(value, context) {
+        if (!Array.isArray(value.entries) || value.entries.length > 1024)
+          throw new Error("Invalid statistics metadata");
+        if (value.physical !== null) validatePhysicalStatistics(value.physical);
+        if (context.scope === "global" && value.physical !== null)
+          throw new Error("Global statistics cannot contain physical state");
+        const contents =
+            context.scope === "global"
+              ? compactStatistics(value.entries)
+              : [
+                  context.namespace,
+                  { entries: compactStatistics(value.entries), physical: value.physical },
+                ],
+          payload = metadataValue(contents);
+        return frame("DBS1", encodeValue(payload));
+      },
+      decode(bytes, context) {
+        let value = decodeValue(unframe("DBS1", bytes));
+        if (context.scope === "global")
+          return { entries: compactStatisticsEntries(value), physical: null };
+        if (!Array.isArray(value) || value.length !== 2 || value[0] !== context.namespace)
+          throw new Error("Foreign namespaced statistics metadata");
+        const payload = value[1];
+        if (
+          !payload ||
+          typeof payload !== "object" ||
+          Array.isArray(payload) ||
+          !Array.isArray((payload as { entries?: unknown }).entries) ||
+          (payload as { entries: unknown[] }).entries.length > 1024 ||
+          !Object.hasOwn(payload, "physical")
+        )
+          throw new Error("Invalid namespaced statistics metadata");
+        const entries = compactStatisticsEntries((payload as { entries: unknown[] }).entries),
+          physical = (payload as { physical: unknown }).physical;
+        if (physical !== null) validatePhysicalStatistics(physical);
+        return { entries, physical };
+      },
+    }),
+    manifests: Object.freeze<MetadataFamilyCodec<Manifest>>({
+      encode(value, context) {
+        if (context.scope !== "global")
+          throw new Error("Manifests are persisted in the global scope");
+        return encodeBinaryManifest(value);
+      },
+      decode(bytes, context) {
+        if (context.scope !== "global")
+          throw new Error("Manifests are persisted in the global scope");
+        return decodeManifestSemantic(decodeBinaryManifest(bytes));
+      },
+    }),
+    controlHeads: Object.freeze<MetadataFamilyCodec<AtomicControlHead>>({
+      encode(value, context) {
+        validateControlHeadMetadata(value);
+        const payload = context.scope === "namespace" ? [context.namespace, value] : value;
+        return frame("DBH1", encodeValue(metadataValue(payload)));
+      },
+      decode(bytes, context) {
+        let value = decodeValue(unframe("DBH1", bytes));
+        if (context.scope === "namespace") {
+          if (!Array.isArray(value) || value.length !== 2 || value[0] !== context.namespace)
+            throw new Error("Foreign namespaced control head metadata");
+          value = value[1];
+        }
+        validateControlHeadMetadata(value);
+        return value;
+      },
+    }),
   });
   public readonly references = Object.freeze({
     encode(value: string, context?: { readonly prefix?: string }) {
@@ -458,6 +660,47 @@ export class BinaryCodec implements PhysicalCodec {
   });
 }
 
+function encodeBinaryManifest(manifest: Manifest): Uint8Array {
+  const persisted = {
+    identity: "duraxis.stable.manifest",
+    format: manifest.format,
+    transactionId: manifest.transactionId,
+    commitHead: manifest.commitHead,
+    primaryRoot: manifest.primaryRoot,
+    indexRoots: Object.fromEntries([...manifest.indexRoots].sort(([a], [b]) => a.localeCompare(b))),
+    catalog: Object.fromEntries([...manifest.catalog].sort(([a], [b]) => a.localeCompare(b))),
+    ...(manifest.physicalCodecIdentity ? { codecIdentity: manifest.physicalCodecIdentity } : {}),
+    ...(manifest.physicalLayouts?.size
+      ? { physicalLayouts: Object.fromEntries(manifest.physicalLayouts) }
+      : {}),
+    ...(manifest.physicalLineages?.size
+      ? { physicalLineages: Object.fromEntries(manifest.physicalLineages) }
+      : {}),
+    ...(manifest.physicalMaintenance?.size
+      ? { physicalMaintenance: Object.fromEntries(manifest.physicalMaintenance) }
+      : {}),
+  };
+  const head = {
+    identity: "duraxis.stable.control",
+    format: 1,
+    controlRevision: randomUUID(),
+    dataGeneration: manifest.transactionId || "initial",
+    manifest: persisted,
+    lockRoot: null,
+    leaseRoot: null,
+    fencingSequence: "0",
+    outcomeRoot: null,
+  };
+  return frame("DBH1", encodeValue(metadataValue(head)));
+}
+
+function decodeBinaryManifest(bytes: Uint8Array): unknown {
+  const value = decodeValue(unframe("DBH1", bytes));
+  if (!value || typeof value !== "object" || !Object.hasOwn(value, "manifest"))
+    throw new Error("Invalid binary manifest metadata");
+  return (value as { manifest: unknown }).manifest;
+}
+
 function metadataValue(value: unknown): unknown {
   if (value instanceof Map)
     return Object.fromEntries([...value].map(([key, entry]) => [key, metadataValue(entry)]));
@@ -468,4 +711,116 @@ function metadataValue(value: unknown): unknown {
       .filter(([, entry]) => entry !== undefined)
       .map(([key, entry]) => [key, metadataValue(entry)]),
   );
+}
+
+function validateSequenceMetadata(
+  value: unknown,
+): asserts value is Readonly<Record<string, number>> {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.values(value).some(
+      (counter) => typeof counter !== "number" || !Number.isSafeInteger(counter) || counter < 0,
+    )
+  )
+    throw new Error("Invalid sequences metadata");
+}
+
+function validateIdempotencyMetadata(value: unknown): asserts value is IdempotencyLedger {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("Invalid idempotency metadata");
+  for (const entry of Object.values(value)) {
+    if (
+      !entry ||
+      typeof entry !== "object" ||
+      !TRANSACTION_ID.test(entry.id) ||
+      !Number.isSafeInteger(entry.expires) ||
+      entry.expires < 0
+    )
+      throw new Error("Invalid idempotency metadata");
+  }
+}
+
+function validateLockMetadata(value: unknown): asserts value is OwnershipLock {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    typeof (value as OwnershipLock).ownerId !== "string" ||
+    !TRANSACTION_ID.test((value as OwnershipLock).ownerId) ||
+    typeof (value as OwnershipLock).fencingToken !== "string" ||
+    !/^[1-9][0-9]*$/.test((value as OwnershipLock).fencingToken)
+  )
+    throw new Error("Invalid lock metadata");
+}
+
+function validateMigrationMetadata(value: unknown): asserts value is PhysicalMigrationProgress {
+  const phases = new Set([
+    "copy",
+    "raw",
+    "administration",
+    "verify-source",
+    "verify-target",
+    "ready",
+    "cutover",
+  ]);
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    typeof (value as PhysicalMigrationProgress).source !== "string" ||
+    typeof (value as PhysicalMigrationProgress).sourceGeneration !== "string" ||
+    typeof (value as PhysicalMigrationProgress).schemas !== "string" ||
+    typeof (value as PhysicalMigrationProgress).targetEngine !== "string" ||
+    !phases.has((value as PhysicalMigrationProgress).phase) ||
+    !Number.isSafeInteger((value as PhysicalMigrationProgress).position) ||
+    (value as PhysicalMigrationProgress).position < 0 ||
+    ((value as PhysicalMigrationProgress).cursor !== null &&
+      typeof (value as PhysicalMigrationProgress).cursor !== "string") ||
+    !Number.isSafeInteger((value as PhysicalMigrationProgress).records) ||
+    (value as PhysicalMigrationProgress).records < 0 ||
+    typeof (value as PhysicalMigrationProgress).destinationGeneration !== "string"
+  )
+    throw new Error("Invalid physical migration progress");
+}
+
+function validateIndexPolicyMetadata(
+  value: Pick<
+    import("../../contracts/physical-codec.js").IndexPagePolicy,
+    "maxKeys" | "maxNodeBytes"
+  >,
+): void {
+  if (
+    !Number.isSafeInteger(value.maxKeys) ||
+    value.maxKeys < 3 ||
+    value.maxKeys > 4096 ||
+    !Number.isSafeInteger(value.maxNodeBytes) ||
+    value.maxNodeBytes < 256 ||
+    value.maxNodeBytes > 1024 * 1024
+  )
+    throw new Error("Invalid index policy metadata");
+}
+
+function validateControlHeadMetadata(value: unknown): asserts value is AtomicControlHead {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    (value as AtomicControlHead).format !== 1 ||
+    typeof (value as AtomicControlHead).controlRevision !== "string" ||
+    typeof (value as AtomicControlHead).dataGeneration !== "string" ||
+    !(
+      (value as AtomicControlHead).manifest &&
+      typeof (value as AtomicControlHead).manifest === "object"
+    ) ||
+    ((value as AtomicControlHead).lockRoot !== null &&
+      typeof (value as AtomicControlHead).lockRoot !== "string") ||
+    ((value as AtomicControlHead).leaseRoot !== null &&
+      typeof (value as AtomicControlHead).leaseRoot !== "string") ||
+    typeof (value as AtomicControlHead).fencingSequence !== "string" ||
+    ((value as AtomicControlHead).outcomeRoot !== null &&
+      typeof (value as AtomicControlHead).outcomeRoot !== "string")
+  )
+    throw new Error("Invalid control head metadata");
 }

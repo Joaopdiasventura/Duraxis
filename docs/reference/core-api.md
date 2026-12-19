@@ -960,8 +960,6 @@ export interface DuraxisDatabaseOptions {
 }
 ```
 
-Built-in codecs are selected with `physicalCodec: "json" | "segmented" | "binary"`. Custom codec constructors and all codec contracts are exported from `@duraxis/core/codecs`.
-
 ## duraxisDriverContext
 
 Engine/extension or supporting type. [Declaration](../../packages/core/src/config.ts).

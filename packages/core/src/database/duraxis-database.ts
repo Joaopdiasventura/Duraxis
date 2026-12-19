@@ -46,7 +46,12 @@ import { StorageError, type StorageDriver } from "@duraxis/storage";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import type { QueryPredicate } from "../query/model/query.js";
 
-import { emptyManifest, type Manifest, type Snapshot } from "../commit/metadata-models.js";
+import {
+  emptyManifest,
+  type Manifest,
+  type PhysicalMigrationProgress,
+  type Snapshot,
+} from "../commit/metadata-models.js";
 
 import { CommitCoordinator } from "../commit/commit-coordinator.js";
 import {
@@ -1940,7 +1945,7 @@ export class DuraxisDatabase {
         const result = await destination.executeTransaction(
           async (tx) => {
             const stored = await tx.getMetadata(progressKey);
-            let progress: Record<string, unknown>;
+            let progress: PhysicalMigrationProgress;
             if (stored) {
               progress = destination.keys.physical.metadata.decodeMigration(stored);
               if (

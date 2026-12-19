@@ -2772,6 +2772,7 @@
     "docs/queries/join-specification.md": "technical-specification",
     "docs/transactions/distributed-specification.md": "technical-specification",
     "docs/architecture/cpse-implementation.md": "technical-specification",
+    "docs/architecture/physical-codec-refactoring-progress.md": "contributor-reference",
     "docs/architecture/physical-storage-strategies.md": "architectural-decision",
     "docs/architecture/apse/README.md": "technical-specification",
     "docs/architecture/apse/formats.md": "technical-specification",

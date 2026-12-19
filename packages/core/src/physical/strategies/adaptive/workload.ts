@@ -1,4 +1,5 @@
 import type { ResourceScope } from "../../../resources/resource-manager.js";
+import type { PhysicalStatisticsSnapshot } from "../../../query/statistics/statistics.types.js";
 
 export interface PhysicalObservations {
   samples: number;
@@ -110,10 +111,10 @@ export class PhysicalWorkloads {
     return { ...initial(), ...this.entries.get(name) };
   }
 
-  public snapshot() {
+  public snapshot(): PhysicalStatisticsSnapshot["indexes"] {
     return {
       identity: this.identity,
-      entries: [...this.entries].map(([name, value]) => [name, { ...value }]),
+      entries: [...this.entries].map(([name, value]) => [name, { ...value }] as const),
     };
   }
 

@@ -5,6 +5,17 @@ import type {
 import type { BPlusTreeNode, EncodedKey, EncodedValue } from "../../indexes/bptree/bptree-node.js";
 import type { ResourceLimits } from "../../resources/resource-manager.js";
 import type { StorageRangeObject } from "@duraxis/storage";
+import type { StatisticsMetadata } from "../../query/statistics/statistics.types.js";
+import type {
+  CommitRecord,
+  AtomicControlHead,
+  DurableOutcome,
+  IdempotencyLedger,
+  Manifest,
+  OwnershipLock,
+  OwnershipLease,
+  PhysicalMigrationProgress,
+} from "../../commit/metadata-models.js";
 
 export interface IndexPageCodec {
   readonly maxBytes: number;
@@ -32,6 +43,11 @@ export interface IndexPagePolicy {
   readonly leafBytes?: number;
   readonly internalBytes?: number;
   readonly targetOccupancy?: number;
+  readonly maxKeys: number;
+  readonly maxNodeBytes: number;
+}
+
+export interface PersistedIndexPolicy {
   readonly maxKeys: number;
   readonly maxNodeBytes: number;
 }
@@ -211,10 +227,37 @@ export interface CommitReferenceDescriptor {
 
 export interface MetadataCodec {
   readonly maxBytes: number;
-  encode(kind: MetadataFamily, value: unknown): Uint8Array;
-  decode(kind: MetadataFamily, bytes: Uint8Array): unknown;
-  validate(kind: MetadataFamily, bytes: Uint8Array): void;
+  readonly outcomes: OutcomeMetadataCodec;
+  readonly commits: MetadataFamilyCodec<CommitRecord>;
+  readonly sequences: MetadataFamilyCodec<Readonly<Record<string, number>>>;
+  readonly idempotency: MetadataFamilyCodec<IdempotencyLedger>;
+  readonly locks: MetadataFamilyCodec<OwnershipLock>;
+  readonly leases: MetadataFamilyCodec<OwnershipLease>;
+  readonly migrations: MetadataFamilyCodec<PhysicalMigrationProgress>;
+  readonly indexPolicies: MetadataFamilyCodec<PersistedIndexPolicy>;
+  readonly statistics: MetadataFamilyCodec<StatisticsMetadata>;
+  readonly manifests: MetadataFamilyCodec<Manifest>;
+  readonly controlHeads: MetadataFamilyCodec<AtomicControlHead>;
 }
+
+export interface MetadataFamilyCodec<T> {
+  encode(value: T, context: MetadataContext): Uint8Array;
+  decode(bytes: Uint8Array, context: MetadataContext): T;
+}
+
+export interface OutcomeMetadataCodec {
+  encode(value: OutcomeMetadata, context: MetadataContext): Uint8Array;
+  decode(bytes: Uint8Array, expectedIdentity: string, context: MetadataContext): OutcomeMetadata;
+}
+
+export interface OutcomeMetadata {
+  readonly id: string;
+  readonly status: Exclude<DurableOutcome, "unknown">;
+}
+
+/** Namespace binding is explicit and independent of the selected engine. */
+export type MetadataContext =
+  { readonly scope: "global" } | { readonly scope: "namespace"; readonly namespace: string };
 
 export type MetadataFamily =
   | "manifest"

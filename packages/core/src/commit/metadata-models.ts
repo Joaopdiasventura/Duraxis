@@ -64,4 +64,17 @@ export interface OwnershipLease extends OwnershipLock {
   readonly state: "active" | "revoked";
 }
 
+export interface PhysicalMigrationProgress {
+  source: string;
+  sourceGeneration: string;
+  schemas: string;
+  targetEngine: string;
+  phase:
+    "copy" | "raw" | "administration" | "verify-source" | "verify-target" | "ready" | "cutover";
+  position: number;
+  cursor: string | null;
+  records: number;
+  destinationGeneration: string;
+}
+
 export type DurableOutcome = "committed" | "not_committed" | "unknown";

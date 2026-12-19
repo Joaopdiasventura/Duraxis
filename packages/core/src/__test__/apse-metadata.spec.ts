@@ -43,7 +43,17 @@ it("pins deterministic wire digests for all Core binary metadata families and ro
     DBQ: metadata.encodeSequences({ "items/id": 42 }),
     DBT: metadata.encodeIndexPolicy({ maxKeys: 64, maxNodeBytes: 4096 }),
     DBS: metadata.encodeStatistics([]),
-    DBX: metadata.encodeMigration({ phase: "copy", source: "source", records: 0 }),
+    DBX: metadata.encodeMigration({
+      source: "source-db",
+      sourceGeneration: "generation-1",
+      schemas: "a".repeat(64),
+      targetEngine: "classic",
+      phase: "copy",
+      position: 0,
+      cursor: null,
+      records: 0,
+      destinationGeneration: "generation-2",
+    }),
     rootPolicy: encodePagePolicy({
       maxKeys: 64,
       maxNodeBytes: 4096,
@@ -98,8 +108,8 @@ it("pins deterministic wire digests for all Core binary metadata families and ro
         "sha256": "a84d5b6bd626b6a4c4b00cfcc3e220ee90ecedf47373fea68dfbe9b9d454b7b4",
       },
       "DBX": {
-        "bytes": 108,
-        "sha256": "7d25d1a1617de2b6d66577f1610881f61fd1f1fe9489b407f091e9e5d8d803d3",
+        "bytes": 310,
+        "sha256": "1a4076192bcebe1992c88fd36c07b69af1ff5946b21faacac69dd6637583ddb1",
       },
       "rootPolicy": {
         "bytes": 20,

@@ -14,46 +14,14 @@ import {
 } from "../../../../commit/metadata-validation.js";
 import { validateOwnership } from "../../../../concurrency/ownership-validation.js";
 import { restoreStatisticsEntries } from "../../../../query/statistics/persisted-statistics-validation.js";
-import {
-  normalizeCollection,
-  type CollectionDefinition,
-} from "../../../../catalog/collection-schema-model.js";
 import type { PersistedStatistics } from "../../../../query/statistics/statistics.types.js";
 import type { MetadataCodec } from "../../../contracts/physical-codec.js";
 import type { MetadataStorageStrategy } from "../../../contracts/metadata-storage-strategy.js";
 import type { PhysicalReferenceStrategy } from "../../../contracts/physical-reference-strategy.js";
+import { decodeManifestSemantic } from "../../../codecs/shared/manifest.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
-
-function object(value: unknown, name: string): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new Error(`Invalid ${name}`);
-  return value as Record<string, unknown>;
-}
-
-function manifest(value: unknown): Manifest {
-  const data = object(value, "manifest");
-  if (data.catalog instanceof Map && data.indexRoots instanceof Map) return value as Manifest;
-  const catalog = object(data.catalog, "manifest catalog"),
-    indexRoots = object(data.indexRoots, "manifest index roots");
-  return {
-    format: data.format as 1,
-    transactionId: data.transactionId as string,
-    commitHead: data.commitHead as string | null,
-    primaryRoot: data.primaryRoot as string | null,
-    indexRoots: new Map(Object.entries(indexRoots) as [string, string | null][]),
-    catalog: new Map(
-      Object.entries(catalog).map(([name, schema]) => [
-        name,
-        normalizeCollection(schema as CollectionDefinition),
-      ]),
-    ),
-    ...(typeof (data.physicalCodecIdentity ?? data.codecIdentity) === "string"
-      ? { physicalCodecIdentity: (data.physicalCodecIdentity ?? data.codecIdentity) as string }
-      : {}),
-  };
-}
 
 export function createClassicMetadata(
   references: PhysicalReferenceStrategy,
@@ -84,7 +52,7 @@ export function createClassicMetadata(
   }
 
   function decodeCommit(bytes: Uint8Array): CommitRecord {
-    const value = object(codec.decode("commit", bytes), "commit record") as unknown as CommitRecord;
+    const value = codec.commits.decode(bytes, { scope: "global" });
     if (
       value.format !== 1 ||
       typeof value.transactionId !== "string" ||
@@ -98,40 +66,46 @@ export function createClassicMetadata(
 
   return Object.freeze<MetadataStorageStrategy>({
     encodeMigration(value) {
-      return codec.encode("migration", value);
+      return codec.migrations.encode(value, { scope: "global" });
     },
     decodeMigration(bytes) {
-      return object(codec.decode("migration", bytes), "physical migration progress");
+      return codec.migrations.decode(bytes, { scope: "global" });
     },
     maxManifestBytes: Math.min(MAX_MANIFEST_BYTES, codec.maxBytes),
     decodeIdempotency(bytes) {
-      return codec.decode("idempotency", bytes) as IdempotencyLedger;
+      return codec.idempotency.decode(bytes, { scope: "global" });
     },
     encodeIdempotency(value) {
-      return codec.encode("idempotency", value);
+      return codec.idempotency.encode(value, { scope: "global" });
     },
     decodeSequences(bytes) {
-      return codec.decode("sequences", bytes);
+      return codec.sequences.decode(bytes, { scope: "global" });
     },
     encodeSequences(value) {
-      return codec.encode("sequences", value);
+      return codec.sequences.encode(value, { scope: "global" });
     },
     encodeOwnership(value: OwnershipLock | OwnershipLease, lease) {
-      validateOwnership(value, lease);
-      return codec.encode(lease ? "lease" : "lock", value);
+      if (lease) {
+        validateOwnership(value, true);
+        return codec.leases.encode(value, { scope: "global" });
+      }
+      validateOwnership(value, false);
+      return codec.locks.encode(value, { scope: "global" });
     },
     decodeOwnership(bytes, lease) {
-      const value = codec.decode(lease ? "lease" : "lock", bytes);
+      const value = lease
+        ? codec.leases.decode(bytes, { scope: "global" })
+        : codec.locks.decode(bytes, { scope: "global" });
       validateOwnership(value, lease);
       return value;
     },
     encodeOutcome(id, status) {
       if (!UUID.test(id) || (status !== "committed" && status !== "not_committed"))
         throw new Error("Invalid transaction outcome");
-      return codec.encode("outcome", [id, status]);
+      return codec.outcomes.encode({ id, status }, { scope: "global" });
     },
     decodeOutcome(bytes, id): DurableOutcome {
-      const value = object(codec.decode("outcome", bytes), "transaction outcome");
+      const value = codec.outcomes.decode(bytes, id, { scope: "global" });
       if (
         value.id !== id ||
         !UUID.test(id) ||
@@ -142,44 +116,47 @@ export function createClassicMetadata(
     },
     encodeManifest(value: Manifest) {
       validateManifest(value, references);
-      return codec.encode("manifest", persisted(value));
+      return codec.manifests.encode(persisted(value), { scope: "global" });
     },
     decodeManifest(bytes) {
-      const value = identity(manifest(codec.decode("manifest", bytes)));
+      const value = identity(codec.manifests.decode(bytes, { scope: "global" }));
       validateManifest(value, references);
       return value;
     },
     manifestFromControlHead(value: AtomicControlHead) {
       validateControlOwnership(value, references);
-      const decoded = identity(manifest(value.manifest));
+      const decoded = identity(decodeManifestSemantic(value.manifest));
       validateManifest(decoded, references);
       return decoded;
     },
     encodeControlHead(value) {
       validateControlOwnership(value, references);
-      const decoded = manifest(value.manifest),
+      const decoded = decodeManifestSemantic(value.manifest),
         physical = persisted(decoded);
-      return codec.encode("control-head", {
-        ...value,
-        manifest: {
-          ...value.manifest,
-          ...(physical.physicalCodecIdentity
-            ? { codecIdentity: physical.physicalCodecIdentity }
-            : {}),
+      return codec.controlHeads.encode(
+        {
+          ...value,
+          manifest: {
+            ...value.manifest,
+            ...(physical.physicalCodecIdentity
+              ? { codecIdentity: physical.physicalCodecIdentity }
+              : {}),
+          },
         },
-      });
+        { scope: "global" },
+      );
     },
     decodeControlHead(bytes) {
-      const value = codec.decode("control-head", bytes) as AtomicControlHead;
+      const value = codec.controlHeads.decode(bytes, { scope: "global" });
       validateControlOwnership(value, references);
-      identity(manifest(value.manifest));
+      identity(decodeManifestSemantic(value.manifest));
       return value;
     },
     encodeCommitRecord(value) {
       if (value.format !== 1 || !UUID.test(value.transactionId))
         throw new Error("Unsupported commit record format");
       if (value.previous !== null) references.validateCommitKey(value.previous);
-      return codec.encode("commit", value);
+      return codec.commits.encode(value, { scope: "global" });
     },
     decodeCommitRecord(bytes, key) {
       if (bytes.byteLength > 2048) throw new Error("Commit record too large");
@@ -189,11 +166,10 @@ export function createClassicMetadata(
       return value;
     },
     encodeStatistics(value: readonly PersistedStatistics[]) {
-      return codec.encode("statistics", value);
+      return codec.statistics.encode({ entries: value, physical: null }, { scope: "global" });
     },
     decodeStatistics(bytes, catalog) {
-      const entries = codec.decode("statistics", bytes);
-      if (!Array.isArray(entries)) return [];
+      const { entries } = codec.statistics.decode(bytes, { scope: "global" });
       return restoreStatisticsEntries(entries, catalog);
     },
   });

@@ -113,7 +113,7 @@ for (const create of [() => createPhysicalStorage({}).physical]) {
           commitBytes,
           keys.physical.references.commitKey(golden.commit.input.transactionId, commitBytes),
         ),
-      ).toEqual({ ...golden.commit.input, identity: "duraxis.stable.commit" });
+      ).toEqual(golden.commit.input);
       expect(() =>
         metadata.decodeCommitRecord(
           commitBytes,

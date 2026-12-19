@@ -534,6 +534,9 @@ export class CommitCoordinator {
 
       const manifest: Manifest = {
         ...(physicalMaintenance.size ? { physicalMaintenance } : {}),
+        ...(prepared.snapshot.manifest.physicalCodecIdentity
+          ? { physicalCodecIdentity: prepared.snapshot.manifest.physicalCodecIdentity }
+          : {}),
         ...(this.keys.physical.prepareLayouts
           ? await this.keys.physical.prepareLayouts(
               prepared.snapshot.manifest,

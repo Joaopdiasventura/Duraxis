@@ -1,4 +1,5 @@
 import type { ResourceScope } from "../../../resources/resource-manager.js";
+import type { PhysicalStatisticsSnapshot } from "../../../query/statistics/statistics.types.js";
 
 interface Observation {
   reads: number;
@@ -58,11 +59,11 @@ export class RecordWorkloads {
       value[field] += Math.max(0, event[field]);
   }
 
-  public snapshot() {
-    return [...this.entries].map(([key, value]) => [
-      key,
-      { ...value, fields: value.fields ? [...value.fields] : null },
-    ]);
+  public snapshot(): PhysicalStatisticsSnapshot["records"] {
+    return [...this.entries].map(
+      ([key, value]) =>
+        [key, { ...value, fields: value.fields ? [...value.fields] : null }] as const,
+    );
   }
 
   public workload(entity: string): {

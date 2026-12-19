@@ -68,3 +68,40 @@ export interface PersistedStatistics extends CollectionStatistics {
     readonly unknown: boolean;
   };
 }
+
+export interface PhysicalPageObservation {
+  readonly samples: number;
+  readonly pointReads: number;
+  readonly rangeRows: number;
+  readonly writes: number;
+  readonly entryBytes: number;
+  readonly keyBytes: number;
+  readonly valueBytes: number;
+  readonly sizeSamples: number;
+  readonly cacheHits: number;
+  readonly cacheMisses: number;
+  readonly pageReads: number;
+  readonly readBytes: number;
+}
+
+export interface PhysicalRecordObservation {
+  readonly reads: number;
+  readonly requests: number;
+  readonly bytes: number;
+  readonly decodedBytes: number;
+  readonly cacheHits: number;
+  readonly fields: readonly string[] | null;
+}
+
+export interface PhysicalStatisticsSnapshot {
+  readonly indexes: {
+    readonly identity: string;
+    readonly entries: readonly (readonly [string, PhysicalPageObservation])[];
+  };
+  readonly records: readonly (readonly [string, PhysicalRecordObservation])[];
+}
+
+export interface StatisticsMetadata {
+  readonly entries: readonly PersistedStatistics[];
+  readonly physical: PhysicalStatisticsSnapshot | null;
+}

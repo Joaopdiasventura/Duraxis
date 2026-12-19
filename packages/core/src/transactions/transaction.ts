@@ -191,6 +191,9 @@ function cloneSnapshot(snapshot: Snapshot): Snapshot {
       ...(source.physicalMaintenance
         ? { physicalMaintenance: new Map(source.physicalMaintenance) }
         : {}),
+      ...(source.physicalCodecIdentity
+        ? { physicalCodecIdentity: source.physicalCodecIdentity }
+        : {}),
       format: source.format,
       transactionId: source.transactionId,
       commitHead: source.commitHead,
@@ -2076,6 +2079,7 @@ export class Transaction {
         !mapsEqual(before.physicalLayouts, after.physicalLayouts) ||
         !mapsEqual(before.physicalLineages, after.physicalLineages) ||
         !mapsEqual(before.physicalMaintenance, after.physicalMaintenance) ||
+        before.physicalCodecIdentity !== after.physicalCodecIdentity ||
         !catalogsEqual(before.catalog, after.catalog)
       )
         throw new Error("Data generation reused with inconsistent snapshot");
