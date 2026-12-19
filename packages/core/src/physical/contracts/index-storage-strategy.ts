@@ -1,4 +1,4 @@
-import type { BPlusTreeNode } from "../../indexes/bptree/bptree-node.js";
+import type { BPlusTreeNode, EncodedKey, EncodedValue } from "../../indexes/bptree/bptree-node.js";
 import type { BPlusTreeOptions } from "../../indexes/bptree/bptree-node.js";
 
 export interface IndexPageCodec {
@@ -7,6 +7,11 @@ export interface IndexPageCodec {
   decode(bytes: Uint8Array): BPlusTreeNode;
   measure(node: BPlusTreeNode): number;
   cloneForStaging(node: BPlusTreeNode): BPlusTreeNode;
+  /** Optional owned binary key/value representation for the selected page codec. */
+  encodeKey?(key: Uint8Array): Uint8Array;
+  decodeKey?(key: EncodedKey): Uint8Array;
+  encodeValue?(value: Uint8Array): Uint8Array;
+  decodeValue?(value: EncodedValue): Uint8Array;
 }
 
 export interface IndexPagePolicy {

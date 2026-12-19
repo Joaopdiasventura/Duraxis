@@ -341,3 +341,73 @@ workload-specific page calibration and broader fault, concurrency, recovery and
 resource-exhaustion coverage. Live AWS validation is explicitly outside the
 release gate and no real AWS qualification is claimed. APSE therefore stays an
 experimental, opt-in runtime; CPSE stays the default.
+
+## M7–M17 working-tree continuation (Dec 18, 2026)
+
+This continuation adds optional runtime profiling counters, GC and memory
+observations, page inventory snapshots, configurable independent page candidates,
+and direct binary APSE B+Tree keys/values. These counters are enabled only with
+`APSE_BENCH_DIAGNOSTICS=1` or `APSE_RUNTIME_DIAGNOSTICS=1`; they are dormant in
+normal operation. The profile summarizer now separates digest, node validation,
+page measurement/encoding/decoding and B+Tree lookup/batch stacks. Raw artifacts:
+[M8 codec timing](codec-m8-after.json), [M8 profile counters](codec-m8-profile.json),
+[M8 page sweep](runtime-m8-pages-64.json), [M11 instrumented codec](codec-m11-after.json),
+[M11 uninstrumented codec](codec-m11-after-unprofiled.json), and
+[M11 direct-write follow-up](codec-m11-after-direct-final.json) with its
+[allocation counters](codec-m11-after-direct-profile.json),
+[1K M8 Memory comparison](runtime-m17-1k-m8.json),
+[1K final-build Memory comparison](runtime-m17-1k-final.json), and
+[10K M8 Memory comparison](runtime-m17-10k-m8.json). Runtime benchmarks run after
+`pnpm build`; the M8 artifacts intentionally do not include the later DBF1 encoder
+change.
+
+APSE B+Tree comparisons, lower bounds and validation now use owned byte arrays;
+CPSE keeps textual values. DBP1 output remains byte compatible. In separate
+single-run page microbenchmarks, APSE encode plus digest moved from 134.3 to
+33.0 µs/op and verified decode from 81.2 to 43.2 µs/op. Page bytes were unchanged
+(2,354 APSE; 3,345 CPSE). APSE node validation eliminated per-key hex and Base64
+conversions; the profile counter artifact shows no such conversions in that
+validation path. These are directional observations, not repeated qualification
+trials.
+
+The 64-row independent target sweep measured 16.9–18.1 KB current reachable APSE
+index pages compared with 30.8 KB for CPSE JSON. Retained APSE CoW page bytes were
+151 KB at the 2/4 KiB candidate and 336 KB at 16/16 and 32/32 KiB. Larger targets
+did not improve retained bytes in this workload. The sweep is too small to set a
+general policy; workload-specific calibration remains open.
+
+DBF1 record encoding now prepares exact variable-field lengths and writes strings
+and nested JSON directly into the final record buffer. Golden DBF1 bytes remain
+unchanged, and instrumented APSE encoding uses one binary writer allocation for
+metadata instead of one writer per variable field. The one-run uninstrumented CPU
+comparison varied by workload: sparse compact and wide compact encoding moved
+down, while several grouped/selective cases were flat or higher. No general record
+encode CPU gain is claimed from these data.
+
+The final-build five-sample 1K Memory run produced identical logical-state hashes
+in all six modes. APSE compact retained 2.23 MB Core bytes versus CPSE JSON's
+2.00 MB; its range p95 was 60.4 ms versus 43.1 ms, projection p95 was 3.19 ms
+versus 5.41 ms, projection bytes were 76 KB versus 73 KB, and insert writes were
+197 KB versus 151 KB. Point and projection latency were lower in this sample;
+range, aggregate, retained storage and insert bytes remain regressions. Five
+samples are descriptive and do not establish tail performance.
+
+The M8 10K Memory run also matched the final logical-state hash in CPSE JSON and
+all three APSE modes. APSE compact retained 21.45 MB versus 18.59 MB for CPSE JSON
+(+15.4%); index page bytes were 15.42 MB versus 12.55 MB (+22.9%). Its range p95
+was 430.9 ms versus 329.8 ms, projection p95 was 3.31 ms versus 7.77 ms, projection
+bytes were 110 KB versus 90 KB, and insert writes were 298 KB versus 200 KB. The
+selective policy increased retained Core storage to 24.43 MB and range p95 to
+614.8 ms. Thus the faster projection sample did not reduce transferred bytes, and
+larger-scale storage and range targets still fail. This run used five samples and
+the bounded scale workload; full per-operation data is in the artifact.
+
+The final build and workspace typecheck passed. Focused B+Tree/APSE tests passed
+(70 tests), the serial workspace suite passed (1,207 passed, 49 existing skips),
+the pinned public API check passed (231 exports and members), and CPSE cross-version
+checks passed on Memory, Disk and S3 SDK test transport. Documentation validation
+and packed ESM, CommonJS, TypeScript, NestJS and CLI consumer checks passed. The
+100K/1M and repeated multi-driver matrix, M13 evidence reuse, and full M14/M15
+qualification remain open. No new DBM1/DBF1/DBP1 format was justified, and no live
+AWS operation was run. Competitive and reliability gates remain open; APSE is
+experimental and CPSE remains default.

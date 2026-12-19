@@ -16,6 +16,7 @@ import {
 } from "../physical/strategies/adaptive/layout.js";
 import { adaptivePages } from "../physical/strategies/adaptive/pages.js";
 import type { CollectionDefinition } from "../catalog/collection-schema-model.js";
+import type { BPlusTreeNode } from "../indexes/bptree/bptree-node.js";
 
 const schema: CollectionDefinition = {
   name: "items",
@@ -169,21 +170,38 @@ describe("APSE bounded binary foundation", () => {
   });
   it("stores ordered keys and values as raw bytes in independent DBP pages", () => {
     const nodes = [
-      { type: "leaf" as const, keys: ["00", "ff"], values: ["AQID", ""] },
-      { type: "internal" as const, keys: ["01"], children: ["left", "right"] },
-    ];
+      {
+        type: "leaf" as const,
+        keys: [Uint8Array.of(0), Uint8Array.of(255)],
+        values: [Uint8Array.of(1, 2, 3), new Uint8Array()],
+      },
+      { type: "internal" as const, keys: [Uint8Array.of(1)], children: ["left", "right"] },
+    ] as unknown as BPlusTreeNode[];
     for (const node of nodes) {
       const bytes = adaptivePages.encode(node);
       expect(bytes.length).toBe(adaptivePages.measure(node));
-      expect(adaptivePages.decode(bytes)).toEqual(node);
+      const decoded = adaptivePages.decode(bytes);
+      expect(decoded).toEqual(node);
+      expect(decoded.keys.every((key) => (key as unknown) instanceof Uint8Array)).toBe(true);
+      if (decoded.type === "leaf")
+        expect(decoded.values.every((value) => (value as unknown) instanceof Uint8Array)).toBe(
+          true,
+        );
       for (let i = 0; i < bytes.length; i++) {
         const bad = bytes.slice();
         bad[i] = bad[i]! ^ 1;
         expect(() => adaptivePages.decode(bad)).toThrow();
       }
     }
+    expect(Buffer.from(adaptivePages.encode(nodes[0]!)).toString("hex")).toBe(
+      "44425031010000003b0000000b0000000002010001ff03010203004c1da1c8dcd69d0be75cd7946dc6931373c5f1849ec3d2cb4f139d2ecab54620",
+    );
     expect(() =>
-      adaptivePages.encode({ type: "leaf", keys: ["ff", "00"], values: ["", ""] }),
+      adaptivePages.encode({
+        type: "leaf",
+        keys: [Uint8Array.of(255), Uint8Array.of(0)],
+        values: [new Uint8Array(), new Uint8Array()],
+      } as unknown as BPlusTreeNode),
     ).toThrow();
   });
 });

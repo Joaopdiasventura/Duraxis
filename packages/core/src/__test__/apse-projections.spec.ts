@@ -10,6 +10,7 @@ import {
 } from "../physical/strategies/adaptive/records.js";
 import { adaptivePages } from "../physical/strategies/adaptive/pages.js";
 import { BPlusTreeCapacityError } from "../indexes/bptree/bptree-node.js";
+import type { BPlusTreeNode } from "../indexes/bptree/bptree-node.js";
 import { RecordMaterializer } from "../query/context/record-materializer.js";
 import { QueryContext } from "../query/context/query-context.js";
 import { emptyManifest } from "../commit/metadata-models.js";
@@ -159,14 +160,15 @@ it("rejects foreign, corrupt and noncanonical references and compacts internal c
   const key = refs.objectKey(bytes);
   refs.verifyObject(key, bytes);
   expect(() => refs.verifyObject(key, Uint8Array.of(2))).toThrow();
+  const children = [node, refs.nodeReference(bytes)];
   const internal = {
     type: "internal" as const,
-    keys: ["01"],
-    children: [node, refs.nodeReference(bytes)],
-  };
+    keys: [Uint8Array.of(1)],
+    children,
+  } as unknown as BPlusTreeNode;
   const encoded = adaptivePages.encode(internal);
   expect(adaptivePages.decode(encoded)).toEqual(internal);
-  expect(encoded.length).toBeLessThan(internal.children.join("").length + 48);
+  expect(encoded.length).toBeLessThan(children.join("").length + 48);
   const layout = compileLayout({ name: "x", fields: {}, indexes: [] });
   const record = encodeBinaryRecord(layout, {}),
     ref = refs.recordKey(record.bytes, record.reference);
@@ -177,9 +179,9 @@ it("rejects foreign, corrupt and noncanonical references and compacts internal c
 it("reports APSE codec page overflow as a typed capacity condition", () => {
   const node = {
     type: "leaf" as const,
-    keys: Array.from({ length: 8 }, (_, index) => index.toString(16).padStart(2, "0")),
-    values: Array.from({ length: 8 }, () => Buffer.alloc(200_000).toString("base64")),
-  };
+    keys: Array.from({ length: 8 }, (_, index) => Uint8Array.of(index)),
+    values: Array.from({ length: 8 }, () => new Uint8Array(200_000)),
+  } as unknown as BPlusTreeNode;
   expect(() => adaptivePages.measure(node)).toThrow(BPlusTreeCapacityError);
 });
 

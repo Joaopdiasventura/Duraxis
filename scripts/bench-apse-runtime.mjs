@@ -15,11 +15,23 @@ import { tmpdir, cpus } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createHash, randomUUID } from "node:crypto";
-import { performance } from "node:perf_hooks";
+import { performance, PerformanceObserver } from "node:perf_hooks";
 
 const iterations = Number(process.env.APSE_RUNTIME_SAMPLES ?? 30),
   count = Number(process.env.APSE_RUNTIME_RECORDS ?? 64);
 const stress = process.env.APSE_RUNTIME_STRESS === "1";
+const profileDiagnostics = process.env.APSE_RUNTIME_DIAGNOSTICS === "1";
+let gcCount = 0,
+  gcDurationMs = 0;
+const gcObserver = profileDiagnostics
+  ? new PerformanceObserver((list) => {
+      for (const event of list.getEntries()) {
+        gcCount++;
+        gcDurationMs += event.duration;
+      }
+    })
+  : undefined;
+gcObserver?.observe({ entryTypes: ["gc"] });
 const backends = (process.env.APSE_RUNTIME_DRIVERS ?? "memory,disk,s3-test-transport").split(",");
 if (
   backends.includes("s3-live") &&
@@ -55,7 +67,7 @@ const chunks = Array.isArray(bundle) ? bundle.flatMap((result) => result.output)
 const entry = resolve(".cache/apse-runtime-benchmark/inspect.mjs");
 await writeFile(entry, chunks.find((chunk) => chunk.type === "chunk" && chunk.isEntry).code);
 const { inspectPhysical } = await import(pathToFileURL(entry).href);
-const allModes = [
+const baseModes = [
   { name: "cpse-json" },
   { name: "cpse-segmented", recordFormat: "segmented" },
   ...["compact", "grouped", "selective"].map((policy) => ({
@@ -75,6 +87,36 @@ const allModes = [
     },
   },
 ];
+function parsePageTarget(value) {
+  const match = /^(\d+)(k)?$/i.exec(value);
+  if (!match) throw Error(`Invalid page target: ${value}`);
+  return Number(match[1]) * (match[2] ? 1024 : 1);
+}
+const pageCandidates = (process.env.APSE_RUNTIME_PAGE_CANDIDATES ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .map((candidate) => {
+      const [leaf, internal, extra] = candidate.split("/");
+      if (!leaf || !internal || extra) throw Error(`Invalid page candidate: ${candidate}`);
+      const leafBytes = parsePageTarget(leaf),
+        internalBytes = parsePageTarget(internal);
+      return {
+        name: `apse-page-${leaf.toLowerCase()}-${internal.toLowerCase()}`,
+        physicalStorage: {
+          strategy: "adaptive",
+          records: { policy: "compact" },
+          indexes: {
+            policy: "fixed",
+            pageBytes: { min: 256, target: Math.max(leafBytes, internalBytes), max: 65536 },
+            leafBytes,
+            internalBytes,
+            maintenance: { mode: "manual" },
+          },
+        },
+      };
+    }),
+  allModes = [...baseModes, ...pageCandidates];
 const requestedModes = process.env.APSE_RUNTIME_MODES?.split(",").map((mode) => mode.trim());
 if (requestedModes?.some((mode) => !allModes.some((candidate) => candidate.name === mode)))
   throw Error(
@@ -105,6 +147,7 @@ if (isolatedParent) {
                 APSE_RUNTIME_ISOLATED_CHILD: "1",
                 APSE_RUNTIME_DRIVERS: backend,
                 APSE_RUNTIME_MODES: mode.name,
+                APSE_PROFILE_DIAGNOSTICS: profileDiagnostics ? "1" : "0",
               },
             },
           );
@@ -169,9 +212,14 @@ if (isolatedParent) {
     cpu: cpus()[0]?.model,
     iterations,
     records: count,
+    profiling: {
+      diagnosticsEnabled: profileDiagnostics,
+      countersAreInstrumentedEstimates: profileDiagnostics,
+      globalGcAvailable: typeof globalThis.gc === "function",
+    },
     fingerprints,
     methodology:
-      "Sequential owners, default equal resource limits, bounded 64-row seed transactions, complete immutable SHA-256 verification for full reads; authenticated selected groups/fields for projections. Up to 64 rows use the original mixed small/sparse/Unicode/wide/64KiB distribution. Larger scale runs retain all categories with 1% 64KiB records and 1% 64-field records to bound the working set. Warm caches, no timed validation/inventory. Percentiles are empirical operation samples; process CPU includes all engine/driver work. s3-test-transport is an in-process SDK test transport with no network latency or real billing; s3-live is separately opt-in and identifies custom endpoints. Core bytes exclude driver envelopes; physical read/write byte deltas include driver envelopes. Amplification divides physical bytes by returned logical JSON bytes (reads) or operation input JSON bytes (writes; deletes use identifier bytes); includes indexes and retained CoW history. Common-workload storage is inventoried before APSE-only maintenance. No GC.",
+      "Sequential owners, default equal resource limits, bounded 64-row seed transactions, complete immutable SHA-256 verification for full reads; authenticated selected groups/fields for projections. Up to 64 rows use the original mixed small/sparse/Unicode/wide/64KiB distribution. Larger scale runs retain all categories with 1% 64KiB records and 1% 64-field records to bound the working set. Warm caches, no timed validation/inventory. Percentiles are empirical operation samples; process CPU includes all engine/driver work. s3-test-transport is an in-process SDK test transport with no network latency or real billing; s3-live is separately opt-in and identifies custom endpoints. Core bytes exclude driver envelopes; physical read/write byte deltas include driver envelopes. Amplification divides physical bytes by returned logical JSON bytes (reads) or operation input JSON bytes (writes; deletes use identifier bytes); includes indexes and retained CoW history. Common-workload storage is inventoried before APSE-only maintenance. No forced GC. APSE_RUNTIME_DIAGNOSTICS=1 adds runtime counters, memory deltas and GC observations; instrumentation is disabled by default.",
     pricing: {
       readRequestUsd: 0.0000004,
       writeRequestUsd: 0.000005,
@@ -343,9 +391,21 @@ if (isolatedParent) {
                 await tx.insertDocument("rows", document(id));
             });
           await db.getDocument("rows", 0);
+          const counters = () =>
+            globalThis[Symbol.for("duraxis.apse.profile-counters")]
+              ? { ...globalThis[Symbol.for("duraxis.apse.profile-counters")] }
+              : undefined;
+          const counterDelta = (before, after) =>
+            before && after
+              ? Object.fromEntries(Object.keys(after).map((key) => [key, after[key] - before[key]]))
+              : undefined;
           async function measure(name, operation, samples = iterations, inputSize) {
             const latencies = [],
               before = { ...tracked.totals },
+              beforeMemory = process.memoryUsage(),
+              beforeCounters = profileDiagnostics ? counters() : undefined,
+              beforeGcCount = gcCount,
+              beforeGcDuration = gcDurationMs,
               rss = process.memoryUsage().rss;
             let peakRss = rss,
               peakHeap = process.memoryUsage().heapUsed;
@@ -385,7 +445,10 @@ if (isolatedParent) {
               peakRss = Math.max(peakRss, process.memoryUsage().rss);
               peakHeap = Math.max(peakHeap, process.memoryUsage().heapUsed);
             }
+            await new Promise((resolve) => setImmediate(resolve));
             const elapsed = latencies.reduce((sum, time) => sum + time, 0),
+              afterMemory = process.memoryUsage(),
+              afterCounters = profileDiagnostics ? counters() : undefined,
               requests = Object.fromEntries(
                 Object.keys(before).map((key) => [key, tracked.totals[key] - before[key]]),
               );
@@ -408,6 +471,20 @@ if (isolatedParent) {
                 : {}),
               peakRssBytes: peakRss,
               peakHeapBytes: peakHeap,
+              ...(profileDiagnostics
+                ? {
+                    memoryDeltaBytes: {
+                      heapUsed: afterMemory.heapUsed - beforeMemory.heapUsed,
+                      arrayBuffers: afterMemory.arrayBuffers - beforeMemory.arrayBuffers,
+                      rss: afterMemory.rss - beforeMemory.rss,
+                    },
+                    gc: {
+                      count: gcCount - beforeGcCount,
+                      durationMs: gcDurationMs - beforeGcDuration,
+                    },
+                    profileCounters: counterDelta(beforeCounters, afterCounters),
+                  }
+                : {}),
               ...requests,
               metrics,
               ...(backend === "s3-test-transport" || backend === "s3-live"
@@ -649,6 +726,37 @@ if (isolatedParent) {
             throw Error("Physical maintenance changed benchmark documents");
           result.structure = await inspectPhysical(options);
           result.persisted = await inventory();
+          const currentPageCount = result.structure.indexes.reduce(
+              (sum, index) => sum + index.nodeCount,
+              0,
+            ),
+            currentPageBytes = result.structure.indexes.reduce(
+              (sum, index) => sum + index.pageBytes,
+              0,
+            );
+          result.pageLifecycle = {
+            currentReachablePages: currentPageCount,
+            currentReachablePageBytes: currentPageBytes,
+            retainedIndexPageObjects: result.persisted.pages,
+            retainedIndexPageBytes: result.persisted.pageBytes,
+            unreachableRetainedPageCandidates: Math.max(
+              0,
+              result.persisted.pages - currentPageCount,
+            ),
+            unreachableRetainedPageCandidateBytes: Math.max(
+              0,
+              result.persisted.pageBytes - currentPageBytes,
+            ),
+            note: "Unreachable retained objects are candidates only; collection eligibility depends on durable retention roots.",
+          };
+          if (profileDiagnostics) {
+            await new Promise((resolve) => setImmediate(resolve));
+            result.profiling = {
+              counters: counters(),
+              gc: { count: gcCount, durationMs: gcDurationMs },
+              memoryUsage: process.memoryUsage(),
+            };
+          }
           result.driverMetrics = driver.getMetrics();
         } finally {
           await db.close({ closeStorage: true });

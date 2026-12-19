@@ -68,6 +68,13 @@ function inspect(
 }
 
 export function encodeValue(value: unknown): Uint8Array {
+  const size = encodedValueSize(value),
+    bytes = new Uint8Array(size);
+  writeValue(value, bytes);
+  return bytes;
+}
+
+export function encodedValueSize(value: unknown): number {
   let size = 0,
     items = 0;
 
@@ -89,7 +96,24 @@ export function encodeValue(value: unknown): Uint8Array {
     );
   });
 
-  const writer = new BinaryWriter(size);
+  return size;
+}
+
+export function encodeValueInto(
+  value: unknown,
+  target: Uint8Array,
+  offset: number,
+  preparedSize?: number,
+): number {
+  const size = bounded(preparedSize ?? encodedValueSize(value)),
+    end = bounded(offset + size, target.length);
+  if (offset < 0 || end > target.length) throw new Error("APSE writer overflow");
+  writeValue(value, target.subarray(offset, end));
+  return size;
+}
+
+function writeValue(value: unknown, target: Uint8Array): void {
+  const writer = new BinaryWriter(target);
 
   inspect(value, (item, keys) => {
     if (item === null) writer.u8(0);
@@ -109,7 +133,7 @@ export function encodeValue(value: unknown): Uint8Array {
     }
   });
 
-  return writer.finish();
+  writer.finish();
 }
 
 export interface ValueDecodeBudget {

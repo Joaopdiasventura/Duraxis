@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { addBPlusTreeProfileCount as profile } from "../../../indexes/bptree/profile-counters.js";
 
 export const MAX_BINARY_BYTES = 16 * 1024 * 1024;
 export const MAX_BINARY_ITEMS = 65_536;
@@ -9,12 +10,30 @@ const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 // DBM supplies the field type and DBF supplies the byte length, so known string
 // fields need neither a JSON value tag nor a repeated string length.
 export function encodeText(value: string): Uint8Array {
-  const wide = loneSurrogate.test(value),
-    size = bounded(1 + (wide ? value.length * 2 : Buffer.byteLength(value)));
+  const size = encodedTextSize(value);
+  profile("binaryWriterAllocations");
+  profile("binaryWriterAllocatedBytes", size);
+  profile("bufferAllocations");
+  profile("bufferAllocatedBytes", size);
   const bytes = Buffer.allocUnsafe(size);
+  writeText(value, bytes, 0);
+  return bytes;
+}
+
+export function encodedTextSize(value: string): number {
+  const wide = loneSurrogate.test(value);
+  return bounded(1 + (wide ? value.length * 2 : Buffer.byteLength(value)));
+}
+
+export function writeText(value: string, target: Uint8Array, offset: number): number {
+  const wide = loneSurrogate.test(value),
+    size = encodedTextSize(value),
+    end = bounded(offset + size, target.length);
+  if (offset < 0 || end > target.length) throw new Error("APSE writer overflow");
+  const bytes = Buffer.from(target.buffer, target.byteOffset + offset, size);
   bytes[0] = wide ? 1 : 0;
   bytes.write(value, 1, wide ? "utf16le" : "utf8");
-  return bytes;
+  return size;
 }
 export function decodeText(bytes: Uint8Array): string {
   if (!bytes.length) throw new Error("Missing APSE text encoding");
@@ -28,6 +47,8 @@ export function decodeText(bytes: Uint8Array): string {
 }
 
 export function digest(bytes: Uint8Array): Uint8Array {
+  profile("sha256Calls");
+  profile("sha256InputBytes", bytes.length);
   return createHash("sha256").update(bytes).digest();
 }
 
@@ -49,9 +70,15 @@ export class BinaryWriter {
   private readonly data: Uint8Array;
   private readonly view: DataView;
 
-  public constructor(size: number) {
-    this.data = new Uint8Array(bounded(size));
-    this.view = new DataView(this.data.buffer);
+  public constructor(size: number | Uint8Array) {
+    this.data = typeof size === "number" ? new Uint8Array(bounded(size)) : size;
+    if (typeof size === "number") {
+      profile("binaryWriterAllocations");
+      profile("binaryWriterAllocatedBytes", size);
+      profile("bufferAllocations");
+      profile("bufferAllocatedBytes", size);
+    }
+    this.view = new DataView(this.data.buffer, this.data.byteOffset, this.data.byteLength);
   }
 
   private claim(size: number): number {
@@ -83,6 +110,8 @@ export class BinaryWriter {
   }
 
   public bytes(value: Uint8Array): void {
+    profile("byteCopyCalls");
+    profile("copiedBytes", value.length);
     this.data.set(value, this.claim(value.length));
   }
 
@@ -107,6 +136,10 @@ export class BinaryWriter {
       this.u8(0);
 
       const bytes = Buffer.from(value, "utf8");
+      profile("bufferAllocations");
+      profile("bufferAllocatedBytes", bytes.length);
+      profile("stringConversions");
+      profile("stringConversionBytes", bytes.length);
 
       this.varint(bytes.length);
       this.bytes(bytes);
@@ -201,7 +234,12 @@ export class BinaryReader {
   public string(): string {
     const encoding = this.u8();
 
-    if (encoding === 0) return utf8.decode(this.bytes(this.varint(this.remaining)));
+    if (encoding === 0) {
+      const bytes = this.bytes(this.varint(this.remaining));
+      profile("stringConversions");
+      profile("stringConversionBytes", bytes.length);
+      return utf8.decode(bytes);
+    }
     if (encoding !== 1) throw new Error("Invalid APSE string encoding");
 
     const size = this.varint(Math.floor(this.remaining / 2));

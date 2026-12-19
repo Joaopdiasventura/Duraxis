@@ -35,6 +35,13 @@ const phases = Object.fromEntries(
     "layoutResolution",
     "logicalByteAccounting",
     "authentication",
+    "sha256Digest",
+    "pageValidation",
+    "pageMeasurement",
+    "pageEncoding",
+    "pageDecoding",
+    "treeLookup",
+    "treeBatch",
   ].map((name) => [name, { inclusiveSamples: 0, inclusiveSampledUsEstimate: 0 }]),
 );
 const names = {
@@ -48,6 +55,14 @@ const names = {
   layoutIdentity: "layoutResolution",
   logicalValueBytes: "logicalByteAccounting",
   authenticate: "authentication",
+  digest: "sha256Digest",
+  validateNode: "pageValidation",
+  payloadSize: "pageMeasurement",
+  measure: "pageMeasurement",
+  encode: "pageEncoding",
+  decode: "pageDecoding",
+  search: "treeLookup",
+  batch: "treeBatch",
 };
 const self = new Map();
 for (let index = 0; index < profile.samples.length; index++) {

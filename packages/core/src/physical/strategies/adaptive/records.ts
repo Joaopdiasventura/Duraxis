@@ -11,7 +11,8 @@ import {
   digest,
   MAX_BINARY_ITEMS,
   varintSize,
-  encodeText,
+  encodedTextSize,
+  writeText,
   decodeText,
 } from "./binary.js";
 import {
@@ -25,6 +26,8 @@ import {
   decodeValue,
   decodeValueDetails,
   encodeValue,
+  encodedValueSize,
+  encodeValueInto,
   logicalStringBytes,
   logicalValueBytes,
   type ValueDecodeBudget,
@@ -69,15 +72,6 @@ function hex(bytes: Uint8Array): string {
 
 function width(field: LayoutField): number {
   return field.type === "number" ? 8 : field.type === "boolean" ? 1 : 0;
-}
-
-function encodeField(field: LayoutField, value: unknown): Uint8Array {
-  if ((field.type === "string" || field.type === "date") && typeof value !== "string")
-    throw new Error("APSE requires normalized string/date fields");
-
-  return field.type === "string" || field.type === "date"
-    ? encodeText(value as string)
-    : encodeValue(value);
 }
 
 function decodeField(field: LayoutField, bytes: Uint8Array, budget?: ValueDecodeBudget): unknown {
@@ -158,7 +152,7 @@ export function encodeBinaryRecord(
     !Object.hasOwn(document, field.name) ? 0 : document[field.name] === null ? 1 : 2,
   );
 
-  const payloads = layout.fields.map((field, i) => {
+  const payloadLengths = layout.fields.map((field, i) => {
     if (states[i] === 1 && !field.nullable) throw new Error("APSE nonnullable field");
     if (states[i] !== 2) return undefined;
 
@@ -166,17 +160,21 @@ export function encodeBinaryRecord(
       if (typeof document[field.name] !== field.type) throw new Error("APSE field type mismatch");
       return undefined;
     }
-
-    return encodeField(field, document[field.name]);
+    const value = document[field.name];
+    if (field.type === "string" || field.type === "date") {
+      if (typeof value !== "string") throw new Error("APSE requires normalized string/date fields");
+      return encodedTextSize(value);
+    }
+    return encodedValueSize(value);
   });
 
-  const additional = Object.keys(extras).length ? encodeValue(extras) : undefined;
+  const additionalLength = Object.keys(extras).length ? encodedValueSize(extras) : undefined;
 
-  let lengthsBytes = additional ? varintSize(additional.length) : 0;
+  let lengthsBytes = additionalLength ? varintSize(additionalLength) : 0;
   let payloadBytes = layout.fixedBytes;
 
   const relative: Entry[] = layout.fields.map((field, i) => {
-    const length = states[i] === 2 ? width(field) || payloads[i]!.length : 0;
+    const length = states[i] === 2 ? width(field) || payloadLengths[i]! : 0;
 
     if (width(field)) return { offset: field.fixedOffset!, length, field: i };
 
@@ -190,9 +188,9 @@ export function encodeBinaryRecord(
     return { offset, length, field: i };
   });
 
-  if (additional) {
-    relative.push({ offset: payloadBytes, length: additional.length });
-    payloadBytes = bounded(payloadBytes + additional.length);
+  if (additionalLength) {
+    relative.push({ offset: payloadBytes, length: additionalLength });
+    payloadBytes = bounded(payloadBytes + additionalLength);
   }
 
   const groups = groupsFor(layout, relative);
@@ -219,16 +217,23 @@ export function encodeBinaryRecord(
       continue;
     }
 
-    const data = entry.field === undefined ? additional : payloads[entry.field];
-
-    if (data) bytes.set(data, metadataBytes + entry.offset);
+    const targetOffset = metadataBytes + entry.offset;
+    if (entry.field === undefined) {
+      if (additionalLength) encodeValueInto(extras, bytes, targetOffset, additionalLength);
+    } else if (entry.length) {
+      const field = layout.fields[entry.field]!,
+        value = document[field.name];
+      if (field.type === "string" || field.type === "date")
+        writeText(value as string, bytes, targetOffset);
+      else encodeValueInto(value, bytes, targetOffset, payloadLengths[entry.field]);
+    }
   }
 
   const metadata = new BinaryWriter(metadataBytes);
 
   metadata.bytes(Buffer.from("DBF1"));
   metadata.u16(1);
-  metadata.u16(Number(Boolean(additional)));
+  metadata.u16(Number(Boolean(additionalLength)));
   metadata.u32(recordBytes);
   metadata.u32(metadataBytes);
   metadata.bytes(fromDigest(identity));
@@ -243,9 +248,9 @@ export function encodeBinaryRecord(
   }
 
   for (let i = 0; i < layout.fields.length; i++)
-    if (!width(layout.fields[i]!) && states[i] === 2) metadata.varint(payloads[i]!.length);
+    if (!width(layout.fields[i]!) && states[i] === 2) metadata.varint(payloadLengths[i]!);
 
-  if (additional) metadata.varint(additional.length);
+  if (additionalLength) metadata.varint(additionalLength);
 
   for (const group of groups)
     metadata.bytes(

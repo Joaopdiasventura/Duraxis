@@ -1,6 +1,7 @@
 import { standaloneIndexes } from "../../physical/public-boundary.js";
 import type { IndexStorageStrategy } from "../../physical/contracts/index-storage-strategy.js";
 import type { BPlusTreeNodeIO, EncodedKey, NodeId } from "./bptree-node.js";
+import { compareKeys, equalKeys } from "./bptree-keys.js";
 import {
   ResourceExhaustedError,
   estimateBytes,
@@ -157,7 +158,10 @@ export class BPlusTreeValidator {
           entryCount += node.keys.length;
 
           for (const key of node.keys)
-            if ((lower != null && key < lower) || (upper != null && key >= upper))
+            if (
+              (lower != null && compareKeys(key, lower) < 0) ||
+              (upper != null && compareKeys(key, upper) >= 0)
+            )
               error(`Leaf key outside subtree bounds: ${ref}`);
 
           return { min: node.keys[0]!, max: node.keys[node.keys.length - 1]!, height: 1 };
@@ -185,10 +189,10 @@ export class BPlusTreeValidator {
           if (!first) first = child;
           if (child.height != first.height) error(`Unequal leaf depth at ${ref}`);
 
-          if (i > 0 && child.min != node.keys[i - 1])
+          if (i > 0 && !equalKeys(child.min, node.keys[i - 1]!))
             error(`Incorrect separator at ${ref} index ${i - 1}`);
 
-          if (previous && previous.max >= child.min)
+          if (previous && compareKeys(previous.max, child.min) >= 0)
             error(`Overlapping child key ranges at ${ref}`);
 
           previous = child;

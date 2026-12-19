@@ -1,13 +1,9 @@
 import { POLICY_BYTES, decodePagePolicy } from "./page-policy.js";
 import type { IndexPageCodec } from "../../contracts/index-storage-strategy.js";
 import { BPlusTreeCapacityError, type BPlusTreeNode } from "../../../indexes/bptree/bptree-node.js";
-import {
-  decodeIndexKey,
-  decodeIndexValue,
-  encodeIndexKey,
-  encodeIndexValue,
-  validateNode,
-} from "../../../indexes/bptree/bptree-keys.js";
+import { validateNode } from "../../../indexes/bptree/bptree-keys.js";
+import type { EncodedKey, EncodedValue } from "../../../indexes/bptree/bptree-node.js";
+import { addBPlusTreeProfileCount as profile } from "../../../indexes/bptree/profile-counters.js";
 import {
   BinaryReader,
   BinaryWriter,
@@ -42,17 +38,24 @@ function referencePrefix(children: readonly string[]): string | undefined {
 function payloadSize(node: BPlusTreeNode): number {
   validateNode(node);
 
+  const keys = node.keys as readonly unknown[];
+  if (keys.some((key) => !(key instanceof Uint8Array)))
+    throw new Error("APSE pages require binary B+tree keys");
+  const values = node.type === "leaf" ? (node.values as readonly unknown[]) : undefined;
+  if (values?.some((value) => !(value instanceof Uint8Array)))
+    throw new Error("APSE pages require binary B+tree values");
+
+  const binaryKeys = keys as readonly Uint8Array[];
   let size = 1 + varintSize(node.keys.length);
 
-  for (const key of node.keys) {
-    const length = key.length / 2;
+  for (const key of binaryKeys) {
+    const length = key.length;
     size += varintSize(length) + length;
   }
 
   if (node.type === "leaf")
-    for (const value of node.values) {
-      const length =
-        (value.length / 4) * 3 - (value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0);
+    for (const value of values as readonly Uint8Array[]) {
+      const length = value.length;
       size += varintSize(length) + length;
     }
   else {
@@ -72,26 +75,30 @@ function payloadSize(node: BPlusTreeNode): number {
 
 export const adaptivePages: IndexPageCodec = Object.freeze({
   maxBytes: MAX_PAGE_BYTES,
-  measure: (node: BPlusTreeNode) => payloadSize(node) + 48,
+  encodeKey: encodeAdaptiveKey,
+  decodeKey: decodeAdaptiveKey,
+  encodeValue: encodeAdaptiveValue,
+  decodeValue: decodeAdaptiveValue,
+  measure(node: BPlusTreeNode) {
+    profile("pageMeasures");
+    return payloadSize(node) + 48;
+  },
   encode(node: BPlusTreeNode) {
+    profile("pageEncodes");
     const writer = new BinaryWriter(payloadSize(node));
 
     writer.u8(node.type === "leaf" ? 0 : 1);
     writer.varint(node.keys.length);
 
-    for (const key of node.keys) {
-      const bytes = decodeIndexKey(key);
-
-      writer.varint(bytes.length);
-      writer.bytes(bytes);
+    for (const key of node.keys as unknown as readonly Uint8Array[]) {
+      writer.varint(key.length);
+      writer.bytes(key as Uint8Array);
     }
 
     if (node.type === "leaf")
-      for (const value of node.values) {
-        const bytes = decodeIndexValue(value);
-
-        writer.varint(bytes.length);
-        writer.bytes(bytes);
+      for (const value of node.values as unknown as readonly Uint8Array[]) {
+        writer.varint(value.length);
+        writer.bytes(value as Uint8Array);
       }
     else {
       const prefix = referencePrefix(node.children);
@@ -109,6 +116,7 @@ export const adaptivePages: IndexPageCodec = Object.freeze({
     return frame("DBP1", writer.finish());
   },
   decode(bytes: Uint8Array): BPlusTreeNode {
+    profile("pageDecodes");
     bounded(bytes.length, MAX_PAGE_BYTES);
 
     const reader = new BinaryReader(unframe("DBP1", bytes));
@@ -117,15 +125,15 @@ export const adaptivePages: IndexPageCodec = Object.freeze({
 
     if (type > 1) throw new Error("Invalid APSE page type");
 
-    const keys: string[] = [],
-      values: string[] = [],
+    const keys: Uint8Array[] = [],
+      values: Uint8Array[] = [],
       children: string[] = [];
 
-    for (let i = 0; i < count; i++) keys.push(encodeIndexKey(reader.bytes(reader.varint(1024))));
+    for (let i = 0; i < count; i++) keys.push(Uint8Array.from(reader.bytes(reader.varint(1024))));
 
     if (type === 0)
       for (let i = 0; i < count; i++)
-        values.push(encodeIndexValue(reader.bytes(reader.varint(256 * 1024))));
+        values.push(Uint8Array.from(reader.bytes(reader.varint(256 * 1024))));
     else {
       const mode = reader.u8();
 
@@ -149,7 +157,9 @@ export const adaptivePages: IndexPageCodec = Object.freeze({
     reader.end();
 
     const node: BPlusTreeNode =
-      type === 0 ? { type: "leaf", keys, values } : { type: "internal", keys, children };
+      type === 0
+        ? ({ type: "leaf", keys, values } as unknown as BPlusTreeNode)
+        : ({ type: "internal", keys, children } as unknown as BPlusTreeNode);
 
     validateNode(node);
 
@@ -162,3 +172,29 @@ export const adaptivePages: IndexPageCodec = Object.freeze({
       : { type: "internal", keys: [...node.keys], children: [...node.children] };
   },
 });
+
+export function encodeAdaptiveKey(key: Uint8Array): Uint8Array {
+  if (!(key instanceof Uint8Array) || key.length === 0 || key.length > 1024)
+    throw new Error("Invalid B+tree key");
+  return Uint8Array.from(key);
+}
+
+export function decodeAdaptiveKey(key: EncodedKey): Uint8Array {
+  const binary = key as unknown;
+  if (!(binary instanceof Uint8Array) || binary.length === 0 || binary.length > 1024)
+    throw new Error("Invalid binary B+tree key");
+  return Uint8Array.from(binary);
+}
+
+export function encodeAdaptiveValue(value: Uint8Array): Uint8Array {
+  if (!(value instanceof Uint8Array) || value.length > 256 * 1024)
+    throw new Error("Invalid B+tree value");
+  return Uint8Array.from(value);
+}
+
+export function decodeAdaptiveValue(value: EncodedValue): Uint8Array {
+  const binary = value as unknown;
+  if (!(binary instanceof Uint8Array) || binary.length > 256 * 1024)
+    throw new Error("Invalid binary B+tree value");
+  return Uint8Array.from(binary);
+}

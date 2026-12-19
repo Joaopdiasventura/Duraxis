@@ -13,6 +13,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function encodeNode(node: BPlusTreeNode): Uint8Array {
   validateNode(node);
 
+  if (
+    node.keys.some((key) => typeof key !== "string") ||
+    (node.type === "leaf" && node.values.some((value) => typeof value !== "string"))
+  )
+    throw new Error("Classic B+tree pages require textual keys and values");
+
   const bytes = encoder.encode(
     JSON.stringify({ ...node, identity: "duraxis.stable.bptree", format: 1 }),
   );

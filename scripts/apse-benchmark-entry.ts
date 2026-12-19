@@ -24,3 +24,8 @@ export {
   decodeNode,
 } from "../packages/core/src/physical/strategies/classic/indexes/page-codec.js";
 export { validateNode } from "../packages/core/src/indexes/bptree/bptree-keys.js";
+export {
+  enableBPlusTreeProfiling,
+  resetBPlusTreeProfileCounters,
+  getBPlusTreeProfileCounters,
+} from "../packages/core/src/indexes/bptree/profile-counters.js";

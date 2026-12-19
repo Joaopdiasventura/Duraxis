@@ -287,3 +287,30 @@ it("uses shared B+Tree algorithms with binary byte capacity, retaining historica
   expect(descending).toEqual([...ascending].reverse());
   expect(() => indexes.resolvePagePolicy({ maxKeys: 32 })).toThrow();
 });
+
+it("owns mutable Buffer keys and values before staging binary APSE pages", async () => {
+  const indexes = createBinaryIndexes({ maxKeys: 32, maxNodeBytes: 4096 });
+  const pages = new Map<string, Uint8Array>();
+  const io = {
+    async read(ref: string) {
+      const bytes = pages.get(ref);
+      if (!bytes) throw Error("missing page");
+      return indexes.pages.decode(bytes);
+    },
+    async write(node: BPlusTreeNode) {
+      const ref = `p${pages.size}`;
+      pages.set(ref, indexes.pages.encode(node));
+      return ref;
+    },
+  };
+  const tree = new BPlusTree(io, undefined, indexes),
+    key = Buffer.from([1]),
+    value = Buffer.from([2, 3]);
+  const root = await tree.put(null, key, value);
+
+  key.fill(9);
+  value.fill(8);
+
+  expect(await tree.get(root, Uint8Array.of(1))).toEqual(Uint8Array.of(2, 3));
+  expect(await tree.get(root, Uint8Array.of(9))).toBeNull();
+});

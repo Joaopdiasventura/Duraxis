@@ -2,7 +2,7 @@
 import { build } from "vite";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { performance } from "node:perf_hooks";
+import { performance, PerformanceObserver } from "node:perf_hooks";
 import { cpus } from "node:os";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -40,6 +40,9 @@ const {
   encodeNode,
   decodeNode,
   validateNode,
+  enableBPlusTreeProfiling,
+  resetBPlusTreeProfileCounters,
+  getBPlusTreeProfileCounters,
 } = await import(pathToFileURL(entry).href);
 const hash = (bytes) => createHash("sha256").update(bytes).digest();
 const verify = (bytes, expected) => {
@@ -49,18 +52,35 @@ const iterations = Number(process.env.APSE_BENCH_ITERATIONS ?? 1000);
 if (!Number.isSafeInteger(iterations) || iterations < 100 || iterations > 100000)
   throw Error("Invalid benchmark iterations");
 let sink;
+const profiling = process.env.APSE_BENCH_DIAGNOSTICS === "1";
+enableBPlusTreeProfiling(profiling);
+let gcCount = 0,
+  gcDurationMs = 0;
+const gcObserver = profiling
+  ? new PerformanceObserver((list) => {
+      for (const event of list.getEntries()) {
+        gcCount++;
+        gcDurationMs += event.duration;
+      }
+    })
+  : undefined;
+gcObserver?.observe({ entryTypes: ["gc"] });
 function measure(name, operation) {
   for (let i = 0; i < 100; i++) sink = operation();
+  if (profiling) resetBPlusTreeProfileCounters();
   const samples = [],
     start = performance.now();
   const cpu = process.cpuUsage();
+  const memoryBefore = process.memoryUsage();
   for (let i = 0; i < iterations; i++) {
     const before = performance.now();
     sink = operation();
     samples.push((performance.now() - before) * 1000);
   }
   const elapsed = performance.now() - start,
-    used = process.cpuUsage(cpu);
+    used = process.cpuUsage(cpu),
+    memoryAfter = process.memoryUsage(),
+    profileCounts = profiling ? getBPlusTreeProfileCounters() : undefined;
   samples.sort((a, b) => a - b);
   return {
     name,
@@ -70,6 +90,18 @@ function measure(name, operation) {
     p99Us: samples[Math.floor(iterations * 0.99)],
     operationsPerSecond: iterations / (elapsed / 1000),
     cpuUsPerOperation: (used.user + used.system) / iterations,
+    ...(profiling
+      ? {
+          countersPerOperation: Object.fromEntries(
+            Object.entries(profileCounts ?? {}).map(([key, value]) => [key, value / iterations]),
+          ),
+          memoryDeltaBytes: {
+            heapUsed: memoryAfter.heapUsed - memoryBefore.heapUsed,
+            arrayBuffers: memoryAfter.arrayBuffers - memoryBefore.arrayBuffers,
+            rss: memoryAfter.rss - memoryBefore.rss,
+          },
+        }
+      : {}),
   };
 }
 const schema = {
@@ -235,8 +267,13 @@ const node = {
   keys: Array.from({ length: 32 }, (_, i) => i.toString(16).padStart(8, "0")),
   values: Array.from({ length: 32 }, () => Buffer.from("index value".repeat(6)).toString("base64")),
 };
+const binaryNode = {
+  type: "leaf",
+  keys: node.keys.map((key) => Buffer.from(key, "hex")),
+  values: node.values.map((value) => Buffer.from(value, "base64")),
+};
 const classicPage = encodeNode(node),
-  binaryPage = adaptivePages.encode(node),
+  binaryPage = adaptivePages.encode(binaryNode),
   classicHash = hash(classicPage),
   binaryHash = hash(binaryPage);
 const pages = {
@@ -247,7 +284,7 @@ const pages = {
       return hash(bytes);
     }),
     measure("APSE page encode plus reference digest", () => {
-      const bytes = adaptivePages.encode(node);
+      const bytes = adaptivePages.encode(binaryNode);
       return hash(bytes);
     }),
     measure("CPSE page verified decode", () => {
@@ -262,6 +299,10 @@ const pages = {
       validateNode(node);
       return true;
     }),
+    measure("APSE binary node validation", () => {
+      validateNode(binaryNode);
+      return true;
+    }),
     measure("32 hexadecimal key conversions", () =>
       node.keys.map((key) => Buffer.from(key, "hex").toString("hex")),
     ),
@@ -271,6 +312,8 @@ const pages = {
     measure("one binary-page SHA256", () => hash(binaryPage)),
   ],
 };
+await new Promise((resolve) => setImmediate(resolve));
+gcObserver?.disconnect();
 const report = {
   measuredAt: new Date().toISOString(),
   node: process.version,
@@ -283,11 +326,19 @@ const report = {
     }),
   ),
   methodology:
-    "Bundled, unminified Node ESM codecs; 100 warmup operations then timed operations. Every encode includes a trusted complete-object SHA256; every complete decode verifies that digest. Segmented/APSE projections additionally authenticate directories and segments/groups. APSE includes schema checks and exact logical-byte accounting. No I/O or database operations. Projection bytes/requests are codec plans, not measured driver traffic. CPU process usage and latency distributions are descriptive single-host measurements.",
+    "Bundled, unminified Node ESM codecs; 100 warmup operations then timed operations. Every encode includes a trusted complete-object SHA256; every complete decode verifies that digest. Segmented/APSE projections additionally authenticate directories and segments/groups. APSE includes schema checks and exact logical-byte accounting. No I/O or database operations. Projection bytes/requests are codec plans, not measured driver traffic. CPU process usage and latency distributions are descriptive single-host measurements. APSE_BENCH_DIAGNOSTICS=1 enables per-operation instrumented counters, heap/RSS deltas and process GC observations; instrumentation is otherwise dormant.",
+  profiling: {
+    diagnosticsEnabled: profiling,
+    countersArePerOperation: profiling,
+    instrumentedBufferAndConversionCounters: profiling,
+    gc: profiling ? { count: gcCount, durationMs: gcDurationMs } : undefined,
+    memoryUsage: profiling ? process.memoryUsage() : undefined,
+    globalGcAvailable: typeof globalThis.gc === "function",
+  },
   results,
   pages,
   limitations: [
-    "No database, Memory/Disk/S3 driver I/O, memory allocation profiling, maintenance or currency measurements",
+    "No database or driver I/O, maintenance or currency measurements; heap deltas and buffer counters are estimates of allocation pressure, not total V8 allocation events",
     "Whole-record integrity is equivalent; APSE and segmented codecs additionally validate their internal integrity structures",
     "Sequential execution, host load and JIT affect timings; no production defaults established",
   ],

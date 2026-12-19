@@ -5,6 +5,7 @@ import type { BPlusTreeNode, BPlusTreeNodeIO, NodeId } from "./bptree-node.js";
 
 import type { IndexStorageStrategy } from "../../physical/contracts/index-storage-strategy.js";
 import { estimateBytes, type ResourceReservation } from "../../resources/resource-manager.js";
+import { addBPlusTreeProfileCount as profile } from "./profile-counters.js";
 
 export class BPlusTreeBatchStore implements BPlusTreeNodeIO {
   private readonly staged = new Map<NodeId, BPlusTreeNode>();
@@ -56,6 +57,7 @@ export class BPlusTreeBatchStore implements BPlusTreeNodeIO {
     this.reservation?.resize({ workingBytes: this.bytes + size });
     this.staged.set(id, clone);
     this.bytes += size;
+    profile("stagedNodes");
 
     return id;
   }
@@ -111,7 +113,11 @@ export class BPlusTreeBatchStore implements BPlusTreeNodeIO {
       }
     };
 
-    return resolve(root);
+    const physicalRoot = await resolve(root);
+    profile("persistedStagedNodes", memo.size);
+    profile("discardedStagedNodes", Math.max(0, this.staged.size - memo.size));
+
+    return physicalRoot;
   }
 
   /** @internal */
