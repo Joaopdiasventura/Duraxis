@@ -149,7 +149,7 @@ export function createClassicMetadata(
     decodeControlHead(bytes) {
       const value = codec.controlHeads.decode(bytes, { scope: "global" });
       validateControlOwnership(value, references);
-      identity(decodeManifestSemantic(value.manifest));
+      validateManifest(identity(decodeManifestSemantic(value.manifest)), references);
       return value;
     },
     encodeCommitRecord(value) {

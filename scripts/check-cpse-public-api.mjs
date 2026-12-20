@@ -96,8 +96,32 @@ const exportsOf = (file) =>
   checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(file)));
 const before = exportsOf(join(output, "baseline/index.d.ts"));
 const after = exportsOf(join(output, "current/index.d.ts"));
+// Main adds these schema metadata types for experimental, non-activating encryption
+// descriptions. They are intentionally additive and type-only; all pre-existing
+// exports remain subject to the exact compatibility check below.
+const additiveSchemaMetadata = new Set(["EncryptedValueMetadata", "FieldEncryptionOptions"]);
+for (const name of additiveSchemaMetadata) {
+  const symbol = after.find((item) => item.name === name);
+  assert(symbol, `Missing intentional additive schema metadata type: ${name}`);
+  const declaration =
+    symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+  assert(declaration.flags & ts.SymbolFlags.Type, `${name} must remain type-only`);
+  assert(!(declaration.flags & ts.SymbolFlags.Value), `${name} must not add a runtime export`);
+  assert(
+    declaration.declarations?.some((item) =>
+      item
+        .getSourceFile()
+        .fileName.replaceAll("\\", "/")
+        .endsWith("/catalog/collection-schema-model.d.ts"),
+    ),
+    `${name} must come from the shared collection schema model`,
+  );
+}
 assert.deepEqual(
-  after.map((s) => s.name).sort(),
+  after
+    .map((s) => s.name)
+    .filter((name) => !additiveSchemaMetadata.has(name))
+    .sort(),
   before.map((s) => s.name).sort(),
   "Public declaration exports changed",
 );

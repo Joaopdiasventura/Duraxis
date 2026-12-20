@@ -6170,6 +6170,20 @@
       "validation": "pnpm validate:docs:examples"
     },
     {
+      "id": "example-excerpt-docs-reference-core-api-md-231",
+      "path": "docs/reference/core-api.md",
+      "kind": "excerpt",
+      "execution": "excerpt",
+      "validation": "pnpm validate:docs:examples"
+    },
+    {
+      "id": "example-excerpt-docs-reference-core-api-md-232",
+      "path": "docs/reference/core-api.md",
+      "kind": "excerpt",
+      "execution": "excerpt",
+      "validation": "pnpm validate:docs:examples"
+    },
+    {
       "id": "example-excerpt-docs-reference-core-details-md-0",
       "path": "docs/reference/core-details.md",
       "kind": "excerpt",
