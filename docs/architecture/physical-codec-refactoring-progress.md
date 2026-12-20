@@ -59,7 +59,7 @@ only after its acceptance criteria and listed checks pass on the current tree.
 | M10.1 Repair DBF1 and selective-decoding regression tests                      | VALIDATED | codec combination / APSE tests                                                                                                                      | Real namespace, nonempty records, persisted DBF1; selective decode avoids full decode                                                                                                                                           | DBF1 test derives object prefix from configured composition, asserts nonempty persisted records, validates each header, and decodes after reopen; APSE range projections instrument selective group and full decoder; 2 suites (49 passed)           | M4                     |
 | M10.2 Validate metadata, layout and specialized custom codecs                  | VALIDATED | metadata, layout, codec combination and resource suites                                                                                             | Metadata families round-trip; layouts survive transactions/reopen; custom mixed/finalized/selective representations are instrumented through both engines                                                                       | Metadata family round-trips/delegation, CPSE/APSE Binary layout lifecycle, mixed representations and custom pages/references/metadata, committed finalized bytes and reopen reads; four suites (121 passed)                                          | M1–M8                  |
 | M10.3 Validate 24 engine/codec/driver combinations                             | VALIDATED | Core Memory, Disk and S3 SDK test-transport conformance suites                                                                                      | 2 engines × JSON/Segmented/Binary/custom × Memory/Disk/S3 test transport execute and pass                                                                                                                                       | Verbose targeted Vitest run lists all 8 Memory, 8 Disk and 8 S3 transport cases; each creates, commits, reopens, queries and mutates; DBF1 object validation included; 24 passed plus two driver race tests (26 passed, 36 unrelated skipped)        | M7                     |
-| M11.1 Update docs after implementation and run final gates                     | PENDING   | docs, package APIs                                                                                                                                  | Docs reflect implementation; typecheck/build/format/docs/tests/package checks pass                                                                                                                                              | final commands                                                                                                                                                                                                                                       | M1–M10                 |
+| M11.1 Document shipped codec/admission behavior and qualify final tree         | VALIDATED | `physical-storage-strategies.md`, APSE README/qualification, Core README, snapshot admission and deadline regression                                | Docs state CPSE default/APSE experimental, codec selection/contracts, marker and markerless reopen rules, read-only offline verification, and distinguish the 24-case test matrix from live AWS qualification                   | Focused owner-deadline regression passes; typecheck/build, format, docs, serial tests (126 files passed, 2 skipped; 1,351 passed, 49 skipped), packed packages (9), CPSE API/persistence, APSE historical admission, and diff check all pass         | M1–M10                 |
 
 ## Current audit notes
 
@@ -270,6 +270,28 @@ only after its acceptance criteria and listed checks pass on the current tree.
   races; `git diff --check` passed. Generated API reference/catalog sources were
   refreshed solely to satisfy the documentation source-digest validator. M11
   remains pending and untouched.
+- M11.1 deadline regression first reproduced a late snapshot caller when the
+  composition identity GET ignored abort. Snapshot acquisition now races the
+  admission promise through the existing `OperationOwner.wait()` path. The
+  focused test confirms rejection after the owner deadline while the driver's
+  pending-operation and working-byte reservations remain held until the GET
+  settles, then release. The legacy manifest is still fetched once and reused.
+- M11.1 documentation now describes CPSE as default, APSE as experimental and
+  opt-in, codec selection/contracts, immutable composition identity, supported
+  markerless reopen paths, and read-only offline verification. The 24-case
+  conformance matrix is explicitly distinguished from live AWS qualification.
+  API-reference/catalog generation was required because the documented source
+  digest includes `duraxis-database.ts`; generated references were refreshed and
+  formatted without changing public signatures.
+- M11.1 final gates passed: `pnpm typecheck:only`, `pnpm build`,
+  `pnpm format:check`, `pnpm validate:docs`, and
+  `pnpm test:run --no-file-parallelism` (126 files passed, 2 skipped; 1,351
+  passed, 49 skipped). `pnpm pack:check:built` passed for 9 packages. The CPSE
+  public API check against baseline `51989ee` passed (231 declarations; runtime
+  exports unchanged); CPSE persistence compatibility passed on Memory, Disk and
+  S3 test transport; APSE historical admission passed with 10 initialization
+  races; and `git diff --check` passed. No live AWS test was run; APSE remains
+  experimental and is not production-qualified by this codec-refactoring work.
 - M9.1 call-graph audit found the classic reference strategy's optional UTF-8
   fallback was unused: both runtime callers supply the injected ReferenceCodec.
   That fallback is removed and codec access is required. Statistics restoration

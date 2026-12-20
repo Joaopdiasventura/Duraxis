@@ -64,6 +64,21 @@ CPSE `recordFormat` option remains supported but cannot be combined with
 `physicalCodec`. Custom constructors belong in TypeScript configuration; only
 built-in identifiers are serializable.
 
+CPSE is the default physical engine. APSE is experimental and opt-in through
+`physicalStorage: { strategy: "adaptive" }`. New namespaces bind their engine
+and codec `formatIdentity` in an immutable composition marker before the first
+manifest is written. Reopening with a matching composition is supported;
+incompatible selections are rejected before storage mutation. Existing
+markerless CPSE JSON/Segmented databases (including mixed historical records)
+and APSE Binary V1 databases retain their supported reopen paths. No codec
+change implicitly converts persisted data.
+
+Offline recovery only verifies existing namespaces. It does not initialize a
+marker-only namespace or write a manifest, and it reports a conflict if the
+inspected manifest changes during verification. The 24-case engine/codec/driver
+conformance matrix includes S3 SDK test-transport runs; those runs do not claim
+live AWS qualification.
+
 ## Existing documentation anchors
 
 Earlier section links remain mapped to the centralized detailed contract.

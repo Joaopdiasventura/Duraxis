@@ -1069,6 +1069,76 @@ it("cancels legacy composition admission through its snapshot owner", async () =
   }
 });
 
+it("rejects snapshot admission at owner deadline while retaining ignored-abort I/O resources", async () => {
+  const storage = new MemoryStorageDriver(),
+    seeded = new DuraxisDatabase({ storage });
+  await seeded.defineCollection({
+    name: "deadline_admission",
+    fields: { id: { type: "number", primary: true } },
+    indexes: [],
+  });
+  await seeded.close();
+  const identityKey = "__duraxis/v1/composition",
+    identity = await storage.get(identityKey);
+  if (!identity) throw new Error("Missing seeded composition identity");
+  await storage.delete(identityKey, {
+    condition: { type: "if-version", version: identity.version },
+  });
+
+  let releaseRead!: () => void, reportReadStarted!: () => void, reportReadSettled!: () => void;
+  const readGate = new Promise<void>((resolve) => (releaseRead = resolve)),
+    readStarted = new Promise<void>((resolve) => (reportReadStarted = resolve)),
+    readSettled = new Promise<void>((resolve) => (reportReadSettled = resolve)),
+    originalGet = storage.get.bind(storage);
+  let held = false,
+    operationSignal: AbortSignal | undefined;
+  storage.get = async (key, options) => {
+    if (key === identityKey && !held) {
+      held = true;
+      operationSignal = options?.signal;
+      reportReadStarted();
+      await readGate; // Deliberately ignores the AbortSignal until released below.
+      reportReadSettled();
+      return null;
+    }
+    return originalGet(key, options);
+  };
+
+  const database = new DuraxisDatabase({
+    storage,
+    resources: { maxSnapshotLifetimeMs: 60, maxStorageReadBytes: 1024 },
+  });
+  try {
+    const operation = database.getCollectionDefinitions(),
+      startedAt = performance.now();
+    await readStarted;
+    const result = await Promise.race([
+      operation.then(
+        () => "resolved" as const,
+        () => "rejected" as const,
+      ),
+      new Promise<"late">((resolve) => setTimeout(() => resolve("late"), 300)),
+    ]);
+    expect(result).toBe("rejected");
+    expect(performance.now() - startedAt).toBeGreaterThanOrEqual(40);
+    expect(performance.now() - startedAt).toBeLessThan(300);
+    expect(operationSignal?.aborted).toBe(true);
+    expect(database.getMetrics().resources.current.pendingOperations).toBe(1);
+    expect(database.getMetrics().resources.current.workingBytes).toBe(1024);
+
+    releaseRead();
+    await readSettled;
+    await vi.waitFor(() => {
+      expect(database.getMetrics().resources.current.pendingOperations).toBe(0);
+      expect(database.getMetrics().resources.current.workingBytes).toBe(0);
+    });
+  } finally {
+    releaseRead();
+    storage.get = originalGet;
+    await database.close();
+  }
+});
+
 it.for(["classic", "adaptive"] as const)(
   "preserves and compares physical codec identity in %s transaction snapshots and rebases",
   async (strategy) => {

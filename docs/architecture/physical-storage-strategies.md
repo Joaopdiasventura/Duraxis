@@ -294,6 +294,25 @@ a conversion step. Compatibility with older runtimes is governed by the
 existing package compatibility contract; custom codec identities are additive
 metadata and require a runtime that understands this codec configuration.
 
+New namespaces publish a codec-independent `composition` marker under the
+namespace before publishing the first manifest. Its canonical identity names the
+physical engine and the codec's persisted `formatIdentity`, not a JavaScript
+class name. Admission checks this marker before dispatching metadata decoding or
+writing database objects. Matching normal opens can resume a marker-only
+initialization; incompatible compositions fail before mutation. Markerless
+reopen is supported for existing CPSE JSON/Segmented (including mixed historical
+records) and APSE Binary V1 namespaces, subject to their existing format checks.
+Other markerless experimental compositions are rejected rather than inferred.
+
+Offline recovery is read-only. It verifies an inspected manifest snapshot and
+reports a conflict if that manifest disappears or changes during verification.
+It never creates a marker or manifest, including for a marker-only namespace.
+
+The conformance matrix covers 24 engine/codec/driver combinations: CPSE and
+APSE with JSON, Segmented, Binary and a distinguishable custom codec on Memory,
+Disk and S3 SDK test transport. The S3 cases use a fake SDK transport. They are
+test-transport evidence, not live AWS performance or operational qualification.
+
 This requirement does not expand the existing compatibility contract for segmented records, beta formats, runtime downgrade, cursors or ownership transitions. Existing unsupported configurations remain unsupported.
 
 Layout-dependent codecs resolve and persist layouts through the engine's layout

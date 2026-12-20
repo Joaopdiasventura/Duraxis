@@ -37,6 +37,15 @@ engine identity/version. Conditional initialization reconciles uncertain outcome
 against the exact proposed revision; incompatible or unresolved admission prevents
 integrated writes. Published Core 1.1.2 rejects APSE heads before writing.
 
+New namespaces also receive an immutable, codec-independent `composition`
+marker before the manifest. It binds `adaptive-v1` to the codec's persisted
+`formatIdentity` and is checked before codec-specific metadata decoding. Matching
+normal opens resume marker-only initialization. Existing markerless APSE Binary
+V1 manifests remain supported; other markerless experimental compositions are
+rejected. Offline verification is read-only: marker-only namespaces are not
+initialized, and a manifest that disappears or changes during verification
+causes a conflict instead of a write.
+
 The embedded manifest publishes the logical schema, immutable layout references,
 collection lineage, index roots/policies and maintenance timestamps together.
 Only changed schemas/policies prepare layouts. Every record reference binds its
@@ -133,7 +142,8 @@ use complete reads. The parameterized conformance suites exercise
 create, insert, query, update, rollback, integrity verification and reopen for
 CPSE/APSE with JSON, Segmented, Binary and a distinguishable custom codec on
 Memory, Disk and the S3 SDK test transport (24 engine/codec/driver combinations).
-The S3 results use a fake SDK transport and are not live AWS qualification.
+The S3 results use a fake SDK transport and are not live AWS performance or
+operational qualification.
 
 Applications select built-ins with `physicalCodec: "json" | "segmented" |
 "binary"`, or pass a `PhysicalCodec` class directly. CPSE defaults to JSON and

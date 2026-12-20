@@ -10,18 +10,19 @@ APSE remains experimental. Implementation gates are listed in the
 [milestone checklist](README.md#milestone-checklist). Passing checks below does
 not imply production qualification or real S3 evidence.
 
-[Qualification results](qualification-results.json) record the measured build,
-validation commands, driver classifications and remaining limits. The latest serial
-workspace run passed 1,205 tests across 119 files; 49 existing tests across two
-files remain skipped. The focused integrated query/reorganization checks passed
-12 tests, including rejection of corrupted grouped/selective ranges and preservation
-of generated creation/update timestamps during physical conversion. Builds,
-workspace type checks, 231 baseline declaration exports, cross-version CPSE checks,
-published-runtime admission and documentation validation passed. Eleven executable
-examples and twelve README example blocks also passed.
-Final package validation inspected nine tarballs and passed external ESM,
-CommonJS, TypeScript, NestJS lifecycle and CLI migration/setup consumers without
-publishing.
+[Qualification results](qualification-results.json) record benchmark evidence,
+driver classifications and remaining APSE limits. APSE remains experimental:
+codec conformance does not imply universal performance superiority or production
+qualification. The physical codec composition matrix contains 24 test cases
+(CPSE/APSE × JSON/Segmented/Binary/custom × Memory/Disk/S3 SDK test transport).
+The S3 cases use a fake SDK transport and are not live AWS validation.
+
+The M11.1 workspace gates and current serial-suite counts are recorded in the
+[physical codec refactoring tracker](../physical-codec-refactoring-progress.md).
+That run distinguishes the 24-case matrix from full serial tests and from
+published-runtime compatibility checks. Final package validation covers nine
+tarballs and external ESM, CommonJS, TypeScript, NestJS lifecycle and CLI
+migration/setup consumers without publishing.
 
 ## Reproducible validation
 
@@ -58,6 +59,14 @@ node scripts/qualify-apse-admission.mjs
 The admission test checks no writes into an existing APSE namespace, a forced
 historical-runtime initialization winner and ten competing initialization races.
 This is published-runtime evidence, separate from the built-main comparison.
+
+New namespace admission uses a codec-independent immutable `composition` marker
+that binds engine identity and codec `formatIdentity` before the manifest is
+interpreted. Matching normal opens resume marker-only initialization. Supported
+markerless APSE Binary V1 databases retain their historical reopen path; other
+markerless experimental compositions are rejected. Offline verification never
+initializes a namespace or writes a marker or manifest; disappearance or change
+of the inspected manifest is reported as a conflict.
 
 Automated APSE tests include binary golden wire digests, malformed input and
 bounded codecs, randomized B+Tree updates/deletes under independent policies,

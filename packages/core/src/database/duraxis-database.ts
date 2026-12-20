@@ -3505,11 +3505,13 @@ export class DuraxisDatabase {
     this.pendingSnapshotAcquisitions++;
 
     try {
-      const admission = await this.keys.physical.admit?.({
-        storage: owner.storage,
-        resources: owner.scope,
-        signal: owner.signal,
-      });
+      const admission = await owner.wait(
+        this.keys.physical.admit?.({
+          storage: owner.storage,
+          resources: owner.scope,
+          signal: owner.signal,
+        }) ?? Promise.resolve(undefined),
+      );
       const stored = initialSnapshot
         ? null
         : admission?.kind === "initialized"
