@@ -1,3 +1,9 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Joaopdiasventura/Duraxis/main/assets/logo.svg" alt="Duraxis" width="320">
+</p>
+
+<p align="center"><strong>Your application. Your storage. Your database.</strong></p>
+
 # Pre-refactoring CPSE fixtures
 
 Baseline: commit `4f0e72b5f4c444f49ed4f89122e5a50cf7dc8195`, `@duraxis/core` 1.1.2, Node v24.21.0. The baseline ESM bundle used for database and ledger capture has SHA-256 `1a52c77b9b6ff9ff2256792341f98a71ef0a54d565fe8573ce12228af0113353`.

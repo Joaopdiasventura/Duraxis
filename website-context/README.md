@@ -1,3 +1,9 @@
+<p align="center">
+  <img src="../assets/logo.svg" alt="Duraxis" width="320">
+</p>
+
+<p align="center"><strong>Your application. Your storage. Your database.</strong></p>
+
 # Website content handoff
 
 This directory is the informational contract for a separate website repository. It owns product copy, capability/evidence records and semantic organization, and identifies the official visual assets; it does not prescribe UI implementation or a technology stack.

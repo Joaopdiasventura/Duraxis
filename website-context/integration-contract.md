@@ -1,3 +1,9 @@
+<p align="center">
+  <img src="../assets/logo.svg" alt="Duraxis" width="320">
+</p>
+
+<p align="center"><strong>Your application. Your storage. Your database.</strong></p>
+
 # Cross-repository content contract
 
 The Duraxis repository owns technical documentation, product knowledge, verified capability definitions, messaging, performance evidence and semantic organization. The official visual identity is owned by this repository: use [the Duraxis wordmark](../assets/logo.svg) and [standalone symbol](../assets/icon.svg) as the single source of truth. The website repository owns implementation, supporting illustrations, design system, components, responsive behavior, rendering, search, animation and deployment. This contract selects no frontend stack.

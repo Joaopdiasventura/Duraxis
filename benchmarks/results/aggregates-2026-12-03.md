@@ -1,3 +1,9 @@
+<p align="center">
+  <img src="../../assets/logo.svg" alt="Duraxis" width="320">
+</p>
+
+<p align="center"><strong>Your application. Your storage. Your database.</strong></p>
+
 # Native aggregate measurements — 2026-12-03
 
 Actual local measurements from the final benchmark suite, using Node 26.13.1. Each case contains three repetitions; p95/p99 with three repetitions are only the observed maximum, not reliable production tail estimates. All four workload configurations ran sequentially with a 256 MiB Node old-space limit on a shared 8 GB host. Timings are observations, not portable performance promises.

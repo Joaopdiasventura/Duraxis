@@ -4,8 +4,6 @@
 
 <p align="center"><strong>Your application. Your storage. Your database.</strong></p>
 
-### Duraxis
-
 Duraxis is an embedded database framework for TypeScript and Node.js. It brings a transactional document engine, typed ORM, native queries, schema migrations and pluggable storage into your application; it is not a hosted database server.
 
 Use Duraxis when you want transactional persistence inside a Node.js process and control over where data is stored. Choose another database when you need a separately operated server, a managed service, or a storage model outside the documented driver contracts.

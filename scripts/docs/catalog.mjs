@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { baseline, documents } from "./metadata.mjs";
 import { deriveEvidence } from "./evidence.mjs";
 import { getExampleCatalog } from "./example-sources.mjs";
+import { brandingHeader } from "./branding.mjs";
 export function derived(root = process.cwd()) {
   const docs = documents(root);
   const capabilityData = JSON.parse(
@@ -160,6 +161,7 @@ export function derived(root = process.cwd()) {
 }
 export function featureCatalog(data) {
   return (
+    brandingHeader("website-context/feature-catalog.md") +
     "# Verified feature catalog\n\nGenerated from capabilities.json. Duraxis 1.0.0 is stable and generally available. Public packages are published; capability maturity and operational requirements are classified independently.\n\n" +
     data.capabilities
       .map(
