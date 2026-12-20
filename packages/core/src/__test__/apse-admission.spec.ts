@@ -80,13 +80,40 @@ it("admits one engine under concurrent initial creation and reconciles uncertain
   }
 });
 
+it("admits concurrent matching codecs and rejects a competing initial composition", async () => {
+  const storage = new MemoryStorageDriver(),
+    matchingA = new DuraxisDatabase({ storage, physicalStorage: { strategy: "adaptive" } }),
+    matchingB = new DuraxisDatabase({ storage, physicalStorage: { strategy: "adaptive" } }),
+    competing = new DuraxisDatabase({ storage });
+  try {
+    const results = await Promise.allSettled([
+      matchingA.getCollectionDefinitions(),
+      matchingB.getCollectionDefinitions(),
+      competing.getCollectionDefinitions(),
+    ]);
+    expect(results[0]?.status).toBe("fulfilled");
+    expect(results[1]?.status).toBe("fulfilled");
+    expect(results[2]?.status).toBe("rejected");
+    const identity = await storage.get("__duraxis/v1/composition");
+    expect(identity).not.toBeNull();
+    expect(new TextDecoder().decode(identity!.data)).toContain('"engineIdentity":"adaptive-v1"');
+    expect(await storage.get("__duraxis/v1/manifest")).not.toBeNull();
+  } finally {
+    await matchingA.close();
+    await matchingB.close();
+    await competing.close();
+  }
+});
+
 it("rejects unresolved initialization without issuing integrated data writes", async () => {
   const storage = new MemoryStorageDriver(),
     put = vi.spyOn(storage, "put").mockRejectedValue(Error("unresolved initialization"));
   const db = new DuraxisDatabase({ storage, physicalStorage: { strategy: "adaptive" } });
   try {
     await expect(db.defineCollection(schema)).rejects.toThrow("unresolved initialization");
-    expect(put.mock.calls.every(([key]) => key.endsWith("/manifest"))).toBe(true);
+    expect(
+      put.mock.calls.every(([key]) => key.endsWith("/manifest") || key.endsWith("/composition")),
+    ).toBe(true);
   } finally {
     await db.close();
   }

@@ -595,7 +595,6 @@ export class DuraxisDatabase {
     callback: (tx: Transaction) => Promise<T> | T,
     options: LockOptions,
   ): Promise<T> {
-    await this.keys.physical.admit?.();
     this.assertAccess();
 
     if (this.closed || this.maintenance) throw new Error("Database is not accepting transactions");

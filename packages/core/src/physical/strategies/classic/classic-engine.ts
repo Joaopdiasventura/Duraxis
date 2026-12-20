@@ -10,6 +10,7 @@ import type { ResourceScope } from "../../../resources/resource-manager.js";
 import type { Manifest } from "../../../commit/metadata-models.js";
 import { PhysicalLayoutStore } from "../../shared/layouts/layout-store.js";
 import { recordEncodingRequiresLayout } from "../../shared/records/record-lifecycle.js";
+import { admitPhysicalComposition } from "../../shared/composition-identity.js";
 
 export interface ClassicEngineOptions {
   readonly namespace?: string;
@@ -74,6 +75,17 @@ export function createClassicEngine(
     records: createClassicRecords(references, codec, layouts),
     indexes: createClassicIndexes(codec.pages),
     metadata: createClassicMetadata(references, codec.metadata, codec.formatIdentity),
+    ...(options.storage
+      ? {
+          admit: () =>
+            admitPhysicalComposition(
+              options.storage!,
+              references.manifestKey,
+              { engineIdentity: "classic-v1", codecFormatIdentity: codec.formatIdentity },
+              Math.min(16 * 1024 * 1024, codec.metadata.maxBytes),
+            ),
+        }
+      : {}),
     ...(prepareLayouts ? { prepareLayouts } : {}),
     ...(layouts ? { close: () => layouts.close() } : {}),
   });

@@ -17,6 +17,19 @@ type PhysicalStorageFactoryOptions = Pick<
   Partial<Pick<DuraxisDatabaseOptions, "storage">>;
 
 const builtInCodecs = { json: JSONCodec, segmented: SegmentedCodec, binary: BinaryCodec } as const;
+const metadataFamilies = [
+  "outcomes",
+  "commits",
+  "sequences",
+  "idempotency",
+  "locks",
+  "leases",
+  "migrations",
+  "indexPolicies",
+  "statistics",
+  "manifests",
+  "controlHeads",
+] as const;
 
 export function createPhysicalStorage(
   options: PhysicalStorageFactoryOptions,
@@ -156,10 +169,14 @@ function validateCodec(codec: PhysicalCodec): void {
   requireMethods("IndexPageCodec", codec.pages, ["encode", "decode", "measure", "cloneForStaging"]);
   requireRepresentation("IndexPageCodec.keyRepresentation", codec.pages.keyRepresentation);
   requireRepresentation("IndexPageCodec.valueRepresentation", codec.pages.valueRepresentation);
-  if (!methodTable(codec.metadata)) throw new TypeError("MetadataCodec must be an object");
-  for (const [family, operation] of Object.entries(codec.metadata))
-    if (family !== "maxBytes")
-      requireMethods(`MetadataCodec.${family}`, operation, ["encode", "decode"]);
+  if (codec.metadata === null || typeof codec.metadata !== "object")
+    throw new TypeError("MetadataCodec must be an object");
+  for (const family of metadataFamilies) {
+    const operation = Reflect.get(codec.metadata, family);
+    if (operation === undefined || operation === null)
+      throw new TypeError(`MetadataCodec.${family} is required by the PhysicalCodec contract`);
+    requireMethods(`MetadataCodec.${family}`, operation, ["encode", "decode"]);
+  }
   requireMethods("ReferenceCodec", codec.references, [
     "encode",
     "decode",
@@ -208,25 +225,20 @@ function validateCodec(codec: PhysicalCodec): void {
     throw new TypeError("Physical codec returned invalid record resource bounds");
 }
 
-function methodTable(value: unknown): Record<string, unknown> | undefined {
-  if (value === null || typeof value !== "object") return undefined;
-  return Object.fromEntries(Object.entries(value));
-}
-
 function requireMethods(label: string, value: unknown, methods: readonly string[]): void {
-  const table = methodTable(value);
+  if (value === null || (typeof value !== "object" && typeof value !== "function"))
+    throw new TypeError(`${label} must be an object implementing its codec contract`);
   for (const method of methods)
-    if (!table || typeof table[method] !== "function")
+    if (typeof Reflect.get(value, method) !== "function")
       throw new TypeError(`${label}.${method}() is required by the PhysicalCodec contract`);
 }
 
 function requireRepresentation(label: string, value: unknown): void {
   if (!value || typeof value !== "object") throw new TypeError(`${label} is required`);
-  const table = methodTable(value)!;
-  if (table.kind === "tree-default") return;
-  if (table.kind !== "encoded")
-    throw new TypeError(`${label}.kind must be tree-default or encoded`);
+  const kind = Reflect.get(value, "kind");
+  if (kind === "tree-default") return;
+  if (kind !== "encoded") throw new TypeError(`${label}.kind must be tree-default or encoded`);
   for (const method of ["encode", "decode"])
-    if (typeof table[method] !== "function")
+    if (typeof Reflect.get(value, method) !== "function")
       throw new TypeError(`${label}.${method}() is required for encoded representation`);
 }

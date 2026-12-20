@@ -241,3 +241,17 @@ export function validateRecordStorageOperation(
   )
     throw new TypeError("Coalesced range fieldDecoder.decodeFields() is required");
 }
+
+export function validateRecordValidationResult(
+  value: unknown,
+): asserts value is import("../contracts/physical-codec.js").RecordValidationResult {
+  if (!object(value))
+    throw new TypeError(
+      "RecordCodec.validate() returned an invalid RecordValidationResult: expected an object",
+    );
+  if (value.kind === "structural-only") return;
+  if (value.kind === "decoded-document" && object(value.document)) return;
+  throw new TypeError(
+    "RecordCodec.validate() returned an invalid RecordValidationResult: expected structural-only or decoded-document",
+  );
+}

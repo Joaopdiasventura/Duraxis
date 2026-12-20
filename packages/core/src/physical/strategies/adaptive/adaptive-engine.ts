@@ -22,6 +22,7 @@ import { AdaptiveLayoutStore } from "./layout-store.js";
 import { createAdaptiveRecords, createAdaptivePlainRecords } from "./record-storage.js";
 import { recordEncodingRequiresLayout } from "../../shared/records/record-lifecycle.js";
 import { createAdaptiveIndexes } from "./adaptive-indexes.js";
+import { admitPhysicalComposition } from "../../shared/composition-identity.js";
 import type { PhysicalCodec } from "../../contracts/physical-codec.js";
 import type { RecordReadContext } from "../../contracts/record-storage-strategy.js";
 
@@ -201,6 +202,12 @@ export function createAdaptiveEngine(
     },
     admit() {
       return (admission ??= (async () => {
+        await admitPhysicalComposition(
+          options.storage,
+          references.manifestKey,
+          { engineIdentity: "adaptive-v1", codecFormatIdentity: codec.formatIdentity },
+          metadata.maxManifestBytes,
+        );
         const current = await options.storage.get(references.manifestKey, {
           maxBytes: metadata.maxManifestBytes,
         });

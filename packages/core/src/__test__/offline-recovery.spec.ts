@@ -7,6 +7,7 @@ import { StorageKeyManager } from "../security/storage-key-manager.js";
 import { BPlusTree } from "../indexes/bptree/bptree.js";
 import { BPlusTreeNodeStore } from "../indexes/bptree/bptree-node-store.js";
 import { BPlusTreeNodeCache } from "../indexes/bptree/bptree-node-cache.js";
+import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
 
 it.each(["json", "segmented"] as const)(
   "verifies every namespace and transaction evidence without mutating %s data",
@@ -74,3 +75,21 @@ it.each(["missing-outcomes", "invalid-outcomes", "transaction-lock"] as const)(
     expect(put).not.toHaveBeenCalled();
   },
 );
+
+it("rejects an incompatible composition before offline recovery decodes its manifest", async () => {
+  const storage = new MemoryStorageDriver(),
+    adaptive = new DuraxisDatabase({
+      storage,
+      physicalStorage: { strategy: "adaptive" },
+      physicalCodec: BinaryCodec,
+    });
+  await adaptive.defineCollection({
+    name: "records",
+    fields: { id: { type: "number", primary: true } },
+    indexes: [],
+  });
+  await adaptive.close();
+  const writes = storage.getMetrics().writes;
+  await expect(verifyOfflineRecovery(storage)).rejects.toThrow(/composition|identity/i);
+  expect(storage.getMetrics().writes).toBe(writes);
+});

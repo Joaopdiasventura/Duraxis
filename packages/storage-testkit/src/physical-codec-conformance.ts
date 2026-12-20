@@ -152,6 +152,36 @@ export function definePhysicalCodecDriverSuite(
     strategy: PhysicalStrategyName,
   ) => ConformanceDatabase,
 ): void {
+  it(`${driverName}: composition admission is consistent across concurrent matches and a competing engine`, async () => {
+    const storage = await createStorage(),
+      namespace = `composition-admission-${driverName.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}`,
+      matchingA = createDatabase(storage, namespace, "binary", "adaptive"),
+      matchingB = createDatabase(storage, namespace, "binary", "adaptive"),
+      competing = createDatabase(storage, namespace, "binary", "classic");
+    try {
+      const matching = await Promise.allSettled([
+        matchingA.verifyIntegrity(),
+        matchingB.verifyIntegrity(),
+      ]);
+      expect(matching.map((result) => result.status)).toEqual(["fulfilled", "fulfilled"]);
+      const prefix = `${namespace}/`,
+        before = await storage.list(prefix),
+        identity = await storage.get(`${prefix}composition`);
+      expect(identity).not.toBeNull();
+      await expect(competing.verifyIntegrity()).rejects.toThrow(/composition|identity/i);
+      expect(await storage.list(prefix)).toEqual(before);
+      expect(await storage.get(`${prefix}composition`)).toMatchObject({
+        version: identity!.version,
+        data: identity!.data,
+      });
+    } finally {
+      await matchingA.close();
+      await matchingB.close();
+      await competing.close();
+      await storage.close?.();
+    }
+  });
+
   for (const strategy of ["classic", "adaptive"] as const)
     for (const codec of ["json", "segmented", "binary", "custom"] as const)
       it(`${driverName}: ${strategy} + ${codec} creates, reopens, mutates and queries`, async () => {

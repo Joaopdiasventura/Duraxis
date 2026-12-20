@@ -22,6 +22,7 @@ import {
   validateRecordCapabilities,
   validateRecordDescriptor,
   validateRecordStorageOperation,
+  validateRecordValidationResult,
 } from "../codec-runtime-validation.js";
 
 export interface PreparedRecordBinding {
@@ -286,6 +287,7 @@ export class RecordLifecycle {
     let retained = false;
     try {
       const validation = this.#codec.records.validate(bytes, context);
+      validateRecordValidationResult(validation);
       if (validation.kind === "decoded-document") {
         const decodedLogicalBytes = this.#codec.records.logicalSize(
           validation.document,

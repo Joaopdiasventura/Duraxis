@@ -29,12 +29,13 @@ export async function verifyOfflineRecovery(
       throw new StorageError("Offline verification inventory limit exceeded", "RESOURCE_LIMIT");
 
     if (entry.key.endsWith("/manifest")) namespaces.add(entry.key.slice(0, -9));
+    else if (entry.key.endsWith("/composition")) namespaces.add(entry.key.slice(0, -12));
 
-    const managed = (
-      options.physicalStorage?.strategy === "adaptive"
-        ? /^(.*)\/adaptive\/v1\/(?:objects\/|commits\/|indexes\/nodes\/|layouts\/|statistics$)/
-        : /^(.*)\/(?:objects\/|commits\/|indexes\/nodes\/|statistics\/catalog-v1$)/
-    ).exec(entry.key);
+    const managed =
+      /^(.*)\/adaptive\/v1\/(?:objects\/|commits\/|indexes\/nodes\/|layouts\/|statistics$)/.exec(
+        entry.key,
+      ) ??
+      /^(.*)\/(?:objects\/|commits\/|indexes\/nodes\/|statistics\/catalog-v1$)/.exec(entry.key);
 
     if (managed) required.add(managed[1]!);
   }
@@ -55,6 +56,7 @@ export async function verifyOfflineRecovery(
     const keys = createPhysicalStorage({ ...options, namespace, storage });
 
     try {
+      await keys.physical.admit?.();
       const object = await storage.get(keys.manifestKey, { signal });
 
       if (!object) throw new StorageError("Control head disappeared", "CORRUPTION");

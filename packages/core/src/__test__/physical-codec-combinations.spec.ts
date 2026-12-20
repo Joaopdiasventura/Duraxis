@@ -11,6 +11,7 @@ import type {
   PhysicalCodec,
   ObjectReferenceDescriptor,
   RecordEncodingRepresentation,
+  IndexPageCodec,
 } from "../physical/contracts/physical-codec.js";
 import type { BPlusTreeNode } from "../indexes/bptree/bptree-node.js";
 import type { MetadataContext } from "../physical/contracts/physical-codec.js";
@@ -72,6 +73,85 @@ it("rejects a codec without record validation before physical storage setup", ()
   expect(() =>
     createPhysicalStorage({ storage: new MemoryStorageDriver() }, MissingValidationCodec),
   ).toThrow("does not implement the required codec contracts");
+});
+
+it("accepts class-backed codec components and encoded page representations", () => {
+  const base = new JSONCodec();
+  class EncodedTextRepresentation {
+    public readonly kind = "encoded" as const;
+    public encode(bytes: Uint8Array): Uint8Array {
+      return Uint8Array.from(bytes);
+    }
+    public decode(text: string): Uint8Array {
+      return new TextEncoder().encode(text);
+    }
+  }
+  class ClassBackedPages implements IndexPageCodec {
+    public readonly maxBytes = base.pages.maxBytes;
+    public readonly keyRepresentation = new EncodedTextRepresentation();
+    public readonly valueRepresentation = new EncodedTextRepresentation();
+    public encode(node: BPlusTreeNode): Uint8Array {
+      return base.pages.encode(node);
+    }
+    public decode(bytes: Uint8Array): BPlusTreeNode {
+      return base.pages.decode(bytes);
+    }
+    public measure(node: BPlusTreeNode): number {
+      return base.pages.measure(node);
+    }
+    public cloneForStaging(node: BPlusTreeNode): BPlusTreeNode {
+      return base.pages.cloneForStaging(node);
+    }
+  }
+  class ClassBackedCodec implements PhysicalCodec {
+    public readonly id = "class-backed-codec-v1";
+    public readonly formatIdentity = base.formatIdentity;
+    public readonly records = base.records;
+    public readonly pages = new ClassBackedPages();
+    public readonly references = base.references;
+    public readonly metadata = {
+      ...base.metadata,
+      extension: new EncodedTextRepresentation(),
+    };
+  }
+  const storage = new MemoryStorageDriver(),
+    physical = createPhysicalStorage({ storage }, ClassBackedCodec).physical;
+  expect(physical.codec.pages.keyRepresentation.kind).toBe("encoded");
+  expect(physical.codec.pages.valueRepresentation.kind).toBe("encoded");
+});
+
+it("rejects malformed record validation results and releases verification reservations", async () => {
+  class MalformedValidationCodec extends JSONCodec {
+    public override readonly records = new Proxy(
+      { ...new JSONCodec().records },
+      {
+        get(target, property, receiver) {
+          if (property === "validate") return () => ({ kind: "decoded-document", document: null });
+          return Reflect.get(target, property, receiver);
+        },
+      },
+    );
+  }
+  const storage = new MemoryStorageDriver(),
+    resources = new ResourceScope({
+      workingBytes: DEFAULT_RESOURCE_LIMITS.maxTransactionWorkingBytes,
+    }),
+    physical = createPhysicalStorage({ storage }, resources, MalformedValidationCodec).physical,
+    bytes = new JSONCodec().records.encode({ id: 1 });
+  await expect(
+    physical.records.validateRecord(bytes, {
+      storage,
+      resources,
+      limits: {
+        logicalDocumentBytes: 1024,
+        persistedBytes: 4096,
+        structuralBytes: 8192,
+        structuralDepth: 16,
+      },
+    }),
+  ).rejects.toThrow(/invalid RecordValidationResult/);
+  expect(resources.metrics().current.workingBytes).toBe(0);
+  resources.close();
 });
 
 it("rejects invalid capability and resource contracts before storage mutation", () => {
@@ -169,68 +249,6 @@ it("rejects invocation-time bounds and conflicting layout descriptors before ret
 });
 
 it("delegates custom page, reference and metadata operations through committed reopen reads", async () => {
-  const calls = { pageEncode: 0, pageDecode: 0, pageMeasure: 0, reference: 0, manifest: 0 };
-  class InstrumentedComponentsCodec implements PhysicalCodec {
-    public readonly id = "instrumented-components-v1";
-    public readonly formatIdentity = "instrumented-components-v1";
-    public readonly records: PhysicalCodec["records"];
-    public readonly pages: PhysicalCodec["pages"];
-    public readonly references: PhysicalCodec["references"];
-    public readonly metadata: PhysicalCodec["metadata"];
-    public readonly layouts: NonNullable<PhysicalCodec["layouts"]>;
-    public constructor() {
-      const base = new BinaryCodec();
-      this.records = base.records;
-      this.layouts = base.layouts;
-      this.pages = Object.freeze({
-        ...base.pages,
-        encode(node: BPlusTreeNode) {
-          calls.pageEncode++;
-          return base.pages.encode(node);
-        },
-        decode(bytes: Uint8Array) {
-          calls.pageDecode++;
-          return base.pages.decode(bytes);
-        },
-        measure(node: BPlusTreeNode) {
-          calls.pageMeasure++;
-          return base.pages.measure(node);
-        },
-      });
-      this.references = Object.freeze({
-        ...base.references,
-        encode(value: string, context?: Parameters<typeof base.references.encode>[1]) {
-          calls.reference++;
-          return base.references.encode(value, context);
-        },
-        decode(bytes: Uint8Array, context?: Parameters<typeof base.references.decode>[1]) {
-          calls.reference++;
-          return base.references.decode(bytes, context);
-        },
-        encodeObjectDescriptor(descriptor: ObjectReferenceDescriptor) {
-          calls.reference++;
-          return base.references.encodeObjectDescriptor(descriptor);
-        },
-        decodeObjectDescriptor(bytes: Uint8Array) {
-          calls.reference++;
-          return base.references.decodeObjectDescriptor(bytes);
-        },
-      });
-      this.metadata = Object.freeze({
-        ...base.metadata,
-        manifests: Object.freeze({
-          encode(value: Manifest, context: MetadataContext) {
-            calls.manifest++;
-            return base.metadata.manifests.encode(value, context);
-          },
-          decode(bytes: Uint8Array, context: MetadataContext) {
-            calls.manifest++;
-            return base.metadata.manifests.decode(bytes, context);
-          },
-        }),
-      });
-    }
-  }
   const schema: CollectionDefinition = {
     name: "instrumented_components",
     fields: {
@@ -240,6 +258,92 @@ it("delegates custom page, reference and metadata operations through committed r
     indexes: [{ name: "group_idx", fields: [{ field: "group", order: "ASC" }], unique: false }],
   };
   for (const strategy of ["classic", "adaptive"] as const) {
+    const calls = {
+      pageEncode: 0,
+      pageDecode: 0,
+      pageMeasure: 0,
+      referenceEncode: 0,
+      referenceDecode: 0,
+      manifestEncode: 0,
+      manifestDecode: 0,
+      controlHeadDecode: 0,
+    };
+    class InstrumentedComponentsCodec implements PhysicalCodec {
+      public readonly id = "instrumented-components-v1";
+      public readonly formatIdentity = "instrumented-components-v1";
+      public readonly records: PhysicalCodec["records"];
+      public readonly pages: PhysicalCodec["pages"];
+      public readonly references: PhysicalCodec["references"];
+      public readonly metadata: PhysicalCodec["metadata"];
+      public readonly layouts: NonNullable<PhysicalCodec["layouts"]>;
+      public constructor() {
+        const base = new BinaryCodec();
+        this.records = base.records;
+        this.layouts = base.layouts;
+        this.pages = Object.freeze({
+          ...base.pages,
+          encode(node: BPlusTreeNode) {
+            calls.pageEncode++;
+            return base.pages.encode(node);
+          },
+          decode(bytes: Uint8Array) {
+            calls.pageDecode++;
+            return base.pages.decode(bytes);
+          },
+          measure(node: BPlusTreeNode) {
+            calls.pageMeasure++;
+            return base.pages.measure(node);
+          },
+        });
+        this.references = Object.freeze({
+          ...base.references,
+          encode(value: string, context?: Parameters<typeof base.references.encode>[1]) {
+            calls.referenceEncode++;
+            return base.references.encode(value, context);
+          },
+          decode(bytes: Uint8Array, context?: Parameters<typeof base.references.decode>[1]) {
+            calls.referenceDecode++;
+            return base.references.decode(bytes, context);
+          },
+          encodeObjectDescriptor(descriptor: ObjectReferenceDescriptor) {
+            calls.referenceEncode++;
+            return base.references.encodeObjectDescriptor(descriptor);
+          },
+          decodeObjectDescriptor(bytes: Uint8Array) {
+            calls.referenceDecode++;
+            return base.references.decodeObjectDescriptor(bytes);
+          },
+        });
+        this.metadata = Object.freeze({
+          ...base.metadata,
+          controlHeads: Object.freeze({
+            encode(
+              value: Parameters<typeof base.metadata.controlHeads.encode>[0],
+              context: Parameters<typeof base.metadata.controlHeads.encode>[1],
+            ) {
+              return base.metadata.controlHeads.encode(value, context);
+            },
+            decode(
+              bytes: Parameters<typeof base.metadata.controlHeads.decode>[0],
+              context: Parameters<typeof base.metadata.controlHeads.decode>[1],
+            ) {
+              calls.controlHeadDecode++;
+              return base.metadata.controlHeads.decode(bytes, context);
+            },
+          }),
+          manifests: Object.freeze({
+            encode(value: Manifest, context: MetadataContext) {
+              calls.manifestEncode++;
+              return base.metadata.manifests.encode(value, context);
+            },
+            decode(bytes: Uint8Array, context: MetadataContext) {
+              calls.manifestDecode++;
+              return base.metadata.manifests.decode(bytes, context);
+            },
+          }),
+        });
+      }
+    }
     const storage = new MemoryStorageDriver(),
       options = {
         storage,
@@ -253,14 +357,22 @@ it("delegates custom page, reference and metadata operations through committed r
       await transaction.insertDocument("instrumented_components", { id: 2, group: "a" });
     });
     await first.close();
+    const readsBeforeReopen = {
+      pageDecode: calls.pageDecode,
+      referenceDecode: calls.referenceDecode,
+      metadataDecode: calls.manifestDecode + calls.controlHeadDecode,
+    };
     const reopened = new DuraxisDatabase(options);
     try {
       expect(await reopened.getDocument("instrumented_components", 1)).toEqual({ group: "a" });
       expect(calls.pageEncode).toBeGreaterThan(0);
       expect(calls.pageDecode).toBeGreaterThan(0);
       expect(calls.pageMeasure).toBeGreaterThan(0);
-      expect(calls.reference).toBeGreaterThan(0);
-      expect(calls.manifest).toBeGreaterThan(0);
+      expect(calls.referenceDecode).toBeGreaterThan(readsBeforeReopen.referenceDecode);
+      expect(calls.manifestDecode + calls.controlHeadDecode).toBeGreaterThan(
+        readsBeforeReopen.metadataDecode,
+      );
+      expect(calls.pageDecode).toBeGreaterThan(readsBeforeReopen.pageDecode);
     } finally {
       await reopened.close();
     }
@@ -631,6 +743,17 @@ it("reopens legacy APSE Binary manifests without a codec identity marker", async
   );
   await database.close();
 
+  const identityKey = "__duraxis/v1/composition",
+    identity = await storage.get(identityKey);
+  if (!identity) throw new Error("Missing initialized composition identity");
+  expect(
+    (
+      await storage.delete(identityKey, {
+        condition: { type: "if-version", version: identity.version },
+      })
+    ).success,
+  ).toBe(true);
+
   const manifestKey = "__duraxis/v1/manifest",
     originalGet = storage.get.bind(storage),
     original = await originalGet(manifestKey);
@@ -663,6 +786,122 @@ it("reopens legacy APSE Binary manifests without a codec identity marker", async
     storage.get = originalGet;
     await reopened.close();
   }
+});
+
+it("checks the codec-independent composition identity before dispatching metadata decoding", async () => {
+  const storage = new MemoryStorageDriver(),
+    database = new DuraxisDatabase({ storage });
+  await database.defineCollection({
+    name: "admission",
+    fields: { id: { type: "number", primary: true } },
+    indexes: [],
+  });
+  await database.close();
+
+  let decodeCalls = 0;
+  class IncompatibleJSONCodec extends JSONCodec {
+    public override readonly id = "incompatible-json-v1";
+    public override readonly formatIdentity = "incompatible-json-v1";
+    public override readonly metadata = (() => {
+      const base = new JSONCodec().metadata;
+      return {
+        ...base,
+        manifests: {
+          ...base.manifests,
+          decode: (...args: Parameters<typeof base.manifests.decode>) => {
+            decodeCalls++;
+            return base.manifests.decode(...args);
+          },
+        },
+      };
+    })();
+  }
+  const writes = storage.getMetrics().writes,
+    incompatible = new DuraxisDatabase({ storage, physicalCodec: IncompatibleJSONCodec });
+  try {
+    await expect(incompatible.getCollectionDefinitions()).rejects.toThrow(/codec identity/i);
+    expect(decodeCalls).toBe(0);
+    expect(storage.getMetrics().writes).toBe(writes);
+  } finally {
+    await incompatible.close();
+  }
+});
+
+it("recovers matching incomplete initialization and rejects a competing composition", async () => {
+  const storage = new MemoryStorageDriver(),
+    classic = createPhysicalStorage({ storage }, JSONCodec),
+    adaptive = createPhysicalStorage(
+      { storage, physicalStorage: { strategy: "adaptive" } },
+      BinaryCodec,
+    );
+  if (!classic.physical.admit || !adaptive.physical.admit)
+    throw new Error("Physical engine did not expose admission");
+
+  await classic.physical.admit();
+  const writes = storage.getMetrics().writes,
+    marker = await storage.get("__duraxis/v1/composition");
+  expect(marker).not.toBeNull();
+  await classic.physical.admit();
+  expect(storage.getMetrics().writes).toBe(writes);
+  await expect(adaptive.physical.admit()).rejects.toThrow(/composition|identity/i);
+  expect(storage.getMetrics().writes).toBe(writes);
+  expect(await storage.get("__duraxis/v1/manifest")).toBeNull();
+});
+
+it("rejects a corrupted composition identity before writing", async () => {
+  const storage = new MemoryStorageDriver(),
+    database = new DuraxisDatabase({ storage });
+  await database.defineCollection({
+    name: "identity",
+    fields: { id: { type: "number", primary: true } },
+    indexes: [],
+  });
+  await database.close();
+  const identityKey = "__duraxis/v1/composition",
+    identity = await storage.get(identityKey);
+  if (!identity) throw new Error("Missing composition identity");
+  await storage.put(identityKey, new TextEncoder().encode('{"engineIdentity":"classic-v1"}'), {
+    condition: { type: "if-version", version: identity.version },
+  });
+  const writes = storage.getMetrics().writes,
+    reopened = new DuraxisDatabase({ storage });
+  try {
+    await expect(reopened.getCollectionDefinitions()).rejects.toThrow(/corrupted.*identity/i);
+    expect(storage.getMetrics().writes).toBe(writes);
+  } finally {
+    await reopened.close();
+  }
+});
+
+it("publishes one composition identity under matching and competing initialization", async () => {
+  const storage = new MemoryStorageDriver(),
+    classicA = createPhysicalStorage({ storage }, JSONCodec),
+    classicB = createPhysicalStorage({ storage }, JSONCodec),
+    adaptive = createPhysicalStorage(
+      { storage, physicalStorage: { strategy: "adaptive" } },
+      BinaryCodec,
+    );
+  const admitted = [classicA, classicB, adaptive].map((context) => {
+    if (!context.physical.admit) throw new Error("Physical engine did not expose admission");
+    return context.physical.admit();
+  });
+  const outcomes = await Promise.allSettled(admitted),
+    fulfilled = outcomes.filter((outcome) => outcome.status === "fulfilled").length,
+    rejected = outcomes.filter((outcome) => outcome.status === "rejected").length;
+  expect(fulfilled).toBeGreaterThanOrEqual(1);
+  expect(fulfilled).toBeLessThanOrEqual(2);
+  expect(rejected).toBe(3 - fulfilled);
+  const marker = await storage.get("__duraxis/v1/composition");
+  if (!marker) throw new Error("Concurrent admission did not publish an identity");
+  const identity = JSON.parse(new TextDecoder().decode(marker.data)) as {
+    engineIdentity: string;
+    codecFormatIdentity: string;
+  };
+  expect(
+    identity.engineIdentity === "classic-v1" &&
+      identity.codecFormatIdentity === "cpse-json-segmented-v1",
+  ).toBe(fulfilled === 2);
+  expect(await storage.list("__duraxis/v1/")).toHaveLength(1);
 });
 
 it.for(["classic", "adaptive"] as const)(
