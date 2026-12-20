@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { baseline, documents } from "./metadata.mjs";
 import { deriveEvidence } from "./evidence.mjs";
+import { getExampleCatalog } from "./example-sources.mjs";
 export function derived(root = process.cwd()) {
   const docs = documents(root);
   const capabilityData = JSON.parse(
@@ -70,22 +71,16 @@ export function derived(root = process.cwd()) {
     packageRecords,
     documents: docs,
     legacyDocuments: legacy,
-    examples: [
-      "core",
-      "apse",
-      "standalone",
-      "nestjs",
-      "disk",
-      "migration",
-      "rest-api",
-      "workspace",
-      "reservations",
-      "analytics",
-      "nestjs-http",
-    ].map((name) => ({
-      id: `example-${name}`,
-      path: `docs/examples/${name}.ts`,
-      execution: "local-memory-or-temporary-disk",
+    examples: getExampleCatalog(root).map((example) => ({
+      id: `example-${example.id}`,
+      path: example.source,
+      kind: example.kind,
+      execution:
+        example.kind === "runnable"
+          ? "local-memory-or-temporary-disk"
+          : example.kind === "cli-smoke"
+            ? "offline-cli"
+            : example.kind,
       validation: "pnpm validate:docs:examples",
     })),
   };
@@ -111,26 +106,22 @@ export function derived(root = process.cwd()) {
       )
       .map((d) => ({ id: d.id, slug: d.slug, path: d.path })),
   };
-  const categories = [
-    "getting-started",
-    "fundamentals",
-    "orm",
-    "queries",
-    "transactions",
-    "storage",
-    "migrations",
-    "cli",
-    "integrations",
-    "guides",
-    "operations",
-    "architecture",
-    "reference",
-    "product",
-    "performance",
-    "contributing",
-    "decisions",
-    "engineering-reports",
-  ];
+  const navigationGroups = ["Start", "Build", "Deploy & Operate", "Reference"];
+  const secondaryGroups = ["Architecture", "Contributing"];
+  const eligible = (d) =>
+    d.path.startsWith("docs/") &&
+    d.visibility === "public" &&
+    !["historical", "contributor", "decision"].includes(d.documentType);
+  const navigationEntries = (group) =>
+    docs
+      .filter((d) => eligible(d) && d.navigationGroup === group)
+      .sort(
+        (a, b) =>
+          Number(!a.path.endsWith("/README.md")) - Number(!b.path.endsWith("/README.md")) ||
+          a.order - b.order ||
+          a.id.localeCompare(b.id),
+      )
+      .map((d) => d.id);
   output["website-context/navigation.json"] = {
     schemaVersion: 1,
     baseline,
@@ -144,26 +135,14 @@ export function derived(root = process.cwd()) {
       "website-use-cases",
       "website-faq",
     ],
-    documentation: categories
-      .map((category) => ({
-        category,
-        documents: docs
-          .filter(
-            (d) =>
-              d.path.startsWith("docs/") &&
-              d.category === category &&
-              d.visibility === "public" &&
-              !["historical", "contributor", "decision"].includes(d.documentType),
-          )
-          .sort(
-            (a, b) =>
-              Number(!a.path.endsWith("/README.md")) - Number(!b.path.endsWith("/README.md")) ||
-              a.order - b.order ||
-              a.id.localeCompare(b.id),
-          )
-          .map((d) => d.id),
-      }))
-      .filter((group) => group.documents.length > 0),
+    documentation: navigationGroups.map((category) => ({
+      category,
+      documents: navigationEntries(category),
+    })),
+    secondary: secondaryGroups.map((category) => ({
+      category,
+      documents: navigationEntries(category),
+    })),
   };
   output["website-context/benchmark-evidence.json"] = {
     schemaVersion: 1,

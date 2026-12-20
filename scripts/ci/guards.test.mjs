@@ -61,9 +61,14 @@ test("release trust and gate fail closed", () => {
     { head_repository: { full_name: "fork/repo" } },
   ])
     assert.equal(trustedRun({ ...run, ...change }, "owner/repo", "abc"), false);
-  const jobs = ["changes", "validate", "compatibility", "quality-security", "ci-gate"].map(
-    (name) => ({ name, status: "completed", conclusion: "success" }),
-  );
+  const jobs = [
+    "changes",
+    "validate",
+    "docs-examples",
+    "compatibility",
+    "quality-security",
+    "ci-gate",
+  ].map((name) => ({ name, status: "completed", conclusion: "success" }));
   assert.equal(validGate(jobs), true);
   for (const conclusion of ["skipped", "failure", "cancelled", null])
     assert.equal(
@@ -153,19 +158,25 @@ test("structural publication policy rejects unsafe workflow changes", async () =
 test("CI gate permits only intentional documentation skips", async () => {
   const { evaluate } = await import("./gate.mjs");
   const jobs = Object.fromEntries(
-    ["changes", "validate", "compatibility", "quality-security"].map((name) => [
+    ["changes", "validate", "docs-examples", "compatibility", "quality-security"].map((name) => [
       name,
       { result: "success" },
     ]),
   );
   assert.equal(evaluate(jobs), true);
+  assert.equal(evaluate({ ...jobs, "docs-examples": { result: "skipped" } }), true);
   const docs = {
     ...jobs,
     changes: {
       result: "success",
-      outputs: { functional: "false", classification: "documentation-only" },
+      outputs: {
+        functional: "false",
+        classification: "documentation-only",
+        docs_examples: "false",
+      },
     },
     validate: { result: "skipped" },
+    "docs-examples": { result: "skipped" },
     compatibility: { result: "skipped" },
   };
   assert.equal(evaluate(docs, { eventName: "pull_request" }), true);

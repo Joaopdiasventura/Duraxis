@@ -1,5 +1,11 @@
 import { appendFileSync } from "node:fs";
-export const requiredJobs = ["changes", "validate", "compatibility", "quality-security"];
+export const requiredJobs = [
+  "changes",
+  "validate",
+  "docs-examples",
+  "compatibility",
+  "quality-security",
+];
 export function evaluate(jobs, { eventName } = {}) {
   if (!jobs || typeof jobs !== "object") return false;
   const docs =
@@ -7,10 +13,24 @@ export function evaluate(jobs, { eventName } = {}) {
     jobs.changes?.result === "success" &&
     jobs.changes.outputs?.functional === "false" &&
     jobs.changes.outputs?.classification === "documentation-only";
-  return requiredJobs.every(
-    (name) =>
-      jobs[name]?.result === "success" ||
-      (docs && ["validate", "compatibility"].includes(name) && jobs[name]?.result === "skipped"),
+  const examples =
+    jobs["docs-examples"]?.result === "success" ||
+    (jobs["docs-examples"]?.result === "skipped" && jobs.validate?.result === "success") ||
+    (docs &&
+      jobs.changes.outputs?.docs_examples !== "true" &&
+      jobs["docs-examples"]?.result === "skipped");
+  return (
+    examples &&
+    requiredJobs.every(
+      (name) =>
+        jobs[name]?.result === "success" ||
+        (name === "docs-examples" &&
+          jobs.validate?.result === "success" &&
+          jobs[name]?.result === "skipped") ||
+        (docs &&
+          ["validate", "docs-examples", "compatibility"].includes(name) &&
+          jobs[name]?.result === "skipped"),
+    )
   );
 }
 if (process.argv[1]?.endsWith("gate.mjs")) {

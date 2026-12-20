@@ -22,6 +22,7 @@ import {
   validateRedirects,
 } from "./validate.mjs";
 import { deriveEvidence } from "./evidence.mjs";
+import { embeddedExamples, getExampleCatalog } from "./example-sources.mjs";
 const schema = JSON.parse(readFileSync("website-context/metadata.schema.json", "utf8"));
 const record = {
   path: "docs/topic.md",
@@ -102,6 +103,25 @@ test("performance claims derive from raw measurements and retain regressions", (
   assert.equal(covered.measured.documentGets, 0);
   assert.equal(covered.baseline.logicalGets, 10664);
   assert.equal(covered.measured.logicalGets, 486);
+});
+test("complete rendered examples have canonical runnable sources and snippets are classified", () => {
+  const catalog = getExampleCatalog();
+  for (const item of catalog)
+    assert.ok(["runnable", "compile-only", "cli-smoke", "excerpt"].includes(item.kind));
+  assert.ok(catalog.some((item) => item.kind === "excerpt"));
+  for (const { id, document, source } of embeddedExamples) {
+    const text = readFileSync(document, "utf8");
+    const blocks = [
+      ...text.matchAll(
+        new RegExp(
+          `<!-- docs-example: ${id} -->\\s*\\n\\x60\\x60\\x60(?:ts|typescript)\\s*\\n([\\s\\S]*?)^\\x60\\x60\\x60`,
+          "gm",
+        ),
+      ),
+    ];
+    assert.equal(blocks.length, 1, `${document}: expected one ${id} block`);
+    assert.equal(blocks[0][1], readFileSync(source, "utf8"), `${document}: source drift`);
+  }
 });
 
 test("learning dependencies and classification are validated", () => {

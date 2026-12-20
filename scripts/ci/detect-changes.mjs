@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { readFileSync, appendFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 const documentationPath =
   /^(?:(?:README|CONTRIBUTING|GOVERNANCE|SECURITY|SUPPORT|CODE_OF_CONDUCT)\.md|\.github\/PULL_REQUEST_TEMPLATE\.md|docs\/.*\.md|benchmarks\/.*\.md|packages\/[^/]+\/(?:README|CHANGELOG)\.md)$/;
 export function validationPlan(files, eventName) {
@@ -9,6 +10,13 @@ export function validationPlan(files, eventName) {
   return {
     classification,
     functional: eventName !== "pull_request" || classification !== "documentation-only",
+    docsExamples: files.some((file) => {
+      if (!/^(?:README\.md|docs\/.*\.md|packages\/[^/]+\/README\.md)$/.test(file)) return false;
+      return (
+        existsSync(file) &&
+        /<!--\s*docs-example:\s*[a-z0-9-]+\s*-->/.test(readFileSync(file, "utf8"))
+      );
+    }),
   };
 }
 export function categories(files) {
@@ -53,15 +61,18 @@ export function changedFiles(
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
   const files = changedFiles(event, process.env.GITHUB_EVENT_NAME);
-  const { classification, functional } = validationPlan(files, process.env.GITHUB_EVENT_NAME);
+  const { classification, functional, docsExamples } = validationPlan(
+    files,
+    process.env.GITHUB_EVENT_NAME,
+  );
   if (process.env.GITHUB_OUTPUT)
     appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `functional=${functional}\nclassification=${classification}\n`,
+      `functional=${functional}\nclassification=${classification}\ndocs_examples=${docsExamples}\n`,
     );
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `Changed files: ${files.length}; classification: ${classification}; categories: ${categories(files).join(", ") || "unknown"}. Missing/ambiguous ranges require comprehensive validation.\n`,
+      `Changed files: ${files.length}; classification: ${classification}; docs examples: ${docsExamples}; categories: ${categories(files).join(", ") || "unknown"}. Missing/ambiguous ranges require comprehensive validation.\n`,
     );
 }

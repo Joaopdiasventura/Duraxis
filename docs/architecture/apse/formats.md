@@ -147,14 +147,14 @@ node models remain unchanged. Pages are immutable and individually checksummed.
 The shared algorithms receive this codec explicitly. Hard entry counts and actual
 encoded byte capacity both bound page formation. There is no prefix compression.
 
-DBM/DBF/DBP v1 is frozen for this qualification session. The M6 codec run
-confirmed that the current sparse APSE sample is 74 bytes versus 43 bytes for
+DBM/DBF/DBP v1 is the current APSE Binary representation. The recorded codec
+measurements show the current sparse APSE sample is 74 bytes versus 43 bytes for
 CPSE JSON; the fixed header and absent fixed-width slots make v1 unsuitable for
 some sparse workloads. Varint integers, omitted fixed slots and page-key prefix
 compression would change persisted interpretation and require a new explicit
 format identity plus migration/admission readers. They were not applied to v1.
-The M6 evidence and its limits are recorded in
-[qualification](qualification.md#binary-and-runtime-measurements).
+The benchmark evidence and its limits are recorded in
+[qualification](qualification.md#measured-trade-offs).
 
 ## Namespace-bound references
 

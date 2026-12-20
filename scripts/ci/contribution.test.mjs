@@ -63,6 +63,11 @@ function fixture({
 }
 
 test("only recognized documentation PRs skip functionality; main and release-branch dispatches are comprehensive", () => {
+  assert.equal(validationPlan(["README.md"], "pull_request").docsExamples, true);
+  assert.equal(
+    validationPlan(["docs/architecture/overview.md"], "pull_request").docsExamples,
+    false,
+  );
   const docs = [
     "README.md",
     "CONTRIBUTING.md",
@@ -72,6 +77,7 @@ test("only recognized documentation PRs skip functionality; main and release-bra
   assert.deepEqual(validationPlan(docs, "pull_request"), {
     classification: "documentation-only",
     functional: false,
+    docsExamples: true,
   });
   for (const event of ["push", "workflow_dispatch", undefined, "unknown"])
     assert.equal(validationPlan(docs, event).functional, true);
@@ -91,14 +97,20 @@ test("only recognized documentation PRs skip functionality; main and release-bra
     assert.deepEqual(validationPlan([path], "pull_request"), {
       classification: "comprehensive",
       functional: true,
+      docsExamples: false,
     });
   assert.equal(validationPlan([], "pull_request").functional, true);
 });
 
 test("CI gate rejects missing/cancelled jobs and unproved skips for every mandatory job", () => {
   const docs = results();
-  docs.changes.outputs = { functional: "false", classification: "documentation-only" };
+  docs.changes.outputs = {
+    functional: "false",
+    classification: "documentation-only",
+    docs_examples: "false",
+  };
   docs.validate.result = docs.compatibility.result = "skipped";
+  docs["docs-examples"].result = "skipped";
   assert.equal(evaluate(docs, { eventName: "pull_request" }), true);
   for (const eventName of ["push", "workflow_dispatch", undefined])
     assert.equal(evaluate(docs, { eventName }), false);
@@ -113,7 +125,7 @@ test("CI gate rejects missing/cancelled jobs and unproved skips for every mandat
       evaluate({ ...docs, changes: { result: "success", outputs } }, { eventName: "pull_request" }),
       false,
     );
-  for (const name of requiredJobs) {
+  for (const name of requiredJobs.filter((item) => item !== "docs-examples")) {
     const absent = results();
     delete absent[name];
     assert.equal(evaluate(absent), false);
@@ -123,6 +135,12 @@ test("CI gate rejects missing/cancelled jobs and unproved skips for every mandat
       assert.equal(evaluate(jobs), false);
     }
   }
+  const failedExamples = results();
+  failedExamples["docs-examples"].result = "failure";
+  assert.equal(evaluate(failedExamples), false);
+  const missingExamples = results();
+  delete missingExamples["docs-examples"];
+  assert.equal(evaluate(missingExamples), false);
 });
 
 test("documentation main push can process pending Changesets but cannot publish with skipped functionality", async () => {
@@ -134,6 +152,10 @@ test("documentation main push can process pending Changesets but cannot publish 
     for (const conclusion of ["skipped", "failure", "cancelled", null]) {
       const jobs = successfulJobs();
       jobs.find((j) => j.name === name).conclusion = conclusion;
+      if (name === "docs-examples" && conclusion === "skipped") {
+        assert.equal(validGate(jobs), true);
+        continue;
+      }
       assert.equal(validGate(jobs), false);
       await assert.rejects(fixture({ jobs }).check(), /Complete successful CI gate/);
     }

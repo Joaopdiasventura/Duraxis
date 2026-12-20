@@ -135,7 +135,7 @@ The process copies documents and opaque KV metadata, transfers sequence high-wat
 marks, remaps live idempotency receipts, then checks rows in both directions and
 verifies physical integrity before cutover. The source is preserved. Reconfigure
 application routing explicitly only after the cutover receipt. See the enforced
-[migration restrictions](README.md#operations-and-restrictions).
+[migration restrictions](README.md#operational-limits).
 
 CLI uses the existing named connections from `defineDuraxisConfig`:
 

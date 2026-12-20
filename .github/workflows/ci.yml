@@ -17,6 +17,7 @@ jobs:
     outputs:
       functional: ${{ steps.detect.outputs.functional }}
       classification: ${{ steps.detect.outputs.classification }}
+      docs_examples: ${{ steps.detect.outputs.docs_examples }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -42,6 +43,18 @@ jobs:
       - run: node scripts/ci/run.mjs node scripts/qualify-nest-watch.mjs
       - run: node scripts/ci/run.mjs pnpm validate:manifests
       - run: node scripts/ci/run.mjs pnpm validate:artifacts
+  docs-examples:
+    needs: changes
+    if: needs.changes.outputs.docs_examples == 'true' && needs.changes.outputs.functional != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: node scripts/ci/run.mjs pnpm build
+      - run: node scripts/ci/run.mjs pnpm validate:docs:examples
   compatibility:
     needs: changes
     if: needs.changes.outputs.functional == 'true'
@@ -83,7 +96,7 @@ jobs:
         run: node scripts/ci/run.mjs node scripts/scan-secrets.mjs "$RUNNER_TEMP/gitleaks"
   ci-gate:
     if: always()
-    needs: [changes, validate, compatibility, quality-security]
+    needs: [changes, validate, docs-examples, compatibility, quality-security]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

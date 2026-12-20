@@ -116,6 +116,10 @@ export function validatePolicy(workflows, setup) {
   );
   for (const name of ["validate", "compatibility"])
     assert.equal(ci.jobs[name].if, "needs.changes.outputs.functional == 'true'");
+  assert.equal(
+    ci.jobs["docs-examples"].if,
+    "needs.changes.outputs.docs_examples == 'true' && needs.changes.outputs.functional != 'true'",
+  );
   const gate = ci.jobs["ci-gate"].steps.find((s) => s.run === "node scripts/ci/gate.mjs");
   assert.equal(gate.env.RESULTS, "${{ toJSON(needs) }}");
   assert.equal(gate.env.CI_EVENT_NAME, "${{ github.event_name }}");
@@ -172,6 +176,7 @@ export function validatePolicy(workflows, setup) {
   assert.deepEqual(ci.jobs["ci-gate"].needs, [
     "changes",
     "validate",
+    "docs-examples",
     "compatibility",
     "quality-security",
   ]);
