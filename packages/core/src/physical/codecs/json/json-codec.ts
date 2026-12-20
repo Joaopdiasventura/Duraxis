@@ -49,6 +49,15 @@ export class JSONCodec implements PhysicalCodec {
     },
   });
   public readonly records: RecordCodec = Object.freeze<RecordCodec>({
+    resourceBounds(logicalBytes, persistedBytes = logicalBytes) {
+      return {
+        retainedBytes: persistedBytes + 1024,
+        preparationWorkingBytes: persistedBytes * 3 + 1024,
+        finalizationWorkingBytes: 0,
+        verificationWorkingBytes: Math.max(logicalBytes * 2, persistedBytes * 5) + 1024,
+        decodingWorkingBytes: persistedBytes * 4 + 1024,
+      };
+    },
     capabilities(representation) {
       const legacySegmented = representation?.selectiveRead?.kind === "authenticated-directory";
       return {

@@ -111,6 +111,7 @@ it.for(["selective", "grouped"] as const)(
       context.resources,
     );
     const full = vi.fn(async () => record.bytes);
+    const initialWorkingBytes = context.resources.metrics().current.workingBytes ?? 0;
     const decode = (bytes: Uint8Array) => decodeBinaryRecord(bytes, record.reference, snapshot);
     const physical = {
       ...keys,
@@ -139,6 +140,9 @@ it.for(["selective", "grouped"] as const)(
       ).toEqual({ text: null });
       expect(ranges.length).toBe(1);
       expect(full).not.toHaveBeenCalled();
+      expect(context.resources.metrics().current.workingBytes ?? 0).toBeGreaterThan(
+        initialWorkingBytes,
+      );
       {
         expect(
           await materializer.readPhysical(
@@ -189,6 +193,7 @@ it.for(["selective", "grouped"] as const)(
       expect(full).not.toHaveBeenCalled();
     } finally {
       materializer.close();
+      expect(context.resources.metrics().current.workingBytes ?? 0).toBe(initialWorkingBytes);
       context.close();
     }
   },

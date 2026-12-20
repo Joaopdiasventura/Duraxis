@@ -78,8 +78,10 @@ function validateCodec(codec: PhysicalCodec): void {
     !codec.pages ||
     !codec.metadata ||
     !codec.references ||
+    typeof codec.records.resourceBounds !== "function" ||
     typeof codec.records.encode !== "function" ||
     typeof codec.records.decode !== "function" ||
+    typeof codec.records.validate !== "function" ||
     typeof codec.records.decodeFields !== "function" ||
     typeof codec.records.encodeDetailed !== "function" ||
     typeof codec.records.planStorageRead !== "function" ||
@@ -134,4 +136,17 @@ function validateCodec(codec: PhysicalCodec): void {
         typeof codec.references.objectSuffix.verify !== "function"))
   )
     throw new TypeError("Physical codec does not implement the required codec contracts");
+
+  const bounds = codec.records.resourceBounds(0, 0);
+  if (
+    !bounds ||
+    ![
+      bounds.retainedBytes,
+      bounds.preparationWorkingBytes,
+      bounds.finalizationWorkingBytes,
+      bounds.verificationWorkingBytes,
+      bounds.decodingWorkingBytes,
+    ].every((value) => Number.isSafeInteger(value) && value >= 0)
+  )
+    throw new TypeError("Physical codec returned invalid record resource bounds");
 }

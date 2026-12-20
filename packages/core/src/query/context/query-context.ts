@@ -818,6 +818,7 @@ export class QueryContext {
           logicalDocumentBytes: this.limits.maxDocumentBytes,
           persistedBytes: this.limits.maxStorageReadBytes,
           structuralBytes: this.limits.maxStorageReadBytes,
+          structuralDepth: this.limits.maxDocumentDepth,
         },
       },
     );
@@ -831,6 +832,8 @@ export class QueryContext {
         maxBytes: readPlan.maxBytes,
         maxDocumentBytes: this.limits.maxDocumentBytes,
         schema: this.schema(collection),
+        decoding: readPlan.decoding,
+        resources: this.resources,
       });
 
     if (this.materializer) {
@@ -879,6 +882,7 @@ export class QueryContext {
       await full(),
       this.limits.maxDocumentBytes,
       readPlan.decoding,
+      this.resources,
     );
 
     this.metrics.fieldsDecoded += Object.keys(result).length;
@@ -902,7 +906,12 @@ export class QueryContext {
     if (pending)
       return pending.type == "delete"
         ? null
-        : this.keys.physical.records.decode(pending.data, this.limits.maxDocumentBytes);
+        : this.keys.physical.records.decode(
+            pending.data,
+            this.limits.maxDocumentBytes,
+            undefined,
+            this.resources,
+          );
 
     this.metrics.primaryLookups++;
     this.metrics.documentsRetrieved++;
@@ -941,7 +950,12 @@ export class QueryContext {
             id: parseRecordKey(key)!.id,
             document: keysOnly
               ? {}
-              : this.keys.physical.records.decode(pending.data, this.limits.maxDocumentBytes),
+              : this.keys.physical.records.decode(
+                  pending.data,
+                  this.limits.maxDocumentBytes,
+                  undefined,
+                  this.resources,
+                ),
           };
       }
 
@@ -1186,6 +1200,8 @@ export class QueryContext {
         const document = this.keys.physical.records.decode(
           write.data,
           this.limits.maxDocumentBytes,
+          undefined,
+          this.resources,
         );
 
         const values = fields
@@ -1372,7 +1388,12 @@ export class QueryContext {
           key: new TextEncoder().encode(recordKey(collection, id)),
           document: keysOnly
             ? {}
-            : this.keys.physical.records.decode((write as { data: Uint8Array }).data),
+            : this.keys.physical.records.decode(
+                (write as { data: Uint8Array }).data,
+                this.limits.maxDocumentBytes,
+                undefined,
+                this.resources,
+              ),
         }))
         .sort((a, b) => compareBytes(a.key, b.key) * (direction == "ASC" ? 1 : -1));
 
@@ -1487,7 +1508,12 @@ export class QueryContext {
 
       this.metrics.recordsExamined++;
 
-      const document = this.keys.physical.records.decode(write.data, this.limits.maxDocumentBytes);
+      const document = this.keys.physical.records.decode(
+        write.data,
+        this.limits.maxDocumentBytes,
+        undefined,
+        this.resources,
+      );
       const values: IndexScalar[] = [];
 
       let missing = false;

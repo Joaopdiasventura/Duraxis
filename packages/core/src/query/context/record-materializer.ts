@@ -81,35 +81,49 @@ export class RecordMaterializer {
       context.metrics.fullDocumentReads++;
 
       if (fallback) context.metrics.materializationFallbacks++;
-
-      const document = physicalKeys.physical.records.decode(
-        await full(),
-        context.limits.maxDocumentBytes,
-        plan.decoding,
-      );
-
-      context.metrics.fieldsDecoded += Object.keys(document).length;
-      context.metrics.lastMaterializationReason = reason;
-      return document;
+      const reservation = context.resources.reserve({ workingBytes: plan.maxBytes });
+      try {
+        const document = physicalKeys.physical.records.decode(
+          await full(),
+          context.limits.maxDocumentBytes,
+          plan.decoding,
+          context.resources,
+        );
+        context.metrics.fieldsDecoded += Object.keys(document).length;
+        context.metrics.lastMaterializationReason = reason;
+        return document;
+      } finally {
+        reservation.release();
+      }
     };
 
     const decodeSelectedFromFullBytes = async (reason: string) => {
       context.metrics.fullDocumentReads++;
-      const bytes = await full();
-      // The full retrieval path verifies the immutable object and record binding before these
-      // bytes are returned. A decoding or integrity error is allowed to escape; it is never a
-      // reason to retry through a weaker read path.
-      const values = physicalKeys.physical.codec.records.decodeFields(
-        bytes,
-        fields!,
-        plan.decoding.schema,
-        plan.decoding.layout,
-        plan.decoding,
-      );
-      const document = Object.fromEntries(values) as DocumentRecord;
-      context.metrics.fieldsDecoded += values.size;
-      context.metrics.lastMaterializationReason = reason;
-      return document;
+      const bounds = physicalKeys.physical.codec.records.resourceBounds(
+          context.limits.maxDocumentBytes,
+          plan.maxBytes,
+        ),
+        reservation = context.resources.reserve({
+          workingBytes: plan.maxBytes + bounds.decodingWorkingBytes,
+        });
+      try {
+        const bytes = await full();
+        // A verification or authentication error escapes and is never retried through another
+        // materialization path.
+        const values = physicalKeys.physical.codec.records.decodeFields(
+          bytes,
+          fields!,
+          plan.decoding.schema,
+          plan.decoding.layout,
+          plan.decoding,
+        );
+        const document: DocumentRecord = Object.fromEntries(values);
+        context.metrics.fieldsDecoded += values.size;
+        context.metrics.lastMaterializationReason = reason;
+        return document;
+      } finally {
+        reservation.release();
+      }
     };
 
     const plan = await (readPlan ??

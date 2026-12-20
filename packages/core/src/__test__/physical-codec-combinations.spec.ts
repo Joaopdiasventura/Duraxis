@@ -54,6 +54,23 @@ it("instantiates an injected codec class once per physical storage and invokes i
   expect(physical.indexes.pages).toBe(physical.codec.pages);
 });
 
+it("rejects a codec without record validation before physical storage setup", () => {
+  class MissingValidationCodec extends JSONCodec {
+    public override readonly records = new Proxy(
+      { ...new JSONCodec().records },
+      {
+        get(target, property, receiver) {
+          if (property === "validate") return undefined;
+          return Reflect.get(target, property, receiver);
+        },
+      },
+    );
+  }
+  expect(() =>
+    createPhysicalStorage({ storage: new MemoryStorageDriver() }, MissingValidationCodec),
+  ).toThrow("does not implement the required codec contracts");
+});
+
 it("advertises record operations for the actual representation", () => {
   const json = new JSONCodec(),
     segmented = new SegmentedCodec(),
@@ -935,8 +952,12 @@ it("uses a custom codec's serialized-field decode operation after one full verif
             fieldDecode: { kind: "serialized-field-selective" as const, layoutRequired: false },
           };
         },
-        validate(bytes: Uint8Array) {
+        validate(bytes: Uint8Array, context?: Parameters<PhysicalCodec["records"]["validate"]>[1]) {
           validationCalls++;
+          expect(context?.schema?.name).toBe("selective_items");
+          expect(context?.authenticatedReference).toBeDefined();
+          expect(context?.limits?.logicalDocumentBytes).toBeGreaterThan(0);
+          expect(context?.limits?.persistedBytes).toBeGreaterThan(0);
           const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
           if (value === null || typeof value !== "object" || Array.isArray(value))
             throw new Error("Invalid custom record structure");

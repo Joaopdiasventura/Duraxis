@@ -134,7 +134,26 @@ export function createAdaptiveRecords(
     logicalBytes(bytes) {
       return lifecycle.logicalSize(bytes);
     },
-    async prepareDocument(document, schema, previous, limits, resources, signal, requestedPolicy) {
+    retainedBytes(bytes) {
+      return lifecycle.retainedBytes(bytes);
+    },
+    takePreparedReservation(bytes) {
+      return lifecycle.takePreparationReservation(bytes);
+    },
+    restorePreparedReservation(bytes, reservation) {
+      lifecycle.restorePreparationReservation(bytes, reservation);
+    },
+    async prepareDocument(
+      document,
+      schema,
+      previous,
+      limits,
+      resources,
+      signal,
+      requestedPolicy,
+      encoding,
+      inputReserved = false,
+    ) {
       const capability = codec.records.capabilities().encode,
         layoutRequired = capability.kind === "schema-dependent" && capability.layoutRequired,
         preparedLayout = layoutRequired
@@ -156,29 +175,33 @@ export function createAdaptiveRecords(
         limits,
         resources,
         signal,
-        undefined,
-        8,
+        encoding,
+        inputReserved ? 0 : 8,
       );
       if (encoded.representation.kind === "layout-bound" && preparedLayout === undefined)
         throw new Error("Codec returned a layout-bound record without a prepared layout");
       return encoded.bytes;
     },
-    decode(bytes, maximum = Infinity, context?: RecordDecodingContext) {
+    decode(bytes, maximum = Infinity, context?: RecordDecodingContext, resources?) {
       const binding = required(bytes);
       const logicalMaximum = context?.limits?.logicalDocumentBytes ?? maximum;
 
       if (binding.logical !== undefined && binding.logical > logicalMaximum)
         throw new ResourceExhaustedError("documentBytes", logicalMaximum);
 
-      return (
-        lifecycle.takeValidatedDocument(bytes) ??
-        codec.records.decode(
-          bytes,
-          context?.schema,
-          context?.layout ?? binding.layout,
-          logicalMaximum,
-          context?.reference ?? binding.reference,
-        )
+      return lifecycle.decode(
+        bytes,
+        {
+          ...context,
+          ...((context?.layout ?? binding.layout)
+            ? { layout: context?.layout ?? binding.layout }
+            : {}),
+          ...((context?.reference ?? binding.reference)
+            ? { reference: context?.reference ?? binding.reference }
+            : {}),
+        },
+        logicalMaximum,
+        resources,
       );
     },
     planWrite(bytes, document) {
@@ -188,8 +211,8 @@ export function createAdaptiveRecords(
 
       return {
         cacheKey: write.cacheKey,
-        workingBytes: bytes.length * 2,
-        encode: () => new Uint8Array(write.bytes),
+        workingBytes: write.workingBytes,
+        encode: () => lifecycle.encodeWrite(write, document),
         reference: (data) =>
           reference?.representation.kind === "layout-bound"
             ? references.recordKey(data, reference)
@@ -212,6 +235,9 @@ export function createAdaptiveRecords(
             logicalDocumentBytes: documentLimit,
             persistedBytes: storageLimit,
             structuralBytes: storageLimit,
+            ...(context?.limits?.structuralDepth === undefined
+              ? {}
+              : { structuralDepth: context.limits.structuralDepth }),
           },
         },
         ...(projection ? { projection } : {}),
@@ -221,11 +247,11 @@ export function createAdaptiveRecords(
       const bound = await resolve(key, context);
 
       codec.records.verifyReference(bound.reference, bytes);
-      lifecycle.bindReference(bytes, bound.reference, bound.layout);
+      lifecycle.bindReference(bytes, bound.reference, bound.layout, key);
     },
     async validateRecord(bytes, context) {
       const binding = lifecycle.binding(bytes),
-        validation = codec.records.validate(bytes, {
+        decoding: RecordDecodingContext = {
           ...(context?.schema ? { schema: context.schema } : {}),
           ...((context?.layout ?? binding?.layout)
             ? { layout: context?.layout ?? binding?.layout }
@@ -234,8 +260,14 @@ export function createAdaptiveRecords(
             ? { reference: context?.reference ?? binding?.reference }
             : {}),
           ...(context?.limits ? { limits: context.limits } : {}),
-        });
-      lifecycle.bindValidation(bytes, validation);
+          ...((context?.authenticatedReference ?? binding?.authenticatedReference)
+            ? {
+                authenticatedReference:
+                  context?.authenticatedReference ?? binding?.authenticatedReference,
+              }
+            : {}),
+        };
+      lifecycle.validate(bytes, decoding, context?.resources);
     },
     referencedLayouts(key) {
       const ref = references.recordRepresentation(key);
@@ -275,6 +307,15 @@ export function createAdaptivePlainRecords(
       // Unbound byte writes are opaque key/value payloads, not codec records.
       return lifecycle.logicalSize(bytes);
     },
+    retainedBytes(bytes) {
+      return lifecycle.retainedBytes(bytes);
+    },
+    takePreparedReservation(bytes) {
+      return lifecycle.takePreparationReservation(bytes);
+    },
+    restorePreparedReservation(bytes, reservation) {
+      lifecycle.restorePreparationReservation(bytes, reservation);
+    },
     async prepareDocument(
       document: DocumentRecord,
       schema: CollectionDefinition,
@@ -284,15 +325,25 @@ export function createAdaptivePlainRecords(
       signal,
       _policy,
       encoding,
+      inputReserved = false,
     ) {
       return (
-        await lifecycle.prepare(document, schema, undefined, limits, resources, signal, encoding)
+        await lifecycle.prepare(
+          document,
+          schema,
+          undefined,
+          limits,
+          resources,
+          signal,
+          encoding,
+          inputReserved ? 0 : 2,
+        )
       ).bytes;
     },
     assertConversionSupported() {
       throw new Error("This record codec does not support physical layout conversion");
     },
-    decode(bytes, maxBytes = Infinity, context?: RecordDecodingContext) {
+    decode(bytes, maxBytes = Infinity, context?: RecordDecodingContext, resources?) {
       const binding = lifecycle.binding(bytes);
       const maximum = context?.limits?.logicalDocumentBytes ?? maxBytes;
       if (binding?.descriptor && binding.descriptor.logicalSize > maximum)
@@ -308,9 +359,16 @@ export function createAdaptivePlainRecords(
             }
           : undefined);
       const layout = context?.layout ?? binding?.layout,
-        document =
-          lifecycle.takeValidatedDocument(bytes) ??
-          codec.records.decode(bytes, context?.schema, layout, maximum, reference);
+        document = lifecycle.decode(
+          bytes,
+          {
+            ...context,
+            ...(layout === undefined ? {} : { layout }),
+            ...(reference === undefined ? {} : { reference }),
+          },
+          maximum,
+          resources,
+        );
       if (codec.records.logicalSize(document, context?.schema, layout) > maximum)
         throw new ResourceExhaustedError("documentBytes", maxBytes);
       return document;
@@ -319,7 +377,8 @@ export function createAdaptivePlainRecords(
       const write = lifecycle.write(bytes, document, codec.formatIdentity);
       return {
         cacheKey: write.cacheKey,
-        encode: () => new Uint8Array(write.bytes),
+        workingBytes: write.workingBytes,
+        encode: () => lifecycle.encodeWrite(write, document),
         reference: (data) => references.objectKey(data, write.reference),
       };
     },
@@ -341,24 +400,27 @@ export function createAdaptivePlainRecords(
             logicalDocumentBytes: documentLimit,
             persistedBytes: storageLimit,
             structuralBytes: storageLimit,
+            ...(context?.limits?.structuralDepth === undefined
+              ? {}
+              : { structuralDepth: context.limits.structuralDepth }),
           },
         },
         ...(projection ? { projection } : {}),
       };
     },
-    verifyReference(reference, bytes) {
+    verifyReference(reference, bytes, context) {
       references.verifyObject(reference, bytes);
       const representation = references.recordRepresentation(reference);
       if (representation) {
         if (representation.representation.kind === "layout-bound")
           throw new Error("APSE record requires a layout-backed record adapter");
         codec.records.verifyReference(representation, bytes);
-        lifecycle.bindReference(bytes, representation);
-      } else lifecycle.bindVerifiedBytes(bytes);
+        lifecycle.bindReference(bytes, representation, undefined, reference);
+      } else lifecycle.bindVerifiedBytes(bytes, reference);
     },
     async validateRecord(bytes, context) {
       const binding = lifecycle.binding(bytes),
-        validation = codec.records.validate(bytes, {
+        decoding: RecordDecodingContext = {
           ...(context?.schema ? { schema: context.schema } : {}),
           ...((context?.layout ?? binding?.layout)
             ? { layout: context?.layout ?? binding?.layout }
@@ -367,13 +429,19 @@ export function createAdaptivePlainRecords(
             ? { reference: context?.reference ?? binding?.reference }
             : {}),
           ...(context?.limits ? { limits: context.limits } : {}),
-        });
-      lifecycle.bindValidation(bytes, validation);
+          ...((context?.authenticatedReference ?? binding?.authenticatedReference)
+            ? {
+                authenticatedReference:
+                  context?.authenticatedReference ?? binding?.authenticatedReference,
+              }
+            : {}),
+        };
+      lifecycle.validate(bytes, decoding, context?.resources);
     },
     async verifyStored(reference, bytes, context) {
       references.verifyObject(reference, bytes);
       if (!references.recordRepresentation(reference)) return;
-      await this.verifyReference(reference, bytes);
+      await this.verifyReference(reference, bytes, context);
       await this.validateRecord(bytes, context);
     },
   });

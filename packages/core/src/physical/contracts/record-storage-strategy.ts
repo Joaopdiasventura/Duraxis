@@ -2,7 +2,11 @@ import type {
   DocumentRecord,
   CollectionDefinition,
 } from "../../catalog/collection-schema-model.js";
-import type { ResourceLimits, ResourceScope } from "../../resources/resource-manager.js";
+import type {
+  ResourceLimits,
+  ResourceReservation,
+  ResourceScope,
+} from "../../resources/resource-manager.js";
 import type { StorageDriver } from "@duraxis/storage";
 import type {
   RecordCodecCapabilities,
@@ -52,6 +56,9 @@ export interface RecordStorageStrategy {
   ): { requests: number; bytes: number; decodedBytes: number };
   copyBytes(bytes: Uint8Array): Uint8Array;
   logicalBytes(bytes: Uint8Array): number;
+  retainedBytes?(bytes: Uint8Array): number;
+  takePreparedReservation?(bytes: Uint8Array): ResourceReservation | undefined;
+  restorePreparedReservation?(bytes: Uint8Array, reservation: ResourceReservation): void;
   prepareDocument(
     document: DocumentRecord,
     schema: CollectionDefinition,
@@ -61,12 +68,18 @@ export interface RecordStorageStrategy {
     signal?: AbortSignal,
     policy?: "compact" | "grouped" | "selective",
     encoding?: { readonly bytes: number; readonly depth: number },
+    inputReserved?: boolean,
   ): Promise<Uint8Array>;
   referencedLayouts?(reference: string): readonly string[];
   verifyStored?(reference: string, bytes: Uint8Array, context?: RecordReadContext): Promise<void>;
   validateRecord(bytes: Uint8Array, context?: RecordReadContext): void | Promise<void>;
   assertConversionSupported(): void;
-  decode(bytes: Uint8Array, maxBytes?: number, context?: RecordDecodingContext): DocumentRecord;
+  decode(
+    bytes: Uint8Array,
+    maxBytes?: number,
+    context?: RecordDecodingContext,
+    resources?: ResourceScope,
+  ): DocumentRecord;
   planWrite(bytes: Uint8Array, document: boolean): RecordWritePlan;
   planRead(
     reference: string,

@@ -30,6 +30,15 @@ export class SegmentedCodec implements PhysicalCodec {
   public readonly metadata = this.json.metadata;
   public readonly references = this.json.references;
   public readonly records: RecordCodec = Object.freeze<RecordCodec>({
+    resourceBounds(logicalBytes, persistedBytes = logicalBytes) {
+      return {
+        retainedBytes: logicalBytes * 12 + MAX_RECORD_DIRECTORY_BYTES + 4096,
+        preparationWorkingBytes: logicalBytes * 5 + 4096,
+        finalizationWorkingBytes: logicalBytes * 16 + MAX_RECORD_DIRECTORY_BYTES * 4,
+        verificationWorkingBytes: persistedBytes * 8 + MAX_RECORD_DIRECTORY_BYTES * 4,
+        decodingWorkingBytes: persistedBytes * 12 + MAX_RECORD_DIRECTORY_BYTES * 4,
+      };
+    },
     capabilities(representation) {
       const ranges = representation?.selectiveRead;
       return {

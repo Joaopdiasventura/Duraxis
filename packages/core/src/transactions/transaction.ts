@@ -702,7 +702,12 @@ export class Transaction {
 
     return value == null
       ? null
-      : this.keys.physical.records.decode(value, this.limits.maxDocumentBytes);
+      : this.keys.physical.records.decode(
+          value,
+          this.limits.maxDocumentBytes,
+          undefined,
+          this.resources,
+        );
   }
 
   public static async selectProtected(
@@ -1765,7 +1770,12 @@ export class Transaction {
             workingBytes: inputBytes + raw.byteLength * 16 + this.limits.maxDocumentDepth * 128,
           });
 
-          previous = this.keys.physical.records.decode(raw, this.limits.maxDocumentBytes);
+          previous = this.keys.physical.records.decode(
+            raw,
+            this.limits.maxDocumentBytes,
+            undefined,
+            this.resources,
+          );
         }
       }
 
@@ -2011,34 +2021,43 @@ export class Transaction {
   }
 
   private stageDocumentBatch(pending: ReadonlyMap<string, PendingWrite>): void {
-    const undo: Array<() => void> = [];
+    const stagedReservations = new Map<string, ResourceReservation>(),
+      undo: Array<() => void> = [];
 
     try {
       for (const [key, operation] of pending) {
-        const previous = this.writes.get(key);
-        const current = this.writeReservations.get(key);
-
-        const oldBytes = previous?.type === "put" ? previous.data.byteLength : 0;
-
-        this.reserveWrite(
-          key,
-          operation.type === "put" ? operation.data.byteLength : 0,
-          operation.type === "put" ? this.keys.physical.records.logicalBytes(operation.data) : 0,
-        );
-
-        undo.push(
-          current
-            ? () =>
-                current.resize({
-                  writes: 1,
-                  writeBytes: oldBytes,
-                  workingBytes: oldBytes + key.length * 2 + 128,
-                })
-            : () => {
-                this.writeReservations.get(key)!.release();
-                this.writeReservations.delete(key);
-              },
-        );
+        const isPut = operation.type === "put",
+          data = isPut ? operation.data : undefined,
+          bytes = isPut ? operation.data.byteLength : 0,
+          logicalBytes = isPut ? this.keys.physical.records.logicalBytes(operation.data) : 0;
+        if (logicalBytes > this.limits.maxDocumentBytes)
+          throw new ResourceExhaustedError("documentBytes", this.limits.maxDocumentBytes);
+        const retained = isPut
+            ? (this.keys.physical.records.retainedBytes?.(operation.data) ?? bytes)
+            : 0,
+          reservation = isPut
+            ? this.keys.physical.records.takePreparedReservation?.(operation.data)
+            : undefined,
+          previous = this.writeReservations.get(key),
+          next = reservation ?? this.resources.reserve({}),
+          retainedAmount = Math.max(bytes, retained) + key.length * 2 + 128,
+          amounts = previous
+            ? { workingBytes: retainedAmount }
+            : { writes: 1, writeBytes: bytes, workingBytes: retainedAmount };
+        try {
+          next.resize(amounts);
+        } catch (error) {
+          if (reservation && data)
+            this.keys.physical.records.restorePreparedReservation?.(data, reservation);
+          else next.release();
+          throw error;
+        }
+        stagedReservations.set(key, next);
+        undo.push(() => {
+          if (reservation && data)
+            this.keys.physical.records.restorePreparedReservation?.(data, reservation);
+          else next.release();
+        });
       }
 
       this.assertActive();
@@ -2047,7 +2066,29 @@ export class Transaction {
       throw cause;
     }
 
-    for (const [key, operation] of pending) this.writes.set(key, operation);
+    for (const [key, operation] of pending) {
+      const previous = this.writeReservations.get(key),
+        next = stagedReservations.get(key)!;
+      this.writes.set(key, operation);
+      if (previous && previous !== next) {
+        previous.release();
+        next.resize({
+          writes: 1,
+          writeBytes: operation.type === "put" ? operation.data.byteLength : 0,
+          workingBytes:
+            Math.max(
+              operation.type === "put"
+                ? (this.keys.physical.records.retainedBytes?.(operation.data) ??
+                    operation.data.byteLength)
+                : 0,
+              operation.type === "put" ? operation.data.byteLength : 0,
+            ) +
+            key.length * 2 +
+            128,
+        });
+      }
+      this.writeReservations.set(key, next);
+    }
   }
 
   private observeKey(key: string): void {
@@ -2190,7 +2231,13 @@ export class Transaction {
       throw new TransactionStateError("Transaction has pending reads; await all tx.get() calls");
 
     const preparationBytes = [...this.writes].reduce(
-      (n, [key, op]) => n + key.length * 2 + 96 + (op.type == "put" ? op.data.byteLength : 0),
+      (n, [key, op]) =>
+        n +
+        key.length * 2 +
+        96 +
+        (op.type == "put"
+          ? (this.keys.physical.records.retainedBytes?.(op.data) ?? op.data.byteLength)
+          : 0),
       0,
     );
 
@@ -2318,6 +2365,7 @@ export class Transaction {
       this.signal,
       this.physicalRecordPolicies.get(schema.name),
       encoding,
+      true,
     );
   }
 
@@ -2383,13 +2431,31 @@ export class Transaction {
 
   private stagePut(key: string, data: Uint8Array): void {
     if (!(data instanceof Uint8Array)) throw new TypeError("Storage value must be Uint8Array");
+    const logicalBytes = this.keys.physical.records.logicalBytes(data);
+    if (logicalBytes > this.limits.maxDocumentBytes)
+      throw new ResourceExhaustedError("documentBytes", this.limits.maxDocumentBytes);
 
-    this.reserveWrite(key, data.byteLength, this.keys.physical.records.logicalBytes(data));
-
-    this.writes.set(key, {
-      type: "put",
-      data: this.keys.physical.records.copyBytes(data),
-    });
+    const current = this.writeReservations.get(key),
+      target = {
+        writes: 1,
+        writeBytes: data.byteLength,
+        workingBytes: data.byteLength + key.length * 2 + 128,
+      },
+      temporary = current
+        ? this.resources.reserve({ workingBytes: data.byteLength + key.length * 2 + 128 })
+        : undefined,
+      next = current ?? this.resources.reserve(target);
+    try {
+      const copied = this.keys.physical.records.copyBytes(data);
+      if (current) next.resize(target);
+      this.writes.set(key, { type: "put", data: copied });
+      this.writeReservations.set(key, next);
+    } catch (error) {
+      if (!current) next.release();
+      throw error;
+    } finally {
+      temporary?.release();
+    }
   }
 
   private releaseRead(): void {

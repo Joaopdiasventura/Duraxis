@@ -361,7 +361,7 @@ console.log("CommonJS smoke test passed");
   await writeFile(
     join(consumer, "typescript-smoke.ts"),
     `import { defineDuraxisConfig, DuraxisDatabase } from "@duraxis/core";
-import { BinaryCodec, JSONCodec, SegmentedCodec, type PhysicalCodec, type PhysicalCodecConstructor, type PhysicalCodecSelection } from "@duraxis/core/codecs";
+import { BinaryCodec, JSONCodec, SegmentedCodec, type PhysicalCodec, type PhysicalCodecConstructor, type PhysicalCodecSelection, type RecordDecodingContext, type RecordDecodingLimits, type RecordValidationResult } from "@duraxis/core/codecs";
 import { createPhysicalStorage } from "@duraxis/core/physical-storage";
 import { DuraxisModule } from "@duraxis/nestjs";
 import type { DuraxisORM, Repository } from "@duraxis/orm";
@@ -395,6 +395,9 @@ class ExternalCodec implements PhysicalCodec {
 const customCodec: PhysicalCodecConstructor = ExternalCodec;
 const builtInSelection: PhysicalCodecSelection = "binary";
 const codecValue: PhysicalCodec = new ExternalCodec();
+const decodingLimits: RecordDecodingLimits = { logicalDocumentBytes: 1024, persistedBytes: 2048 };
+const decodingContext: RecordDecodingContext = { authenticatedReference: "external-reference", limits: decodingLimits };
+const validationResult: RecordValidationResult = { kind: "structural-only" };
 const customDatabase = (selected: PhysicalCodecConstructor) => new DuraxisDatabase({ storage, physicalCodec: selected });
 const binaryDatabase = () => new DuraxisDatabase({ storage, physicalCodec: "binary" });
 const serializableConfig = defineDuraxisConfig({ driver: storage, database: { physicalCodec: "segmented" } });
@@ -406,6 +409,8 @@ void physical;
 void customCodec;
 void builtInSelection;
 void codecValue;
+void decodingContext;
+void validationResult;
 void customDatabase;
 void binaryDatabase;
 void serializableConfig;

@@ -136,6 +136,7 @@ export interface RecordDecodingLimits {
   readonly logicalDocumentBytes?: number;
   readonly persistedBytes?: number;
   readonly structuralBytes?: number;
+  readonly structuralDepth?: number;
 }
 
 export interface RecordDecodingContext {
@@ -151,7 +152,22 @@ export type RecordValidationResult =
   | { readonly kind: "structural-only" }
   | { readonly kind: "decoded-document"; readonly document: DocumentRecord };
 
+export interface RecordCodecResourceBounds {
+  /** Maximum retained byte storage for one prepared record and its persisted representation. */
+  readonly retainedBytes: number;
+  /** Temporary allocations needed before/during preparation, excluding retained buffers. */
+  readonly preparationWorkingBytes: number;
+  /** Temporary allocations needed while finalizing a prepared record. */
+  readonly finalizationWorkingBytes: number;
+  /** Temporary allocations needed for structural verification and authentication. */
+  readonly verificationWorkingBytes: number;
+  /** Temporary allocations needed for complete or selective decoding. */
+  readonly decodingWorkingBytes: number;
+}
+
 export interface RecordCodec {
+  /** Conservative admission bounds; custom codecs must include their framing and temporary buffers. */
+  resourceBounds(logicalBytes: number, persistedBytes?: number): RecordCodecResourceBounds;
   capabilities(
     representation?: RecordEncodingRepresentation,
     layout?: unknown,

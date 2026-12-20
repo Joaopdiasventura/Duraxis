@@ -35,7 +35,17 @@ export function createClassicRecords(
   }
 
   return Object.freeze<RecordStorageStrategy>({
-    async prepareDocument(document, schema, previous, limits, resources, signal, policy, encoding) {
+    async prepareDocument(
+      document,
+      schema,
+      previous,
+      limits,
+      resources,
+      signal,
+      policy,
+      encoding,
+      inputReserved = false,
+    ) {
       signal?.throwIfAborted();
       const layoutRequired = recordEncodingRequiresLayout(codec);
       if (policy !== undefined && !codec.layouts)
@@ -56,7 +66,7 @@ export function createClassicRecords(
         resources,
         signal,
         encoding,
-        1,
+        inputReserved ? 0 : 1,
       );
       if (encoded.representation.kind === "layout-bound" && layout === undefined)
         throw new Error("Codec returned a layout-bound record without a prepared layout");
@@ -69,11 +79,20 @@ export function createClassicRecords(
       // Unbound byte writes come from the low-level key/value API, not document encoding.
       return lifecycle.logicalSize(bytes);
     },
+    retainedBytes(bytes) {
+      return lifecycle.retainedBytes(bytes);
+    },
+    takePreparedReservation(bytes) {
+      return lifecycle.takePreparationReservation(bytes);
+    },
+    restorePreparedReservation(bytes, reservation) {
+      lifecycle.restorePreparationReservation(bytes, reservation);
+    },
     assertConversionSupported() {
       if (codec.records.capabilities().rewrite.kind !== "reencode")
         throw new Error("Record conversion requires the segmented writer encoding");
     },
-    decode(bytes, maxBytes = Infinity, context?: RecordDecodingContext) {
+    decode(bytes, maxBytes = Infinity, context?: RecordDecodingContext, resources?) {
       const binding = lifecycle.binding(bytes),
         reference: RecordReadRepresentation | undefined =
           context?.reference ??
@@ -87,9 +106,16 @@ export function createClassicRecords(
             : undefined),
         layout = context?.layout ?? binding?.layout,
         maximum = context?.limits?.logicalDocumentBytes ?? maxBytes,
-        document =
-          lifecycle.takeValidatedDocument(bytes) ??
-          codec.records.decode(bytes, context?.schema, layout, maximum, reference);
+        document = lifecycle.decode(
+          bytes,
+          {
+            ...context,
+            ...(layout === undefined ? {} : { layout }),
+            ...(reference === undefined ? {} : { reference }),
+          },
+          maximum,
+          resources,
+        );
       if (codec.records.logicalSize(document, context?.schema, layout) > maximum)
         throw new ResourceExhaustedError("documentBytes", maxBytes);
       return document;
@@ -100,7 +126,8 @@ export function createClassicRecords(
       return {
         cacheKey: write.cacheKey,
         // Metadata and low-level key/value writes are already encoded by their own boundary.
-        encode: () => new Uint8Array(write.bytes),
+        workingBytes: write.workingBytes,
+        encode: () => lifecycle.encodeWrite(write, document),
         reference: (data) =>
           binding
             ? references.objectKey(data, {
@@ -135,6 +162,9 @@ export function createClassicRecords(
               logicalDocumentBytes: documentLimit,
               persistedBytes: storageLimit,
               structuralBytes: storageLimit,
+              ...(context?.limits?.structuralDepth === undefined
+                ? {}
+                : { structuralDepth: context.limits.structuralDepth }),
             },
           },
           ...(projection ? { projection } : {}),
@@ -148,12 +178,12 @@ export function createClassicRecords(
       const representation = references.recordRepresentation?.(reference),
         layout = await resolveLayout(representation, context);
       codec.records.verifyReference(representation ?? reference, bytes);
-      if (representation) lifecycle.bindReference(bytes, representation, layout);
-      else lifecycle.bindVerifiedBytes(bytes);
+      if (representation) lifecycle.bindReference(bytes, representation, layout, reference);
+      else lifecycle.bindVerifiedBytes(bytes, reference);
     },
     async validateRecord(bytes, context) {
       const binding = lifecycle.binding(bytes),
-        validation = codec.records.validate(bytes, {
+        decoding: RecordDecodingContext = {
           ...(context?.schema ? { schema: context.schema } : {}),
           ...((context?.layout ?? binding?.layout)
             ? { layout: context?.layout ?? binding?.layout }
@@ -162,8 +192,14 @@ export function createClassicRecords(
             ? { reference: context?.reference ?? binding?.reference }
             : {}),
           ...(context?.limits ? { limits: context.limits } : {}),
-        });
-      lifecycle.bindValidation(bytes, validation);
+          ...((context?.authenticatedReference ?? binding?.authenticatedReference)
+            ? {
+                authenticatedReference:
+                  context?.authenticatedReference ?? binding?.authenticatedReference,
+              }
+            : {}),
+        };
+      lifecycle.validate(bytes, decoding, context?.resources);
     },
     referencedLayouts(reference) {
       const representation = references.recordRepresentation?.(reference);

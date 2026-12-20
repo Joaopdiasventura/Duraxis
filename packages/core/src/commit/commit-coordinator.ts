@@ -338,7 +338,6 @@ export class CommitCoordinator {
 
           try {
             const data = plan.encode();
-            buffer?.resize({ workingBytes: data.byteLength * 2 });
             ref = plan.reference(data);
 
             const written = await this.storage.put(ref, data, {

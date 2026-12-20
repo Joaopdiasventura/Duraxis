@@ -480,6 +480,16 @@ export class BinaryCodec implements PhysicalCodec {
     },
   });
   public readonly records: RecordCodec = Object.freeze<RecordCodec>({
+    resourceBounds(logicalBytes, persistedBytes = logicalBytes) {
+      const framing = 1024 * 1024;
+      return {
+        retainedBytes: logicalBytes * 16 + framing,
+        preparationWorkingBytes: logicalBytes * 16 + framing,
+        finalizationWorkingBytes: 0,
+        verificationWorkingBytes: persistedBytes * 4 + framing,
+        decodingWorkingBytes: persistedBytes * 16 + framing,
+      };
+    },
     capabilities(representation, layout) {
       const compiled = layout as EntityLayout | undefined,
         supportsRanges =

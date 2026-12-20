@@ -7,6 +7,8 @@ import { parseRecordKey } from "../../catalog/collection-schema-model.js";
 
 import type { StorageDriver } from "@duraxis/storage";
 import type { CollectionDefinition } from "../../catalog/collection-schema-model.js";
+import type { RecordDecodingContext } from "../../physical/contracts/physical-codec.js";
+import type { ResourceScope } from "../../resources/resource-manager.js";
 import type { Manifest } from "../../commit/metadata-models.js";
 import type { PhysicalStorageContext } from "../../physical/contracts/physical-storage-context.js";
 import { BPlusTree } from "../bptree/bptree.js";
@@ -99,11 +101,14 @@ export class PrimaryIndex {
       /** @internal */ readonly entity?: string;
       /** @internal */ readonly schema?: CollectionDefinition;
       /** @internal */ readonly maxDocumentBytes?: number;
+      /** @internal */ readonly decoding?: RecordDecodingContext;
+      /** @internal */ readonly resources?: ResourceScope;
     },
   ): Promise<Uint8Array> {
     this.keys.physical.references.validateObjectKey(ref);
 
-    const object = await this.storage.get(ref, options);
+    const { decoding, resources, ...storageOptions } = options ?? {},
+      object = await this.storage.get(ref, storageOptions);
 
     if (object == null) throw new Error(`Missing committed object: ${ref}`);
 
@@ -111,30 +116,31 @@ export class PrimaryIndex {
 
     const data = new Uint8Array(object.data);
 
+    const context = {
+      storage: this.storage,
+      ...(resources ? { resources } : {}),
+      entity: options?.entity,
+      ...decoding,
+      ...(options?.schema ? { schema: options.schema } : {}),
+      authenticatedReference: ref,
+      limits: {
+        ...decoding?.limits,
+        ...(options?.maxDocumentBytes === undefined
+          ? {}
+          : { logicalDocumentBytes: options.maxDocumentBytes }),
+        ...(decoding?.limits?.persistedBytes !== undefined
+          ? { persistedBytes: decoding.limits.persistedBytes }
+          : options?.maxBytes === undefined
+            ? {}
+            : { persistedBytes: options.maxBytes }),
+      },
+    };
+
     if (options?.document)
       await this.keys.physical.records.verifyReference(ref, data, {
-        storage: this.storage,
-        entity: options.entity,
-        ...(options.schema ? { schema: options.schema } : {}),
-        limits: {
-          ...(options.maxDocumentBytes === undefined
-            ? {}
-            : { logicalDocumentBytes: options.maxDocumentBytes }),
-          ...(options.maxBytes === undefined ? {} : { persistedBytes: options.maxBytes }),
-        },
+        ...context,
       });
-    if (options?.document)
-      await this.keys.physical.records.validateRecord(data, {
-        storage: this.storage,
-        entity: options.entity,
-        ...(options.schema ? { schema: options.schema } : {}),
-        limits: {
-          ...(options.maxDocumentBytes === undefined
-            ? {}
-            : { logicalDocumentBytes: options.maxDocumentBytes }),
-          ...(options.maxBytes === undefined ? {} : { persistedBytes: options.maxBytes }),
-        },
-      });
+    if (options?.document) await this.keys.physical.records.validateRecord(data, context);
 
     return data;
   }

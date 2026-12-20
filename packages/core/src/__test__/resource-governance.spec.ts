@@ -3,8 +3,310 @@ import { describe, expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import { DuraxisDatabase } from "../database/duraxis-database.js";
 import { ResourceScope, ResourceExhaustedError } from "../resources/resource-manager.js";
+import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
+import { JSONCodec } from "../physical/codecs/json/json-codec.js";
+import { SegmentedCodec } from "../physical/codecs/segmented/segmented-codec.js";
+import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
+import { DEFAULT_RESOURCE_LIMITS } from "../resources/resource-manager.js";
+import { sha256 } from "../integrity/integrity.js";
+import { RecordLifecycle } from "../physical/shared/records/record-lifecycle.js";
 
 describe("hierarchical resource governance", () => {
+  it.for([
+    ["classic", JSONCodec],
+    ["classic", SegmentedCodec],
+    ["classic", BinaryCodec],
+    ["adaptive", JSONCodec],
+    ["adaptive", SegmentedCodec],
+    ["adaptive", BinaryCodec],
+  ] as const)(
+    "retains prepared and persisted record storage until ownership transfer (%s, %s)",
+    async ([engine, Codec]) => {
+      const storage = new MemoryStorageDriver(),
+        scope = new ResourceScope({ workingBytes: 128 * 1024 * 1024 }),
+        physical = createPhysicalStorage(
+          engine === "adaptive"
+            ? { storage, physicalStorage: { strategy: "adaptive" } }
+            : { storage },
+          scope,
+          Codec,
+        ).physical,
+        schema = {
+          name: "resource_records",
+          fields: {
+            id: { type: "number" as const, primary: true },
+            value: { type: "string" as const },
+          },
+          indexes: [],
+        },
+        baseline = scope.metrics().current.workingBytes ?? 0,
+        prepared = await physical.records.prepareDocument(
+          { id: 1, value: "x".repeat(2000) },
+          schema,
+          undefined,
+          DEFAULT_RESOURCE_LIMITS,
+          scope,
+        ),
+        retained = physical.records.retainedBytes?.(prepared) ?? prepared.byteLength,
+        plan = physical.records.planWrite(prepared, true);
+
+      const currentWithRecord = scope.metrics().current.workingBytes ?? 0,
+        layoutBytes = currentWithRecord - baseline - retained;
+      expect(layoutBytes).toBeGreaterThanOrEqual(0);
+      const beforePlanEncoding = scope.metrics().current.workingBytes ?? 0;
+      expect(plan.workingBytes ?? 0).toBeGreaterThan(0);
+      expect(scope.metrics().current.workingBytes ?? 0).toBe(beforePlanEncoding);
+      const writeLease = scope.reserve({ workingBytes: plan.workingBytes ?? 0 });
+      const persisted = plan.encode();
+      expect(persisted.byteLength).toBeGreaterThan(0);
+      expect(scope.metrics().current.workingBytes ?? 0).toBe(
+        beforePlanEncoding + (plan.workingBytes ?? 0),
+      );
+      writeLease.release();
+      expect(scope.metrics().current.workingBytes ?? 0).toBe(beforePlanEncoding);
+
+      const stagedLease = physical.records.takePreparedReservation?.(prepared);
+      expect(stagedLease).toBeDefined();
+      if (!stagedLease) throw new Error("Prepared record lease was not available");
+      stagedLease.release();
+      physical.close?.();
+      expect(scope.metrics().current.workingBytes ?? 0).toBe(0);
+      scope.close();
+    },
+  );
+
+  it.for([
+    ["classic", "json"],
+    ["classic", "segmented"],
+    ["classic", "binary"],
+    ["adaptive", "json"],
+    ["adaptive", "segmented"],
+    ["adaptive", "binary"],
+  ] as const)(
+    "transfers record reservations through staging, replacement, commit and rollback (%s, %s)",
+    async ([engine, physicalCodec]) => {
+      const db = new DuraxisDatabase({
+        storage: new MemoryStorageDriver(),
+        physicalStorage: engine === "adaptive" ? { strategy: "adaptive" } : { strategy: "classic" },
+        physicalCodec,
+      });
+      const schema = {
+        name: "reservation_records",
+        fields: {
+          id: { type: "string" as const, primary: true },
+          value: { type: "string" as const },
+        },
+        indexes: [],
+      };
+      await db.defineCollection(schema);
+      await db.transaction(async (tx) => {
+        await tx.upsertDocument(schema.name, { id: "a", value: "x".repeat(1000) });
+        const first = tx.resources.metrics().current;
+        expect(first.writes).toBeGreaterThan(0);
+        expect(first.workingBytes).toBeGreaterThan(0);
+        await tx.upsertDocument(schema.name, { id: "a", value: "y".repeat(3000) });
+        const replacement = tx.resources.metrics().current;
+        expect(replacement.writes).toBe(first.writes);
+        expect(replacement.writeBytes).toBeGreaterThan(first.writeBytes ?? 0);
+        expect(replacement.workingBytes).toBeGreaterThan(0);
+      });
+      expect((await db.getDocument(schema.name, "a"))?.value).toBe("y".repeat(3000));
+      const baseline = db.getMetrics().resources.current.workingBytes ?? 0;
+      expect(db.getMetrics().resources.current.workingBytes ?? 0).toBe(baseline);
+
+      await expect(
+        db.transaction(async (tx) => {
+          await tx.upsertDocument(schema.name, { id: "b", value: "z".repeat(2000) });
+          expect(tx.resources.metrics().current.workingBytes).toBeGreaterThan(0);
+          throw new Error("rollback reservation regression");
+        }),
+      ).rejects.toThrow("rollback reservation regression");
+      expect(await db.getDocument(schema.name, "b")).toBeNull();
+      expect(db.getMetrics().resources.current.workingBytes ?? 0).toBe(baseline);
+      await db.close();
+      expect(db.getMetrics().resources.current.workingBytes).toBe(0);
+    },
+  );
+
+  it("reuses the cached encoded write after a publication CAS retry", async () => {
+    let encodeCalls = 0,
+      failNextConditionalWrite = false;
+    class CountingCodec extends JSONCodec {
+      public override readonly records = (() => {
+        const base = new JSONCodec().records;
+        return Object.freeze({
+          ...base,
+          encodeDetailed(...args: Parameters<typeof base.encodeDetailed>) {
+            encodeCalls++;
+            return base.encodeDetailed(...args);
+          },
+        });
+      })();
+    }
+    const storage = new MemoryStorageDriver(),
+      originalPut = storage.put.bind(storage);
+    storage.put = async (key, data, options) => {
+      if (failNextConditionalWrite && options.condition.type === "if-version") {
+        failNextConditionalWrite = false;
+        return { success: false, reason: "conflict" };
+      }
+      return originalPut(key, data, options);
+    };
+    const db = new DuraxisDatabase({ storage, physicalCodec: CountingCodec });
+    await db.defineCollection({
+      name: "retry_records",
+      fields: { id: { type: "string", primary: true }, value: { type: "string" } },
+      indexes: [],
+    });
+    encodeCalls = 0;
+    failNextConditionalWrite = true;
+    await db.transaction(async (tx) => {
+      await tx.upsertDocument("retry_records", { id: "a", value: "once" });
+    });
+    expect(encodeCalls).toBe(1);
+    expect((await db.getDocument("retry_records", "a"))?.value).toBe("once");
+    expect(db.getMetrics().resources.current.workingBytes).toBe(0);
+    await db.close();
+  });
+
+  it.for([
+    { preparedPadding: 0, persistedPadding: 256, shared: false },
+    { preparedPadding: 256, persistedPadding: 0, shared: false },
+    { preparedPadding: 0, persistedPadding: 0, shared: true },
+  ])("accounts distinct and shared prepared/finalized backing stores (%s)", async (shape) => {
+    class FramedCodec extends JSONCodec {
+      public override readonly id = `resource-framing-${shape.preparedPadding}-${shape.persistedPadding}-${shape.shared}`;
+      public override readonly formatIdentity = this.id;
+      public override readonly records = (() => {
+        const base = new JSONCodec().records,
+          identity = this.id;
+        return Object.freeze({
+          ...base,
+          resourceBounds(logicalBytes: number) {
+            return {
+              retainedBytes: logicalBytes * 8 + 4096,
+              preparationWorkingBytes: logicalBytes * 8 + 4096,
+              finalizationWorkingBytes: logicalBytes * 8 + 4096,
+              verificationWorkingBytes: logicalBytes * 8 + 4096,
+              decodingWorkingBytes: logicalBytes * 8 + 4096,
+            };
+          },
+          encodeDetailed(...args: Parameters<typeof base.encodeDetailed>) {
+            const descriptor = base.encodeDetailed(...args),
+              logical = descriptor.bytes,
+              prepared = new Uint8Array(logical.byteLength + shape.preparedPadding);
+            if (shape.preparedPadding) prepared.fill(0x20);
+            prepared.set(logical, shape.preparedPadding);
+            const persisted = shape.shared
+              ? prepared.subarray(shape.preparedPadding, shape.preparedPadding + logical.byteLength)
+              : new Uint8Array(logical.byteLength + shape.persistedPadding);
+            if (!shape.shared) {
+              if (shape.persistedPadding) persisted.fill(0x20);
+              persisted.set(logical, shape.persistedPadding);
+            }
+            return {
+              ...descriptor,
+              bytes: prepared,
+              persistedBytes: persisted,
+              preparedSize: prepared.byteLength,
+              serializedSize: persisted.byteLength,
+              integrity: { algorithm: "sha-256" as const, digest: sha256(persisted) },
+              representation: { kind: "self-describing" as const, formatIdentity: identity },
+            };
+          },
+        });
+      })();
+    }
+    const storage = new MemoryStorageDriver(),
+      physical = createPhysicalStorage({ storage }, FramedCodec).physical,
+      scope = new ResourceScope({ workingBytes: 4 * 1024 * 1024 }),
+      schema = {
+        name: "framed_records",
+        fields: { id: { type: "number" as const, primary: true } },
+        indexes: [],
+      },
+      baseline = scope.metrics().current.workingBytes ?? 0,
+      prepared = await physical.records.prepareDocument(
+        { id: 1 },
+        schema,
+        undefined,
+        DEFAULT_RESOURCE_LIMITS,
+        scope,
+      );
+    expect(scope.metrics().current.workingBytes).toBe(physical.records.retainedBytes?.(prepared));
+    const reservation = physical.records.takePreparedReservation?.(prepared);
+    if (!reservation) throw new Error("Prepared record lease was not available");
+    reservation.release();
+    expect(scope.metrics().current.workingBytes ?? 0).toBe(baseline);
+    physical.close?.();
+    expect(scope.metrics().current.workingBytes ?? 0).toBe(0);
+    scope.close();
+  });
+
+  it("rejects custom codec preparation before encoding when declared bounds cannot be admitted", async () => {
+    let encodeCalls = 0;
+    class OversizedBoundCodec extends JSONCodec {
+      public override readonly records = (() => {
+        const base = new JSONCodec().records;
+        return Object.freeze({
+          ...base,
+          resourceBounds() {
+            return {
+              retainedBytes: 1,
+              preparationWorkingBytes: 100_000,
+              finalizationWorkingBytes: 0,
+              verificationWorkingBytes: 1,
+              decodingWorkingBytes: 1,
+            };
+          },
+          encodeDetailed(...args: Parameters<typeof base.encodeDetailed>) {
+            encodeCalls++;
+            return base.encodeDetailed(...args);
+          },
+        });
+      })();
+    }
+    const physical = createPhysicalStorage({}, OversizedBoundCodec).physical,
+      scope = new ResourceScope({ workingBytes: 4096 }),
+      schema = { name: "bounded", fields: {}, indexes: [] };
+    await expect(
+      physical.records.prepareDocument(
+        { value: "small" },
+        schema,
+        undefined,
+        DEFAULT_RESOURCE_LIMITS,
+        scope,
+      ),
+    ).rejects.toThrow(ResourceExhaustedError);
+    expect(encodeCalls).toBe(0);
+    expect(scope.metrics().current.workingBytes ?? 0).toBe(0);
+    scope.close();
+  });
+
+  it("retains cached validation documents until materialization consumes them", () => {
+    const codec = new JSONCodec(),
+      lifecycle = new RecordLifecycle(codec),
+      scope = new ResourceScope({ workingBytes: 1024 * 1024 }),
+      document = { id: 1, value: "validated cache" },
+      bytes = codec.records.encodeDetailed(document, {
+        name: "validation_cache",
+        fields: {},
+        indexes: [],
+      }).bytes,
+      context = {
+        schema: { name: "validation_cache", fields: {}, indexes: [] },
+        authenticatedReference: "authenticated-reference",
+        limits: { logicalDocumentBytes: 4096, persistedBytes: bytes.byteLength },
+      };
+    lifecycle.bindVerifiedBytes(bytes, context.authenticatedReference);
+    lifecycle.validate(bytes, context, scope);
+    const retained = scope.metrics().current.workingBytes ?? 0;
+    expect(retained).toBeGreaterThan(0);
+    expect(lifecycle.takeValidatedDocument(bytes, context)).toEqual(document);
+    expect(scope.metrics().current.workingBytes ?? 0).toBe(0);
+    scope.close();
+  });
+
   it("atomically resizes reservations, shares parent limits and releases idempotently", () => {
     const parent = new ResourceScope({ workingBytes: 10 });
     const a = parent.child({});

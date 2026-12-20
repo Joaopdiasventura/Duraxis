@@ -2251,6 +2251,8 @@ class PrimaryIndex {
       readonly entity?: string;
       readonly schema?: CollectionDefinition;
       readonly maxDocumentBytes?: number;
+      readonly decoding?: RecordDecodingContext;
+      readonly resources?: ResourceScope;
     },
   ): Promise<Uint8Array>;
   referencesMany(
