@@ -904,6 +904,63 @@ it("publishes one composition identity under matching and competing initializati
   expect(await storage.list("__duraxis/v1/")).toHaveLength(1);
 });
 
+it.each([false, true] as const)(
+  "measures cold and warm CPSE manifest reads for %s identity state",
+  async (legacy) => {
+    const storage = new MemoryStorageDriver(),
+      namespace = legacy ? "legacy_read_counts" : "marked_read_counts",
+      seeded = new DuraxisDatabase({ storage, namespace });
+    await seeded.defineCollection({
+      name: "reads",
+      fields: { id: { type: "number", primary: true } },
+      indexes: [],
+    });
+    await seeded.close();
+    const manifestKey = `${namespace}/manifest`,
+      identityKey = `${namespace}/composition`;
+    if (legacy) {
+      const identity = await storage.get(identityKey);
+      if (!identity) throw new Error("Missing composition identity");
+      await storage.delete(identityKey, {
+        condition: { type: "if-version", version: identity.version },
+      });
+    }
+
+    const originalGet = storage.get.bind(storage),
+      counts = { identity: 0, manifest: 0 };
+    storage.get = async (key, options) => {
+      if (key === identityKey) counts.identity++;
+      if (key === manifestKey) counts.manifest++;
+      return originalGet(key, options);
+    };
+
+    const beforeAdmission = createPhysicalStorage({ storage, namespace }, JSONCodec);
+    if (!beforeAdmission.physical.admit) throw new Error("Missing admission operation");
+    await beforeAdmission.physical.admit();
+    await storage.get(manifestKey);
+    const before = { ...counts };
+    counts.identity = 0;
+    counts.manifest = 0;
+
+    const reopened = new DuraxisDatabase({ storage, namespace });
+    try {
+      await reopened.getCollectionDefinitions();
+      const cold = { ...counts };
+      counts.identity = 0;
+      counts.manifest = 0;
+      await reopened.getCollectionDefinitions();
+      const warm = { ...counts };
+
+      expect(before).toEqual({ identity: 1, manifest: legacy ? 2 : 1 });
+      expect(cold).toEqual({ identity: 1, manifest: 1 });
+      expect(warm).toEqual({ identity: 1, manifest: 1 });
+    } finally {
+      storage.get = originalGet;
+      await reopened.close();
+    }
+  },
+);
+
 it.for(["classic", "adaptive"] as const)(
   "preserves and compares physical codec identity in %s transaction snapshots and rebases",
   async (strategy) => {

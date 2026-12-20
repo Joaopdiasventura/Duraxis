@@ -252,7 +252,26 @@ export function createAdaptiveMetadata(
     )
       throw new Error("Incompatible APSE engine identity/version");
 
-    const head = value as unknown as AtomicControlHead;
+    const rawManifest = value.manifest;
+    record(rawManifest);
+    if (
+      (value.lockRoot !== null && typeof value.lockRoot !== "string") ||
+      (value.leaseRoot !== null && typeof value.leaseRoot !== "string") ||
+      (value.outcomeRoot !== null && typeof value.outcomeRoot !== "string") ||
+      typeof value.fencingSequence !== "string"
+    )
+      throw new Error("Invalid APSE transaction ownership metadata");
+
+    const head: AtomicControlHead = {
+      format: value.format,
+      controlRevision: value.controlRevision,
+      dataGeneration: value.dataGeneration,
+      manifest: rawManifest,
+      lockRoot: value.lockRoot,
+      leaseRoot: value.leaseRoot,
+      fencingSequence: value.fencingSequence,
+      outcomeRoot: value.outcomeRoot,
+    };
 
     validateControlOwnership(head, references);
 

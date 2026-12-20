@@ -54,7 +54,8 @@ only after its acceptance criteria and listed checks pass on the current tree.
 | M7.3 Fix lookup, validation-result and post-reopen counter regressions         | VALIDATED | factory, codec runtime validation, record lifecycle, codec combination tests                                                                        | Prototype-backed members and encoded representations pass; both validation-result variants are checked; malformed results fail with cleanup; read counters are isolated per engine and advance after reopen | `pnpm typecheck:only`; `physical-codec-combinations.spec.ts` (35 passed)                                                                                                                                                                            | M7.1–M7.2              |
 | M8.1 Audit codec-independent composition admission                             | VALIDATED | shared composition identity, classic/adaptive engines, offline recovery                                                                             | New compositions are identified before incompatible metadata decoding or writes; recovery applies the same gate                                                                                             | M7 codec suite; offline recovery mismatch regression; marker admission precedes manifest decoder; no mutation on rejection                                                                                                                          | M1, M2                 |
 | M8.2 Preserve legacy identities, atomicity and concurrent admission            | VALIDATED | shared composition identity and admission/conformance tests                                                                                         | Supported legacy formats reopen; mismatch/corruption/incomplete initialization reject safely; matching and competing races publish one identity                                                             | `pnpm typecheck:only`; core codec/admission/offline-recovery and Disk/S3 test-transport conformance suites; legacy APSE markerless reopen, partial init retry, corruption, and matching/competing race regressions                                  | M8.1                   |
-| M9.1 Remove obsolete adapters, unsafe assertions and hidden fallbacks          | PENDING   | physical subsystem                                                                                                                                  | Only required historical adapters remain; engines have no format switches                                                                                                                                   | static boundary tests                                                                                                                                                                                                                               | M1–M8                  |
+| M8.3 Keep offline identity inspection read-only and reuse validated snapshots  | VALIDATED | shared composition identity, offline recovery, snapshot acquisition, codec tests                                                                    | Marker-only offline verification changes no object; matching normal open resumes; snapshots reuse the validated manifest without weakening repeated identity admission                                      | CPSE Memory storage counters: marked cold/warm 1 identity + 1 manifest GET; legacy prior path 1 identity + 2 manifest GET, new path 1 + 1; marker-only offline bytes/version regression; typecheck and 73 focused tests                             | M8.1–M8.2              |
+| M9.1 Remove obsolete adapters, unsafe assertions and hidden fallbacks          | VALIDATED | physical strategies, adaptive metadata, codec boundary regression                                                                                   | Only required historical adapters remain; engines have no concrete codec branches; contract delegation is guarded by static regression                                                                      | classic reference fallback removed; statistics/head casts removed; historical schema/layout adapters retained; static boundary regression and targeted suites pass; full serial qualification passed                                                | M1–M8                  |
 | M10.1 Repair DBF1 and selective-decoding regression tests                      | PENDING   | codec combination / APSE tests                                                                                                                      | Real namespace, nonempty records, persisted DBF1; selective decode avoids full decode                                                                                                                       | targeted tests                                                                                                                                                                                                                                      | M4                     |
 | M10.2 Validate metadata, layout and specialized custom codecs                  | PENDING   | test suites, storage testkit                                                                                                                        | All requested behavioral dimensions have executable evidence                                                                                                                                                | targeted suites                                                                                                                                                                                                                                     | M1–M8                  |
 | M10.3 Validate 24 engine/codec/driver combinations                             | PENDING   | conformance suites                                                                                                                                  | 2 engines × 4 codecs × Memory/Disk/S3 test transport pass                                                                                                                                                   | conformance tests                                                                                                                                                                                                                                   | M7                     |
@@ -219,12 +220,32 @@ only after its acceptance criteria and listed checks pass on the current tree.
   codec reopen/mismatch matrix plus concurrent matching/competing composition
   admission with no mutation after rejection. Focused validation: typecheck,
   core suites, and Disk/S3 conformance suites passed.
-- M8 final qualification passed: `pnpm typecheck:only`, `pnpm build`,
+- M8 follow-up split read-only composition inspection from initialization.
+  Offline recovery now rejects marker-only namespaces without publishing a
+  manifest; a regression snapshots listed object versions and bytes before and
+  after rejection. Normal CPSE open still resumes the same marker-only namespace.
+  The concurrent conformance test now races CPSE JSON and APSE Binary from empty
+  Memory, Disk, and S3 test-transport namespaces; the winner is discovered from
+  the marker, the manifest wire header is checked against it, matching reopen
+  succeeds, and the losing engine records zero successful puts. CPSE cold/warm
+  GET counts are measured: marked namespaces remain at one identity plus one
+  manifest read; legacy namespaces fall from one identity plus two manifest
+  reads to one plus one by reusing the admission-validated manifest. Six focused
+  suites passed (73 tests).
+- M9.1 call-graph audit found the classic reference strategy's optional UTF-8
+  fallback was unused: both runtime callers supply the injected ReferenceCodec.
+  That fallback is removed and codec access is required. Statistics restoration
+  and adaptive control-head parsing no longer use broad double assertions.
+  Historical segmented-record parsing, legacy synthetic-layout validation and
+  the public storage-key namespace adapter remain because existing call sites
+  and persisted fixtures still depend on them. Static boundary regression
+  confirms engine paths delegate through contracts without codec-name branches.
+- M8 follow-up and M9.1 qualification passed: `pnpm typecheck:only`, `pnpm build`,
   `pnpm format:check`, `pnpm validate:docs`, and serial
-  `pnpm test:run --no-file-parallelism` (125 files passed, 2 skipped;
-  1,340 passed, 49 skipped). `pnpm pack:check:built` passed for all 9 packages;
+  `pnpm test:run --no-file-parallelism` (126 files passed, 2 skipped;
+  1,344 passed, 49 skipped). `pnpm pack:check:built` passed for all 9 packages;
   CPSE public API compatibility passed (231 declarations, runtime exports
   unchanged); CPSE persisted-format compatibility passed bidirectionally for
   Memory, Disk, and S3 test transport JSON/mixed records and large pages; APSE
   historical admission passed with 10 initialization races; and `git diff
---check` passed. M9–M11 remain pending.
+--check` passed. M10–M11 remain pending.

@@ -152,32 +152,76 @@ export function definePhysicalCodecDriverSuite(
     strategy: PhysicalStrategyName,
   ) => ConformanceDatabase,
 ): void {
-  it(`${driverName}: composition admission is consistent across concurrent matches and a competing engine`, async () => {
+  it(`${driverName}: competing compositions race from empty storage and leave one consistent identity`, async () => {
     const storage = await createStorage(),
       namespace = `composition-admission-${driverName.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}`,
-      matchingA = createDatabase(storage, namespace, "binary", "adaptive"),
-      matchingB = createDatabase(storage, namespace, "binary", "adaptive"),
-      competing = createDatabase(storage, namespace, "binary", "classic");
+      track = () => {
+        let successfulPuts = 0;
+        const driver = new Proxy(storage, {
+          get(target, property) {
+            if (property === "put")
+              return async (...args: Parameters<StorageDriver["put"]>) => {
+                const result = await target.put(...args);
+                if (result.success) successfulPuts++;
+                return result;
+              };
+            const value = Reflect.get(target, property, target);
+            return typeof value === "function" ? value.bind(target) : value;
+          },
+        });
+        return { driver, successfulPuts: () => successfulPuts };
+      },
+      adaptiveStorage = track(),
+      classicStorage = track(),
+      adaptive = createDatabase(adaptiveStorage.driver, namespace, "binary", "adaptive"),
+      classic = createDatabase(classicStorage.driver, namespace, "json", "classic");
     try {
-      const matching = await Promise.allSettled([
-        matchingA.verifyIntegrity(),
-        matchingB.verifyIntegrity(),
+      const racing = await Promise.allSettled([
+        adaptive.defineCollection({
+          name: "admission",
+          fields: { id: { type: "number", primary: true } },
+          indexes: [],
+        }),
+        classic.defineCollection({
+          name: "admission",
+          fields: { id: { type: "number", primary: true } },
+          indexes: [],
+        }),
       ]);
-      expect(matching.map((result) => result.status)).toEqual(["fulfilled", "fulfilled"]);
+      expect(racing.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      expect(racing.filter((result) => result.status === "rejected")).toHaveLength(1);
       const prefix = `${namespace}/`,
-        before = await storage.list(prefix),
-        identity = await storage.get(`${prefix}composition`);
-      expect(identity).not.toBeNull();
-      await expect(competing.verifyIntegrity()).rejects.toThrow(/composition|identity/i);
-      expect(await storage.list(prefix)).toEqual(before);
+        identityObject = await storage.get(`${prefix}composition`),
+        manifestObject = await storage.get(`${prefix}manifest`);
+      if (!identityObject || !manifestObject)
+        throw new Error("Composition race did not publish identity and manifest");
+      const identity = JSON.parse(new TextDecoder().decode(identityObject.data)) as {
+        engineIdentity: string;
+        codecFormatIdentity: string;
+      };
+      if (identity.engineIdentity === "adaptive-v1") {
+        expect(identity.codecFormatIdentity).toBe("binary-v1");
+        expect(new TextDecoder().decode(manifestObject.data.subarray(0, 4))).toBe("DBH1");
+        expect(adaptiveStorage.successfulPuts()).toBeGreaterThan(0);
+        expect(classicStorage.successfulPuts()).toBe(0);
+        await expect(classic.verifyIntegrity()).rejects.toThrow(/composition|identity/i);
+        await adaptive.verifyIntegrity();
+      } else {
+        expect(identity.engineIdentity).toBe("classic-v1");
+        expect(identity.codecFormatIdentity).toBe("cpse-json-segmented-v1");
+        expect(new TextDecoder().decode(manifestObject.data).trimStart()[0]).toBe("{");
+        expect(classicStorage.successfulPuts()).toBeGreaterThan(0);
+        expect(adaptiveStorage.successfulPuts()).toBe(0);
+        await expect(adaptive.verifyIntegrity()).rejects.toThrow(/composition|identity/i);
+        await classic.verifyIntegrity();
+      }
       expect(await storage.get(`${prefix}composition`)).toMatchObject({
-        version: identity!.version,
-        data: identity!.data,
+        version: identityObject.version,
+        data: identityObject.data,
       });
     } finally {
-      await matchingA.close();
-      await matchingB.close();
-      await competing.close();
+      await adaptive.close();
+      await classic.close();
       await storage.close?.();
     }
   });

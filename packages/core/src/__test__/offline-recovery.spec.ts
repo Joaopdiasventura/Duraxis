@@ -8,6 +8,7 @@ import { BPlusTree } from "../indexes/bptree/bptree.js";
 import { BPlusTreeNodeStore } from "../indexes/bptree/bptree-node-store.js";
 import { BPlusTreeNodeCache } from "../indexes/bptree/bptree-node-cache.js";
 import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
+import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
 
 it.each(["json", "segmented"] as const)(
   "verifies every namespace and transaction evidence without mutating %s data",
@@ -92,4 +93,42 @@ it("rejects an incompatible composition before offline recovery decodes its mani
   const writes = storage.getMetrics().writes;
   await expect(verifyOfflineRecovery(storage)).rejects.toThrow(/composition|identity/i);
   expect(storage.getMetrics().writes).toBe(writes);
+});
+
+it("keeps marker-only offline verification read-only while normal open resumes initialization", async () => {
+  const storage = new MemoryStorageDriver(),
+    namespace = "marker_only",
+    options = { namespace },
+    physical = createPhysicalStorage({ ...options, storage });
+  if (!physical.physical.admit) throw new Error("Missing physical admission operation");
+  await physical.physical.admit();
+  const before = await storage.list(`${namespace}/`),
+    beforeObjects = new Map(
+      await Promise.all(
+        before.map(async ({ key }) => {
+          const value = await storage.get(key);
+          if (!value) throw new Error(`Missing marker-only object ${key}`);
+          return [key, { version: value.version, data: Uint8Array.from(value.data) }] as const;
+        }),
+      ),
+    );
+  await expect(verifyOfflineRecovery(storage, options)).rejects.toThrow(/read-only.*initialize/i);
+  expect(await storage.list(`${namespace}/`)).toEqual(before);
+  for (const [key, original] of beforeObjects) {
+    const current = await storage.get(key);
+    expect(current?.version).toBe(original.version);
+    expect(current?.data).toEqual(original.data);
+  }
+
+  const database = new DuraxisDatabase({ storage, ...options });
+  try {
+    await database.defineCollection({
+      name: "resumed",
+      fields: { id: { type: "number", primary: true } },
+      indexes: [],
+    });
+    expect(await storage.get(`${namespace}/manifest`)).not.toBeNull();
+  } finally {
+    await database.close();
+  }
 });

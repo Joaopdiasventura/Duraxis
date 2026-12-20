@@ -3448,7 +3448,7 @@ export class DuraxisDatabase {
     initialSnapshot?: Snapshot,
     administrative = false,
   ): Promise<Snapshot> {
-    await this.keys.physical.admit?.();
+    const admission = await this.keys.physical.admit?.();
     this.assertAccess();
     if (this.closed) throw new Error("Database is closed");
 
@@ -3508,7 +3508,9 @@ export class DuraxisDatabase {
     try {
       const stored = initialSnapshot
         ? null
-        : await owner.wait(owner.storage.get(this.keys.manifestKey));
+        : admission?.kind === "initialized"
+          ? admission.manifest
+          : await owner.wait(owner.storage.get(this.keys.manifestKey));
 
       if ((!administrative && this.maintenance) || this.closed)
         throw new Error("Database is not accepting snapshots");

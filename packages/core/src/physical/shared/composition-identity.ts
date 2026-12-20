@@ -1,9 +1,15 @@
-import type { StorageDriver } from "@duraxis/storage";
+import type { StorageDriver, StorageObject } from "@duraxis/storage";
+import type { PhysicalCompositionAdmission } from "../contracts/physical-storage-strategy.js";
 
 export interface PhysicalCompositionIdentity {
   readonly engineIdentity: "classic-v1" | "adaptive-v1";
   readonly codecFormatIdentity: string;
 }
+
+export type PhysicalCompositionInspection =
+  | { readonly kind: "initialized"; readonly manifest: StorageObject }
+  | { readonly kind: "marker-only"; readonly identity: PhysicalCompositionIdentity }
+  | { readonly kind: "uninitialized" };
 
 const encoder = new TextEncoder(),
   decoder = new TextDecoder("utf-8", { fatal: true }),
@@ -26,7 +32,7 @@ export async function admitPhysicalComposition(
   manifestKey: string,
   selected: PhysicalCompositionIdentity,
   maxManifestBytes: number,
-): Promise<void> {
+): Promise<PhysicalCompositionAdmission> {
   validateIdentity(selected);
   if (!Number.isSafeInteger(maxManifestBytes) || maxManifestBytes < 1)
     throw new TypeError("Physical manifest byte limit is invalid");
@@ -34,29 +40,54 @@ export async function admitPhysicalComposition(
     marker = await storage.get(identityKey, { maxBytes: MAX_IDENTITY_BYTES });
   if (marker) {
     assertMatches(decodeIdentity(marker.data), selected);
-    return;
+    return { kind: "admitted" };
   }
 
   const manifest = await storage.get(manifestKey, { maxBytes: maxManifestBytes });
   if (manifest) {
     assertSupportedLegacyHeader(manifest.data, selected);
-    return;
+    return { kind: "initialized", manifest };
   }
 
   const bytes = encodeIdentity(selected);
   try {
     const result = await storage.put(identityKey, bytes, { condition: { type: "if-absent" } });
-    if (result.success) return;
+    if (result.success) return { kind: "incomplete" };
   } catch (cause) {
     const raced = await storage.get(identityKey, { maxBytes: MAX_IDENTITY_BYTES });
     if (!raced) throw cause;
     assertMatches(decodeIdentity(raced.data), selected);
-    return;
+    return { kind: "admitted" };
   }
 
   const raced = await storage.get(identityKey, { maxBytes: MAX_IDENTITY_BYTES });
   if (!raced) throw new Error("Unresolved physical composition initialization");
   assertMatches(decodeIdentity(raced.data), selected);
+  return { kind: "admitted" };
+}
+
+/** Read-only admission used by integrity and offline recovery paths. */
+export async function inspectPhysicalComposition(
+  storage: StorageDriver,
+  manifestKey: string,
+  selected: PhysicalCompositionIdentity,
+  maxManifestBytes: number,
+): Promise<PhysicalCompositionInspection> {
+  validateIdentity(selected);
+  if (!Number.isSafeInteger(maxManifestBytes) || maxManifestBytes < 1)
+    throw new TypeError("Physical manifest byte limit is invalid");
+  const marker = await storage.get(compositionIdentityKey(manifestKey), {
+      maxBytes: MAX_IDENTITY_BYTES,
+    }),
+    identity = marker ? decodeIdentity(marker.data) : undefined;
+  if (identity) assertMatches(identity, selected);
+
+  const manifest = await storage.get(manifestKey, { maxBytes: maxManifestBytes });
+  if (manifest) {
+    if (!identity) assertSupportedLegacyHeader(manifest.data, selected);
+    return { kind: "initialized", manifest };
+  }
+  return identity ? { kind: "marker-only", identity } : { kind: "uninitialized" };
 }
 
 function encodeIdentity(identity: PhysicalCompositionIdentity): Uint8Array {

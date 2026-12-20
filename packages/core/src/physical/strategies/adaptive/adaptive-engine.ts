@@ -15,6 +15,7 @@ import {
 import { emptyManifest, type Manifest } from "../../../commit/metadata-models.js";
 import { normalizeCollection } from "../../../catalog/collection-schema-model.js";
 import type { PhysicalStorageContext } from "../../contracts/physical-storage-context.js";
+import type { PhysicalCompositionAdmission } from "../../contracts/physical-storage-strategy.js";
 import type { PhysicalStorageOptions } from "../../physical-storage-options.js";
 import { createAdaptiveReferences } from "./references.js";
 import { createAdaptiveMetadata } from "./metadata.js";
@@ -65,13 +66,19 @@ export function createAdaptiveEngine(
     {
       snapshot: () => ({ indexes: workloads.snapshot(), records: recordWorkloads.snapshot() }),
       restore: (value) => {
-        if (!value || typeof value !== "object") throw new Error("Invalid physical statistics");
+        if (!value || typeof value !== "object" || Array.isArray(value))
+          throw new Error("Invalid physical statistics");
 
-        const raw = value as { indexes: unknown; records: unknown };
-
-        if ((raw.indexes as { identity?: unknown })?.identity === physicalIdentity) {
-          workloads.restore(raw.indexes);
-          recordWorkloads.restore(raw.records);
+        const indexes = Reflect.get(value, "indexes"),
+          records = Reflect.get(value, "records");
+        if (
+          indexes &&
+          typeof indexes === "object" &&
+          !Array.isArray(indexes) &&
+          Reflect.get(indexes, "identity") === physicalIdentity
+        ) {
+          workloads.restore(indexes);
+          recordWorkloads.restore(records);
         }
       },
     },
@@ -92,7 +99,7 @@ export function createAdaptiveEngine(
   if (!["compact", "grouped", "selective"].includes(policy))
     throw new TypeError("Invalid APSE record policy");
 
-  let admission: Promise<void> | undefined;
+  let admission: Promise<PhysicalCompositionAdmission> | undefined;
 
   async function verifyCodecCatalog(manifest: Manifest, context: RecordReadContext): Promise<void> {
     if (
@@ -201,16 +208,20 @@ export function createAdaptiveEngine(
       return verifyCodecCatalog(manifest, context);
     },
     admit() {
-      return (admission ??= (async () => {
-        await admitPhysicalComposition(
+      if (admission) return admission;
+      const currentAdmission = (async () => {
+        const composition = await admitPhysicalComposition(
           options.storage,
           references.manifestKey,
           { engineIdentity: "adaptive-v1", codecFormatIdentity: codec.formatIdentity },
           metadata.maxManifestBytes,
         );
-        const current = await options.storage.get(references.manifestKey, {
-          maxBytes: metadata.maxManifestBytes,
-        });
+        const current =
+          composition.kind === "initialized"
+            ? composition.manifest
+            : await options.storage.get(references.manifestKey, {
+                maxBytes: metadata.maxManifestBytes,
+              });
 
         if (current) {
           const head = metadata.decodeControlHead(current.data);
@@ -218,20 +229,20 @@ export function createAdaptiveEngine(
             storage: options.storage,
             resources,
           });
-          return;
+          return { kind: "initialized" as const, manifest: current };
         }
 
         const bytes = metadata.encodeManifest(emptyManifest());
 
         try {
-          if (
-            (
-              await options.storage.put(references.manifestKey, bytes, {
-                condition: { type: "if-absent" },
-              })
-            ).success
-          )
-            return;
+          const published = await options.storage.put(references.manifestKey, bytes, {
+            condition: { type: "if-absent" },
+          });
+          if (published.success)
+            return {
+              kind: "initialized" as const,
+              manifest: { data: bytes, version: published.version },
+            };
         } catch (error) {
           const observed = await options.storage.get(references.manifestKey, {
             maxBytes: metadata.maxManifestBytes,
@@ -246,7 +257,7 @@ export function createAdaptiveEngine(
             resources,
           });
 
-          return;
+          return { kind: "initialized" as const, manifest: observed };
         }
 
         const observed = await options.storage.get(references.manifestKey, {
@@ -260,7 +271,12 @@ export function createAdaptiveEngine(
           storage: options.storage,
           resources,
         });
-      })());
+        return { kind: "initialized" as const, manifest: observed };
+      })();
+      admission = currentAdmission;
+      return currentAdmission.finally(() => {
+        if (admission === currentAdmission) admission = undefined;
+      });
     },
     async prepareLayouts(previous, changes, recreated, signal, generation, policies, resources) {
       if (!layouts) {

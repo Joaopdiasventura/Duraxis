@@ -48,7 +48,6 @@ it("propagates one instrumented runtime strategy through foreground, coordinatio
       ...context,
       physical: {
         ...physical,
-        id: "test-instrumented",
         records: observe("records", physical.records),
         references: observe("references", physical.references),
         metadata: observe("metadata", physical.metadata),

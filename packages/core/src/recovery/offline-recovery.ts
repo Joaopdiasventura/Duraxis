@@ -11,6 +11,7 @@ import { BPlusTreeNodeCache } from "../indexes/bptree/bptree-node-cache.js";
 import { BPlusTreeValidator } from "../indexes/bptree/bptree-validator.js";
 import { OutcomeTable } from "./outcome-table.js";
 import { OwnershipTables } from "../concurrency/ownership-tables.js";
+import { inspectPhysicalComposition } from "../physical/shared/composition-identity.js";
 
 export async function verifyOfflineRecovery(
   storage: StorageDriver,
@@ -56,10 +57,24 @@ export async function verifyOfflineRecovery(
     const keys = createPhysicalStorage({ ...options, namespace, storage });
 
     try {
-      await keys.physical.admit?.();
-      const object = await storage.get(keys.manifestKey, { signal });
-
-      if (!object) throw new StorageError("Control head disappeared", "CORRUPTION");
+      const engineIdentity = keys.physical.id;
+      if (engineIdentity !== "classic-v1" && engineIdentity !== "adaptive-v1")
+        throw new StorageError("Unsupported physical engine identity", "CORRUPTION");
+      const inspection = await inspectPhysicalComposition(
+        storage,
+        keys.manifestKey,
+        {
+          engineIdentity,
+          codecFormatIdentity: keys.physical.codec.formatIdentity,
+        },
+        keys.physical.metadata.maxManifestBytes,
+      );
+      if (inspection.kind !== "initialized")
+        throw new StorageError(
+          "Offline verification requires an initialized database; read-only admission will not initialize a namespace",
+          "CORRUPTION",
+        );
+      const object = inspection.manifest;
 
       const head = keys.physical.metadata.decodeControlHead(object.data);
       const manifest = keys.physical.metadata.decodeManifest(object.data);

@@ -7,11 +7,7 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function classicReferences(
-  namespace: string,
-  codec?: ReferenceCodec,
-  layouts?: LayoutCodec,
-) {
+export function classicReferences(namespace: string, codec: ReferenceCodec, layouts?: LayoutCodec) {
   const manifestKey = `${namespace}/manifest`,
     statisticsKey = `${namespace}/statistics/catalog-v1`,
     objectPrefix = `${namespace}/objects/`,
@@ -30,10 +26,10 @@ export function classicReferences(
 
   return Object.freeze({
     encodeObjectReference(key: string) {
-      return codec?.encode(key) ?? new TextEncoder().encode(key);
+      return codec.encode(key);
     },
     decodeObjectReference(bytes: Uint8Array) {
-      return codec?.decode(bytes) ?? new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      return codec.decode(bytes);
     },
     manifestKey,
     statisticsKey,
@@ -57,7 +53,7 @@ export function classicReferences(
 
       if (representation === true || details) {
         const suffix =
-          codec?.objectSuffix.kind === "supported"
+          codec.objectSuffix.kind === "supported"
             ? codec.objectSuffix.create(data, details)
             : undefined;
         const required =
@@ -82,7 +78,7 @@ export function classicReferences(
 
       if (!match) throw new Error("Invalid or foreign Duraxis object reference");
       if (!match[3]) return undefined;
-      const suffix = codec?.objectSuffix;
+      const suffix = codec.objectSuffix;
       if (!suffix || suffix.kind !== "supported")
         throw new Error("Codec cannot parse object reference metadata");
       const metadata = suffix.parse(match[3]);
@@ -100,7 +96,7 @@ export function classicReferences(
       const match = objectPattern.exec(key);
       if (!match) throw new Error("Invalid or foreign Duraxis object reference");
       if (!match[3]) return undefined;
-      const suffix = codec?.objectSuffix;
+      const suffix = codec.objectSuffix;
       if (!suffix || suffix.kind !== "supported") return undefined;
       const metadata = suffix.parse(match[3]);
       if (!metadata.representation || !match[2]) return undefined;
@@ -136,7 +132,7 @@ export function classicReferences(
           throw new Error(`Duraxis object integrity check failed: ${key}`);
         }
 
-      if (codec?.objectSuffix.kind === "supported") codec.objectSuffix.verify(match[3], data);
+      if (codec.objectSuffix.kind === "supported") codec.objectSuffix.verify(match[3], data);
     },
 
     verifyCommit(key: string, data: Uint8Array): void {
