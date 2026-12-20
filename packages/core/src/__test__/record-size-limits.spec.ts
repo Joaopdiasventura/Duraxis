@@ -165,7 +165,7 @@ describe("independent record size limits", () => {
       physical.records.prepareDocument({ id: 1, value: "bad size" }, schema, undefined, {
         ...DEFAULT_RESOURCE_LIMITS,
       }),
-    ).rejects.toThrow(/inconsistent persisted record size/);
+    ).rejects.toThrow(/serializedSize disagrees with persisted bytes/);
   });
 
   it("admits custom prepared and persisted sizes independently within their own limits", async () => {
@@ -252,5 +252,44 @@ describe("independent record size limits", () => {
     }
     expect(() => createPhysicalStorage({}, InvalidBoundsCodec)).toThrow(/resource bounds/);
     expect(encodeCalls).toBe(0);
+  });
+
+  it("enforces logical and structural limits when no resource scope is supplied", async () => {
+    const physical = createPhysicalStorage({}).physical,
+      storage = new MemoryStorageDriver(),
+      document = { id: 1, value: "x".repeat(96) },
+      encoded = new JSONCodec().records.encodeDetailed(document),
+      context = {
+        storage,
+        schema,
+        authenticatedReference: "trusted-reference",
+        limits: {
+          logicalDocumentBytes: encoded.logicalSize - 1,
+          persistedBytes: encoded.serializedSize,
+          structuralBytes: 4096,
+          structuralDepth: 8,
+        },
+      };
+    await expect(physical.records.validateRecord(encoded.persistedBytes, context)).rejects.toThrow(
+      /documentBytes/,
+    );
+
+    let nested: unknown = "leaf";
+    for (let depth = 0; depth < 12; depth++) nested = { child: nested };
+    const deep = { id: 1, value: nested },
+      deepBytes = new JSONCodec().records.encodeDetailed(deep).persistedBytes;
+    await expect(
+      physical.records.validateRecord(deepBytes, {
+        storage,
+        schema,
+        authenticatedReference: "trusted-deep-reference",
+        limits: {
+          logicalDocumentBytes: DEFAULT_RESOURCE_LIMITS.maxDocumentBytes,
+          persistedBytes: DEFAULT_RESOURCE_LIMITS.maxStorageReadBytes,
+          structuralBytes: 4096,
+          structuralDepth: 8,
+        },
+      }),
+    ).rejects.toThrow(/documentDepth/);
   });
 });

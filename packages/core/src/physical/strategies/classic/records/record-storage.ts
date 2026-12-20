@@ -151,14 +151,17 @@ export function createClassicRecords(
       references.validateObjectKey(reference);
       const representation = references.recordRepresentation?.(reference);
       const makePlan = (layout?: unknown) => {
-        const operation = codec.records.planStorageRead(representation ?? reference, layout),
+        const { operation, capabilities } = lifecycle.storageOperation(
+            representation ?? reference,
+            layout,
+          ),
           projection = operation.kind === "authenticated-ranges" ? operation.plan : undefined,
           recordBytes = projection?.recordBytes ?? representation?.serializedSize;
         if (recordBytes !== undefined && recordBytes > storageLimit)
           throw new ResourceExhaustedError("storageReadBytes", storageLimit);
         return {
           maxBytes: recordBytes ?? storageLimit,
-          capabilities: codec.records.capabilities(representation?.representation, layout),
+          capabilities,
           decoding: {
             ...(context?.schema ? { schema: context.schema } : {}),
             ...(layout === undefined ? {} : { layout }),

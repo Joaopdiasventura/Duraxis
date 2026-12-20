@@ -8,6 +8,7 @@ import type { PhysicalCodecSelection } from "./physical-codec-selection.js";
 import { JSONCodec } from "../codecs/json/json-codec.js";
 import { SegmentedCodec } from "../codecs/segmented/segmented-codec.js";
 import { BinaryCodec } from "../codecs/binary/binary-codec.js";
+import { validateRecordCapabilities } from "../shared/codec-runtime-validation.js";
 
 type PhysicalStorageFactoryOptions = Pick<
   DuraxisDatabaseOptions,
@@ -137,6 +138,62 @@ function validateCodec(codec: PhysicalCodec): void {
   )
     throw new TypeError("Physical codec does not implement the required codec contracts");
 
+  requireMethods("RecordCodec", codec.records, [
+    "resourceBounds",
+    "capabilities",
+    "encodeDetailed",
+    "encode",
+    "finalize",
+    "finalizationWorkingBytes",
+    "decode",
+    "validate",
+    "serializedSize",
+    "logicalSize",
+    "planStorageRead",
+    "verifyReference",
+    "decodeFields",
+  ]);
+  requireMethods("IndexPageCodec", codec.pages, ["encode", "decode", "measure", "cloneForStaging"]);
+  requireRepresentation("IndexPageCodec.keyRepresentation", codec.pages.keyRepresentation);
+  requireRepresentation("IndexPageCodec.valueRepresentation", codec.pages.valueRepresentation);
+  if (!methodTable(codec.metadata)) throw new TypeError("MetadataCodec must be an object");
+  for (const [family, operation] of Object.entries(codec.metadata))
+    if (family !== "maxBytes")
+      requireMethods(`MetadataCodec.${family}`, operation, ["encode", "decode"]);
+  requireMethods("ReferenceCodec", codec.references, [
+    "encode",
+    "decode",
+    "validate",
+    "encodeObjectDescriptor",
+    "decodeObjectDescriptor",
+    "encodeIndexNodeDescriptor",
+    "decodeIndexNodeDescriptor",
+    "encodeCommitDescriptor",
+    "decodeCommitDescriptor",
+  ]);
+  if (codec.layouts)
+    requireMethods("LayoutCodec", codec.layouts, [
+      "compile",
+      "encode",
+      "decode",
+      "identity",
+      "isCompatible",
+      "describe",
+    ]);
+
+  try {
+    validateRecordCapabilities(
+      codec.records.capabilities(),
+      codec.layouts !== undefined,
+      "RecordCodec.capabilities()",
+    );
+  } catch (cause) {
+    throw new TypeError(
+      cause instanceof Error ? cause.message : "RecordCodec returned invalid capabilities",
+      { cause },
+    );
+  }
+
   const bounds = codec.records.resourceBounds(0, 0);
   if (
     !bounds ||
@@ -149,4 +206,27 @@ function validateCodec(codec: PhysicalCodec): void {
     ].every((value) => Number.isSafeInteger(value) && value >= 0)
   )
     throw new TypeError("Physical codec returned invalid record resource bounds");
+}
+
+function methodTable(value: unknown): Record<string, unknown> | undefined {
+  if (value === null || typeof value !== "object") return undefined;
+  return Object.fromEntries(Object.entries(value));
+}
+
+function requireMethods(label: string, value: unknown, methods: readonly string[]): void {
+  const table = methodTable(value);
+  for (const method of methods)
+    if (!table || typeof table[method] !== "function")
+      throw new TypeError(`${label}.${method}() is required by the PhysicalCodec contract`);
+}
+
+function requireRepresentation(label: string, value: unknown): void {
+  if (!value || typeof value !== "object") throw new TypeError(`${label} is required`);
+  const table = methodTable(value)!;
+  if (table.kind === "tree-default") return;
+  if (table.kind !== "encoded")
+    throw new TypeError(`${label}.kind must be tree-default or encoded`);
+  for (const method of ["encode", "decode"])
+    if (typeof table[method] !== "function")
+      throw new TypeError(`${label}.${method}() is required for encoded representation`);
 }

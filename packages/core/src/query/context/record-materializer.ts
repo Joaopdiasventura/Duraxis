@@ -156,6 +156,7 @@ export class RecordMaterializer {
     const rangeReader = storage.getRange?.bind(storage);
     const canReadRanges =
       codecCapabilities.fieldRead.kind === "storage-ranges" &&
+      codecCapabilities.fieldRead.authentication === "per-field" &&
       reference !== undefined &&
       rangeReader !== undefined &&
       storage.capabilities?.authenticatedRanges === true &&

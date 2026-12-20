@@ -451,7 +451,12 @@ export class Transaction {
     );
     this.storage = this.immutableCache.storage;
     this.capturedSnapshot = cloneSnapshot(snapshot);
-    this.reader = new ManifestSnapshotReader(this.storage, this.capturedSnapshot, keys);
+    this.reader = new ManifestSnapshotReader(
+      this.storage,
+      this.capturedSnapshot,
+      keys,
+      this.limits,
+    );
   }
 
   public get expectedStorageVersion(): string | null {
@@ -2064,25 +2069,32 @@ export class Transaction {
           previous = this.writeReservations.get(key),
           previousWrite = this.writes.get(key),
           previousBytes = previousWrite?.type === "put" ? previousWrite.data.byteLength : 0,
-          next = reservation ?? this.resources.reserve({}),
           retainedAmount = Math.max(bytes, retained) + key.length * 2 + 128,
           targetAmounts = { writes: 1, writeBytes: bytes, workingBytes: retainedAmount },
           amounts = previous ? { workingBytes: retainedAmount } : targetAmounts;
+        let next: ResourceReservation;
         try {
-          next.resize(amounts);
+          next = reservation
+            ? reservation.transfer(this.resources, amounts)
+            : this.resources.reserve(amounts);
+        } catch (error) {
+          if (reservation && data) this.keys.physical.records.discardPrepared?.(data, reservation);
+          throw error;
+        }
+        try {
           if (previous && previous !== next && bytes > previousBytes)
             transitionReservations.push(
               this.resources.reserve({ writeBytes: bytes - previousBytes }),
             );
         } catch (error) {
-          if (reservation && data) this.keys.physical.records.discardPrepared?.(data, reservation);
+          if (reservation && data) this.keys.physical.records.discardPrepared?.(data, next);
           else next.release();
           throw error;
         }
         stagedReservations.set(key, next);
         finalAmounts.set(key, targetAmounts);
         undo.push(() => {
-          if (reservation && data) this.keys.physical.records.discardPrepared?.(data, reservation);
+          if (reservation && data) this.keys.physical.records.discardPrepared?.(data, next);
           else next.release();
         });
       }
@@ -2145,7 +2157,12 @@ export class Transaction {
         throw new Error("Data generation reused with inconsistent snapshot");
 
       this.capturedSnapshot = cloneSnapshot(snapshot);
-      this.reader = new ManifestSnapshotReader(this.storage, this.capturedSnapshot, this.keys);
+      this.reader = new ManifestSnapshotReader(
+        this.storage,
+        this.capturedSnapshot,
+        this.keys,
+        this.limits,
+      );
 
       return;
     }
@@ -2228,7 +2245,12 @@ export class Transaction {
       if (advance) {
         this.recordConcurrencyEvent("snapshotAdvancements");
         this.capturedSnapshot = cloneSnapshot(snapshot);
-        this.reader = new ManifestSnapshotReader(this.storage, this.capturedSnapshot, this.keys);
+        this.reader = new ManifestSnapshotReader(
+          this.storage,
+          this.capturedSnapshot,
+          this.keys,
+          this.limits,
+        );
       }
     } finally {
       memory.release();

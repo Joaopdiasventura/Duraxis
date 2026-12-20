@@ -44,6 +44,7 @@ import {
 import { PrimaryIndex } from "../indexes/primary/primary-index.js";
 import { SecondaryIndexManager } from "../indexes/secondary/secondary-index-manager.js";
 import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
+import type { RecordReadRepresentation } from "../physical/contracts/physical-codec.js";
 import type { PendingWrite } from "../transactions/transaction.js";
 
 const MAX_CASCADE_OPERATIONS = 100_000;
@@ -54,6 +55,9 @@ interface ForeignKeyPreparationOptions {
   readonly resources?: ResourceScope;
   readonly maxCandidates?: number;
   readonly signal?: AbortSignal;
+  readonly catalog?: ReadonlyMap<string, CollectionDefinition>;
+  readonly reference?: RecordReadRepresentation;
+  readonly authenticatedReference?: string;
 }
 interface IncomingForeignKey {
   readonly collection: string;
@@ -66,6 +70,7 @@ export class ForeignKeyManager {
   readonly #primary: PrimaryIndex;
   readonly #records: RecordStorageStrategy;
   readonly #secondary: SecondaryIndexManager;
+  readonly #keys: PhysicalStorageContext;
 
   constructor(storage: StorageDriver, keys?: StorageKeyManager, nodes?: BPlusTreeNodeIO);
   /** @internal */
@@ -78,6 +83,7 @@ export class ForeignKeyManager {
   ) {
     keys = normalizePhysicalStorage(keys);
 
+    this.#keys = keys;
     this.#records = keys.physical.records;
     this.#primary = new PrimaryIndex(storage, keys, nodes);
     this.#secondary = new SecondaryIndexManager(storage, keys, nodes);
@@ -92,6 +98,7 @@ export class ForeignKeyManager {
     options: ForeignKeyPreparationOptions = {},
   ): Promise<Map<string, PendingWrite>> {
     const catalog = this.validateCatalog(sourceCatalog);
+    options = { ...options, catalog };
     const writes = targetWrites ?? new Map<string, PendingWrite>(sourceWrites);
 
     const incoming = this.incoming(catalog);
@@ -464,18 +471,43 @@ export class ForeignKeyManager {
     const pending = writes.get(key);
 
     if (pending)
-      return pending.type == "delete" ? null : this.decodeRecord(pending.data, undefined, options);
+      return pending.type == "delete"
+        ? null
+        : this.decodeRecord(pending.data, options.catalog?.get(collection), options);
 
-    const stored = await this.#primary.read(snapshot.manifest, key);
-    return stored == null ? null : this.decodeRecord(stored, undefined, options);
+    const reference = await this.#primary.getReference(snapshot.manifest, key);
+    if (reference == null) return null;
+    const schema = options.catalog?.get(collection),
+      limits = options.limits ?? resourceLimits(),
+      representation = this.#keys.physical.references.recordRepresentation?.(reference),
+      decodingOptions: ForeignKeyPreparationOptions = {
+        ...options,
+        ...(representation ? { reference: representation } : {}),
+        authenticatedReference: reference,
+      },
+      stored = await this.#primary.readObject(reference, {
+        document: true,
+        entity: collection,
+        maxBytes: limits.maxStorageReadBytes,
+        maxDocumentBytes: limits.maxDocumentBytes,
+        ...(schema ? { schema } : {}),
+        resources: options.resources,
+        decoding: this.decodingContext(schema, limits, decodingOptions),
+      });
+    return this.decodeRecord(stored, schema, decodingOptions);
   }
 
   private decodingContext(
     schema: CollectionDefinition | undefined,
     limits: Readonly<ResourceLimits> = resourceLimits(),
+    options: ForeignKeyPreparationOptions = {},
   ) {
     return {
       ...(schema ? { schema } : {}),
+      ...(options.reference ? { reference: options.reference } : {}),
+      ...(options.authenticatedReference
+        ? { authenticatedReference: options.authenticatedReference }
+        : {}),
       limits: {
         logicalDocumentBytes: limits.maxDocumentBytes,
         persistedBytes: limits.maxStorageReadBytes,
@@ -494,7 +526,7 @@ export class ForeignKeyManager {
     return this.#records.decode(
       data,
       limits.maxDocumentBytes,
-      this.decodingContext(schema, limits),
+      this.decodingContext(schema, limits, options),
       options.resources,
     );
   }

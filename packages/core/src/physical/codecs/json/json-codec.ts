@@ -65,7 +65,7 @@ export class JSONCodec implements PhysicalCodec {
         retainedBytes: persistedBytes + 1024,
         preparationWorkingBytes: persistedBytes * 3 + 1024,
         finalizationWorkingBytes: 0,
-        verificationWorkingBytes: persistedBytes * 8 + 4096,
+        verificationWorkingBytes: logicalBytes * 16 + persistedBytes * 8 + 4096,
         decodingWorkingBytes: persistedBytes * 4 + 1024,
       };
     },

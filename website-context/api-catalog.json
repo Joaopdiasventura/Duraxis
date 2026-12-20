@@ -34,23 +34,23 @@
     "packages/core/src/concurrency/record-lock-manager.ts": "b682de18466b9b6190074db484a2de9b78cb006914bdb1a4b8677e7ac7302ff6",
     "packages/core/src/config.ts": "a0a42a92ef542414cc06e78364baff531f886bb275ab0df742b9a6f485963f5e",
     "packages/core/src/query/model/cursor.ts": "21a08ddf002e5b29d8b4a288c6609b172517ec7c394085a247141515cfee32ca",
-    "packages/core/src/physical/codecs/json/json-codec.ts": "c60be3394696b76f43d74a256866aceeec7f42983998d416f5d5643e2aa8be61",
+    "packages/core/src/physical/codecs/json/json-codec.ts": "7aacdcf4d4a4da340ffdf51be5e0b7ce9afc8ec865d7f204ee6a470d7df31427",
     "packages/core/src/generation/primary-key.ts": "77647741ed1759678d7217bc5013b9276c6750042c2158b31ad252a292919201",
-    "packages/core/src/resources/resource-manager.ts": "e5eb871efeabb778669d8d4b2c8344a275b943f4d11425f54aba9572114ea354",
-    "packages/core/src/transactions/transaction.ts": "c342a9a96ada0eb9eb631cfa945c3e3c639f908f1b0f650c168c1591747cc798",
+    "packages/core/src/resources/resource-manager.ts": "abf3f192f6bfe8736a45306db63b8a6008308544051a9b65487097df4166c710",
+    "packages/core/src/transactions/transaction.ts": "8a4c9f95b467958ac3bdfb7ed25d830d6508606db5b184eca3f9b267748ab7c7",
     "packages/core/src/query/planner/cost-model.ts": "581b9a27f8d6d2d74656fd78ebb74a8a8a3ae090a29abb62657a9fcd7d0705e9",
     "packages/core/src/query/statistics/selectivity-estimator.ts": "327512eef7584c27e68d841b062472d35332922cfe858b306da129f8c959e5e9",
     "packages/core/src/query/planner/physical-plan.ts": "ed239ef5b040aa098d810ed66783c2a99c7137de93d0a5fb13a9cb10897a33b7",
     "packages/core/src/mutations/mutation-explain.ts": "52535b58f2d948cfece4e7d785153c6c6f479d04a18b55c3ac4c3ed79f58cf77",
     "packages/core/src/query/planner/explain.ts": "3dd9f50180b7c9af1cc5c2fc7cec2691e92f9cc10128c52e89c4ce53a534b5c6",
     "packages/core/src/query/planner/predicate-analyzer.ts": "42983314f78ea49da17295c0d9bdd41169554c9224ab094f0a98cc9a14bb650a",
-    "packages/core/src/relations/foreign-key-manager.ts": "c53f3650ae1e54e9b79966c0e1edffc446a0ef7ff684cc74894b369cff52b686",
+    "packages/core/src/relations/foreign-key-manager.ts": "acdae4c43d9f3ce46477cd27746c78dfdd53cd3cef6d885a1198932ee7b84a37",
     "packages/core/src/errors/foreign-key.error.ts": "71902f51087f976b30d822f8ff9d0e0f898022469f696a69f1b6a4bf7d2699ec",
     "packages/core/src/gc/garbage-collector.ts": "2ae810e719e45f434febff4ae6db74abbc4b8aadf4121ce847a4d5442e2991fd",
     "packages/core/src/query/planner/access-policy.ts": "82193e9cb7f9cedb27bd3302a322a1b8cabb5a3bed8402614b7ff06e914ad13f",
     "packages/core/src/mutations/mutation-batch.ts": "51c8eadf9330da0f47b4ed622a6a43e6627a98b2f6dad12223228eba5c3ea142",
     "packages/core/src/gc/reachability-scanner.ts": "fb83ae3afc82c6d7b27974b797f874362c00a00486c3f355804edd66a654898b",
-    "packages/core/src/snapshots/snapshot-reader.ts": "cafcbf45c572fef113f30eec0ebbcd64830d14226911e7c7b3d7f895ebd79ab9",
+    "packages/core/src/snapshots/snapshot-reader.ts": "e84c68d7833fc4d0fab361ec25c638502cbc43c7c80a85519ca1bf6006240d0c",
     "packages/core/src/mutations/mutation-metrics.ts": "eadfb8a1b57d3c94b0c39dbdf8d2bdaa2ef70ede3aa90e46a2ad0fc13b2ff703",
     "packages/core/src/query/planner/optimizer-options.ts": "25e2a00683b338af01971f95d7a666e88664ad41c35f4d9e4dbefaf426e58a94",
     "packages/core/src/query/planner/plan-compiler.ts": "b4b4f15cfd3e2a6cb3b6be0b975597fba8499cedc1f95bd9fe85a684cb1a406f",
@@ -60,7 +60,7 @@
     "packages/core/src/query/executor/query-executor.ts": "252f099267bdac0b87379d6c3c68050015e521f865cc83fab8324f12972b61f0",
     "packages/core/src/query/testing/reference-query-executor.ts": "dce6970b74b7b1171c3bb337262f766c29c7d0bf3892913dcc3e90c3ac0bfc8a",
     "packages/core/src/query/planner/rule-based-planner.ts": "0e882573748fb1327b6a842f09ba4704eac8b86d55b9e6b733b496083a533a69",
-    "packages/core/src/indexes/secondary/secondary-index-manager.ts": "2b6b8b67b6fddc2a2d23d61088a4a9e28d43ec6a2e8af5019a2eb8cd9375d22c",
+    "packages/core/src/indexes/secondary/secondary-index-manager.ts": "9d2d1b82decbdc0440af7671ad5989d7919fd99e7bca3dfa85879015f42cc05d",
     "packages/core/src/query/statistics/statistics-catalog.ts": "29613b139d387d0a89d2147ad6cfba8733172fcfd00918982c969e9e435029dd",
     "packages/core/src/errors/transaction-conflict.error.ts": "577fb40c837fa68463a30a444ac2c9738a6f42ad7953000293d62b6273ead259",
     "packages/core/src/errors/transaction-state.error.ts": "2c7e208a618b6c43613f4f4132d6d4c98dcac75a2f9175a8ce4a886a1690397f",
@@ -857,7 +857,7 @@
       "role": "Engine/extension or supporting type",
       "sources": ["packages/core/src/relations/foreign-key-manager.ts"],
       "signatures": [
-        "class ForeignKeyManager {\n  #primary: PrimaryIndex;\n  #records: RecordStorageStrategy;\n  #secondary: SecondaryIndexManager;\n  constructor(storage: StorageDriver, keys?: StorageKeyManager, nodes?: BPlusTreeNodeIO);\n  prepare(snapshot: Snapshot, sourceWrites: ReadonlyMap<string, PendingWrite>, sourceCatalog: ReadonlyMap<string, CollectionDefinition>, targetWrites?: Map<string, PendingWrite>, clock?: () => Date, options?: ForeignKeyPreparationOptions): Promise<Map<string, PendingWrite>>;\n  validateReferences(snapshot: Snapshot, writes: ReadonlyMap<string, PendingWrite>, schema: CollectionDefinition, document: DocumentRecord, options?: ForeignKeyPreparationOptions): Promise<void>;\n}"
+        "class ForeignKeyManager {\n  #primary: PrimaryIndex;\n  #records: RecordStorageStrategy;\n  #secondary: SecondaryIndexManager;\n  #keys: PhysicalStorageContext;\n  constructor(storage: StorageDriver, keys?: StorageKeyManager, nodes?: BPlusTreeNodeIO);\n  prepare(snapshot: Snapshot, sourceWrites: ReadonlyMap<string, PendingWrite>, sourceCatalog: ReadonlyMap<string, CollectionDefinition>, targetWrites?: Map<string, PendingWrite>, clock?: () => Date, options?: ForeignKeyPreparationOptions): Promise<Map<string, PendingWrite>>;\n  validateReferences(snapshot: Snapshot, writes: ReadonlyMap<string, PendingWrite>, schema: CollectionDefinition, document: DocumentRecord, options?: ForeignKeyPreparationOptions): Promise<void>;\n}"
       ]
     },
     {
@@ -1766,7 +1766,7 @@
       "role": "Engine/extension or supporting type",
       "sources": ["packages/core/src/resources/resource-manager.ts"],
       "signatures": [
-        "export interface ResourceReservation {\n    resize(amounts: ResourceAmounts): void;\n    release(): void;\n}"
+        "export interface ResourceReservation {\n    resize(amounts: ResourceAmounts): void;\n    release(): void;\n    /** @internal Atomically moves this lease into another live scope. */\n    transfer(target: ResourceScope, amounts: ResourceAmounts): ResourceReservation;\n}"
       ]
     },
     {

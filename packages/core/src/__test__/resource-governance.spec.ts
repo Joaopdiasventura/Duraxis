@@ -12,6 +12,22 @@ import { sha256 } from "../integrity/integrity.js";
 import { RecordLifecycle } from "../physical/shared/records/record-lifecycle.js";
 
 describe("hierarchical resource governance", () => {
+  it("moves temporary preparation leases into the transaction scope before closure", () => {
+    const transaction = new ResourceScope({ workingBytes: 1024 }),
+      temporary = transaction.child({ workingBytes: 512 }),
+      source = temporary.reserve({ workingBytes: 128 }),
+      retained = source.transfer(transaction, { workingBytes: 256 });
+
+    expect(temporary.metrics().current.workingBytes).toBe(0);
+    expect(transaction.metrics().current.workingBytes).toBe(256);
+    temporary.close();
+    retained.resize({ workingBytes: 320 });
+    expect(transaction.metrics().current.workingBytes).toBe(320);
+    retained.release();
+    expect(transaction.metrics().current.workingBytes).toBe(0);
+    transaction.close();
+  });
+
   it.for([
     ["classic", JSONCodec],
     ["classic", SegmentedCodec],

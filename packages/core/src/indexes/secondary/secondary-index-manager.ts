@@ -298,7 +298,7 @@ export class SecondaryIndexManager {
           );
 
         if (!sameDefinition) {
-          roots.set(id, await this.rebuild(collectionName, schema, index, nextPrimaryRoot));
+          roots.set(id, await this.rebuild(collectionName, schema, index, nextPrimaryRoot, limits));
           continue;
         }
 
@@ -416,7 +416,26 @@ export class SecondaryIndexManager {
       const previousData =
         previousRef == null
           ? undefined
-          : await this.primary.readObject(previousRef, { document: true });
+          : await this.primary.readObject(previousRef, {
+              document: true,
+              schema,
+              ...(limits
+                ? {
+                    maxBytes: limits.maxStorageReadBytes,
+                    maxDocumentBytes: limits.maxDocumentBytes,
+                    decoding: {
+                      schema,
+                      limits: {
+                        logicalDocumentBytes: limits.maxDocumentBytes,
+                        persistedBytes: limits.maxStorageReadBytes,
+                        structuralBytes:
+                          limits.maxDocumentBytes * 16 + limits.maxDocumentDepth * 128,
+                        structuralDepth: limits.maxDocumentDepth,
+                      },
+                    },
+                  }
+                : {}),
+            });
 
       bytes +=
         512 +
@@ -478,6 +497,7 @@ export class SecondaryIndexManager {
     schema: CollectionDefinition,
     index: SecondaryIndexDefinition,
     primaryRoot: string | null,
+    limits: Readonly<ResourceLimits> | undefined = undefined,
   ): Promise<string | null> {
     const tree = new BPlusTree(
       this.nodes,
@@ -510,7 +530,39 @@ export class SecondaryIndexManager {
       const values = valuesFor(
         schema,
         index,
-        this.records.decode(await this.primary.readObject(entry.ref, { document: true })),
+        this.records.decode(
+          await this.primary.readObject(entry.ref, {
+            document: true,
+            schema,
+            ...(limits
+              ? {
+                  maxBytes: limits.maxStorageReadBytes,
+                  maxDocumentBytes: limits.maxDocumentBytes,
+                  decoding: {
+                    schema,
+                    limits: {
+                      logicalDocumentBytes: limits.maxDocumentBytes,
+                      persistedBytes: limits.maxStorageReadBytes,
+                      structuralBytes: limits.maxDocumentBytes * 16 + limits.maxDocumentDepth * 128,
+                      structuralDepth: limits.maxDocumentDepth,
+                    },
+                  },
+                }
+              : {}),
+          }),
+          limits?.maxDocumentBytes,
+          limits
+            ? {
+                schema,
+                limits: {
+                  logicalDocumentBytes: limits.maxDocumentBytes,
+                  persistedBytes: limits.maxStorageReadBytes,
+                  structuralBytes: limits.maxDocumentBytes * 16 + limits.maxDocumentDepth * 128,
+                  structuralDepth: limits.maxDocumentDepth,
+                },
+              }
+            : { schema },
+        ),
         parsed.id,
       );
 

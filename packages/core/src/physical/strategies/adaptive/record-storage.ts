@@ -72,10 +72,11 @@ export function createAdaptiveRecords(
   }
 
   function projectionFor(reference: RecordReadRepresentation, layout?: unknown) {
-    const operation = codec.records.planStorageRead(reference, layout);
+    const { operation, capabilities } = lifecycle.storageOperation(reference, layout);
     return {
       layout,
       operation,
+      capabilities,
       projection: operation.kind === "authenticated-ranges" ? operation.plan : undefined,
     };
   }
@@ -227,14 +228,14 @@ export function createAdaptiveRecords(
     },
     async planRead(key, documentLimit, storageLimit, context) {
       const bound = await resolve(key, context);
-      const { layout, projection } = projectionFor(bound.reference, bound.layout);
+      const { layout, projection, capabilities } = projectionFor(bound.reference, bound.layout);
       const recordBytes = projection?.recordBytes ?? bound.reference.serializedSize;
       if (recordBytes > storageLimit)
         throw new ResourceExhaustedError("storageReadBytes", storageLimit);
 
       return {
         maxBytes: recordBytes,
-        capabilities: codec.records.capabilities(bound.reference.representation, layout),
+        capabilities,
         decoding: {
           ...(context?.schema ? { schema: context.schema } : {}),
           ...(layout === undefined ? {} : { layout }),
@@ -400,14 +401,14 @@ export function createAdaptivePlainRecords(
     planRead(reference, documentLimit, storageLimit, context) {
       references.validateObjectKey(reference);
       const representation = references.recordRepresentation(reference),
-        operation = codec.records.planStorageRead(representation ?? reference),
+        { operation, capabilities } = lifecycle.storageOperation(representation ?? reference),
         projection = operation.kind === "authenticated-ranges" ? operation.plan : undefined,
         recordBytes = projection?.recordBytes ?? representation?.serializedSize;
       if (recordBytes !== undefined && recordBytes > storageLimit)
         throw new ResourceExhaustedError("storageReadBytes", storageLimit);
       return {
         maxBytes: recordBytes ?? storageLimit,
-        capabilities: codec.records.capabilities(representation?.representation),
+        capabilities,
         decoding: {
           ...(context?.schema ? { schema: context.schema } : {}),
           ...(representation ? { reference: representation } : {}),

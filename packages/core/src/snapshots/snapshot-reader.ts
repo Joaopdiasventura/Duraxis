@@ -9,6 +9,8 @@ import type { StorageDriver } from "@duraxis/storage";
 
 import type { Snapshot } from "../commit/metadata-models.js";
 import type { ResourceScope } from "../resources/resource-manager.js";
+import { DEFAULT_RESOURCE_LIMITS, type ResourceLimits } from "../resources/resource-manager.js";
+import { parseRecordKey } from "../catalog/collection-schema-model.js";
 
 import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 
@@ -20,21 +22,54 @@ export interface SnapshotReader {
 
 export class ManifestSnapshotReader implements SnapshotReader {
   private readonly primary: PrimaryIndex;
+  private readonly limits: Readonly<ResourceLimits>;
 
   constructor(storage: StorageDriver, snapshot: Snapshot, keys: StorageKeyManager);
 
   /** @internal */
   constructor(storage: StorageDriver, snapshot: Snapshot, keys: PublicStorageContext);
+  /** @internal */
+  constructor(
+    storage: StorageDriver,
+    snapshot: Snapshot,
+    keys: PublicStorageContext,
+    limits: Readonly<ResourceLimits>,
+  );
   public constructor(
     storage: StorageDriver,
     private readonly snapshot: Snapshot,
     keys: PublicStorageContext,
+    limits: Readonly<ResourceLimits> = DEFAULT_RESOURCE_LIMITS,
   ) {
     keys = normalizePhysicalStorage(keys);
     this.primary = new PrimaryIndex(storage, keys);
+    this.limits = limits;
   }
 
   public async get(key: string): Promise<Uint8Array | null> {
+    const parsed = parseRecordKey(key);
+    if (parsed) {
+      const reference = await this.primary.getReference(this.snapshot.manifest, key);
+      if (!reference) return null;
+      const schema = this.snapshot.manifest.catalog.get(parsed.collection);
+      if (!schema) throw new Error(`Snapshot is missing collection schema: ${parsed.collection}`);
+      return this.primary.readObject(reference, {
+        document: true,
+        entity: parsed.collection,
+        schema,
+        maxBytes: this.limits.maxStorageReadBytes,
+        maxDocumentBytes: this.limits.maxDocumentBytes,
+        decoding: {
+          schema,
+          limits: {
+            logicalDocumentBytes: this.limits.maxDocumentBytes,
+            persistedBytes: this.limits.maxStorageReadBytes,
+            structuralBytes: this.limits.maxDocumentBytes * 16 + this.limits.maxDocumentDepth * 128,
+            structuralDepth: this.limits.maxDocumentDepth,
+          },
+        },
+      });
+    }
     return this.primary.read(this.snapshot.manifest, key);
   }
 }

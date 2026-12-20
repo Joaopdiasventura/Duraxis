@@ -1,5 +1,7 @@
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import { describe, expect, it } from "vitest";
+import { JSONCodec } from "../physical/codecs/json/json-codec.js";
+import type { PhysicalCodec } from "../physical/contracts/physical-codec.js";
 import {
   DuraxisDatabase,
   InvalidForeignKeyDefinitionError,
@@ -44,6 +46,46 @@ function schemas(
 }
 
 describe("core foreign keys", () => {
+  it("carries referenced schema, immutable reference and limits into stored foreign-key decoding", async () => {
+    const observed: Array<Parameters<PhysicalCodec["records"]["decode"]>[5]> = [];
+    class ContextCodec extends JSONCodec {
+      public override readonly id = "foreign-key-context-test-v1";
+      public override readonly records: PhysicalCodec["records"] = (() => {
+        const base = new JSONCodec().records;
+        return Object.freeze({
+          ...base,
+          decode(...args: Parameters<PhysicalCodec["records"]["decode"]>) {
+            observed.push(args[5]);
+            return base.decode(...args);
+          },
+        });
+      })();
+    }
+    const database = new DuraxisDatabase({
+      storage: new MemoryStorageDriver(),
+      physicalCodec: ContextCodec,
+    });
+    await database.defineCollections(schemas());
+    await database.transaction((transaction) =>
+      transaction.upsertDocument("users", { id: "u1", email: "u@example.com" }),
+    );
+    await database.transaction((transaction) =>
+      transaction.upsertDocument("posts", { id: "p1", title: "post", authorId: "u1" }),
+    );
+
+    const context = observed.find(
+      (candidate) =>
+        candidate?.schema?.name === "users" && candidate.authenticatedReference !== undefined,
+    );
+    expect(context).toBeDefined();
+    expect(context!.authenticatedReference).toMatch(/\/objects\//);
+    expect(context?.limits?.logicalDocumentBytes).toBeGreaterThan(0);
+    expect(context?.limits?.persistedBytes).toBeGreaterThan(0);
+    expect(context?.schema?.name).toBe("users");
+    expect(database.getMetrics().resources.current.workingBytes).toBe(0);
+    await database.close();
+  });
+
   it("validates final transaction state and rolls invalid writes back", async () => {
     const database = new DuraxisDatabase({ storage: new MemoryStorageDriver() });
     await database.defineCollections(schemas());

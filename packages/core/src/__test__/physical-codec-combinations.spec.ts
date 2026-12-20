@@ -12,6 +12,9 @@ import type {
   ObjectReferenceDescriptor,
   RecordEncodingRepresentation,
 } from "../physical/contracts/physical-codec.js";
+import type { BPlusTreeNode } from "../indexes/bptree/bptree-node.js";
+import type { MetadataContext } from "../physical/contracts/physical-codec.js";
+import type { Manifest } from "../commit/metadata-models.js";
 import { compileLayout } from "../physical/codecs/binary/layout-format.js";
 import { encodePagePolicy } from "../physical/codecs/binary/policy-format.js";
 import { STORAGE_COST_PROFILES } from "../query/planner/optimizer-options.js";
@@ -69,6 +72,231 @@ it("rejects a codec without record validation before physical storage setup", ()
   expect(() =>
     createPhysicalStorage({ storage: new MemoryStorageDriver() }, MissingValidationCodec),
   ).toThrow("does not implement the required codec contracts");
+});
+
+it("rejects invalid capability and resource contracts before storage mutation", () => {
+  class InvalidCapabilityCodec extends JSONCodec {
+    public override readonly records = new Proxy(
+      { ...new JSONCodec().records },
+      {
+        get(target, property, receiver) {
+          if (property === "capabilities")
+            return () => ({
+              ...new JSONCodec().records.capabilities(),
+              fieldRead: { kind: "storage-ranges", authentication: "sometimes" },
+            });
+          return Reflect.get(target, property, receiver);
+        },
+      },
+    );
+  }
+  class InvalidBoundsCodec extends JSONCodec {
+    public override readonly records = Object.freeze({
+      ...new JSONCodec().records,
+      resourceBounds() {
+        return {
+          retainedBytes: Number.MAX_SAFE_INTEGER + 1,
+          preparationWorkingBytes: 0,
+          finalizationWorkingBytes: 0,
+          verificationWorkingBytes: 0,
+          decodingWorkingBytes: 0,
+        };
+      },
+    });
+  }
+  const storage = new MemoryStorageDriver();
+  expect(() => createPhysicalStorage({ storage }, InvalidCapabilityCodec)).toThrow(
+    /fieldRead.authentication has an unsupported discriminant/,
+  );
+  expect(() => createPhysicalStorage({ storage }, InvalidBoundsCodec)).toThrow(
+    /invalid record resource bounds/,
+  );
+  expect(storage.getMetrics?.().writes).toBe(0);
+});
+
+it("rejects invocation-time bounds and conflicting layout descriptors before retaining bytes", async () => {
+  let encodeCalls = 0;
+  class InvocationBoundsCodec extends JSONCodec {
+    public override readonly records: PhysicalCodec["records"] = Object.freeze({
+      ...new JSONCodec().records,
+      resourceBounds(logicalBytes: number) {
+        return {
+          retainedBytes: logicalBytes === 0 ? 0 : -1,
+          preparationWorkingBytes: 0,
+          finalizationWorkingBytes: 0,
+          verificationWorkingBytes: 0,
+          decodingWorkingBytes: 0,
+        };
+      },
+      encodeDetailed(...args: Parameters<PhysicalCodec["records"]["encodeDetailed"]>) {
+        encodeCalls++;
+        return new JSONCodec().records.encodeDetailed(...args);
+      },
+    });
+  }
+  class ConflictingLayoutCodec extends BinaryCodec {
+    public override readonly records: PhysicalCodec["records"] = Object.freeze({
+      ...new BinaryCodec().records,
+      encodeDetailed(...args: Parameters<PhysicalCodec["records"]["encodeDetailed"]>) {
+        const descriptor = new BinaryCodec().records.encodeDetailed(...args);
+        if (descriptor.representation.kind !== "layout-bound") return descriptor;
+        return {
+          ...descriptor,
+          representation: { ...descriptor.representation, layoutIdentity: "foreign-layout" },
+        };
+      },
+    });
+  }
+  const schema: CollectionDefinition = {
+      name: "contract_validation",
+      fields: { id: { type: "number", primary: true } },
+      indexes: [],
+    },
+    invalidBounds = createPhysicalStorage({}, InvocationBoundsCodec).physical;
+  await expect(
+    invalidBounds.records.prepareDocument({ id: 1 }, schema, undefined, DEFAULT_RESOURCE_LIMITS),
+  ).rejects.toThrow(/invalid record resource bounds/);
+  expect(encodeCalls).toBe(0);
+
+  const invalidLayout = createPhysicalStorage(
+    { storage: new MemoryStorageDriver() },
+    new ResourceScope({ workingBytes: DEFAULT_RESOURCE_LIMITS.maxTransactionWorkingBytes }),
+    ConflictingLayoutCodec,
+  ).physical;
+  await expect(
+    invalidLayout.records.prepareDocument({ id: 1 }, schema, undefined, DEFAULT_RESOURCE_LIMITS),
+  ).rejects.toThrow(/layout identity conflicts/);
+});
+
+it("delegates custom page, reference and metadata operations through committed reopen reads", async () => {
+  const calls = { pageEncode: 0, pageDecode: 0, pageMeasure: 0, reference: 0, manifest: 0 };
+  class InstrumentedComponentsCodec implements PhysicalCodec {
+    public readonly id = "instrumented-components-v1";
+    public readonly formatIdentity = "instrumented-components-v1";
+    public readonly records: PhysicalCodec["records"];
+    public readonly pages: PhysicalCodec["pages"];
+    public readonly references: PhysicalCodec["references"];
+    public readonly metadata: PhysicalCodec["metadata"];
+    public readonly layouts: NonNullable<PhysicalCodec["layouts"]>;
+    public constructor() {
+      const base = new BinaryCodec();
+      this.records = base.records;
+      this.layouts = base.layouts;
+      this.pages = Object.freeze({
+        ...base.pages,
+        encode(node: BPlusTreeNode) {
+          calls.pageEncode++;
+          return base.pages.encode(node);
+        },
+        decode(bytes: Uint8Array) {
+          calls.pageDecode++;
+          return base.pages.decode(bytes);
+        },
+        measure(node: BPlusTreeNode) {
+          calls.pageMeasure++;
+          return base.pages.measure(node);
+        },
+      });
+      this.references = Object.freeze({
+        ...base.references,
+        encode(value: string, context?: Parameters<typeof base.references.encode>[1]) {
+          calls.reference++;
+          return base.references.encode(value, context);
+        },
+        decode(bytes: Uint8Array, context?: Parameters<typeof base.references.decode>[1]) {
+          calls.reference++;
+          return base.references.decode(bytes, context);
+        },
+        encodeObjectDescriptor(descriptor: ObjectReferenceDescriptor) {
+          calls.reference++;
+          return base.references.encodeObjectDescriptor(descriptor);
+        },
+        decodeObjectDescriptor(bytes: Uint8Array) {
+          calls.reference++;
+          return base.references.decodeObjectDescriptor(bytes);
+        },
+      });
+      this.metadata = Object.freeze({
+        ...base.metadata,
+        manifests: Object.freeze({
+          encode(value: Manifest, context: MetadataContext) {
+            calls.manifest++;
+            return base.metadata.manifests.encode(value, context);
+          },
+          decode(bytes: Uint8Array, context: MetadataContext) {
+            calls.manifest++;
+            return base.metadata.manifests.decode(bytes, context);
+          },
+        }),
+      });
+    }
+  }
+  const schema: CollectionDefinition = {
+    name: "instrumented_components",
+    fields: {
+      id: { type: "number" as const, primary: true },
+      group: { type: "string" as const },
+    },
+    indexes: [{ name: "group_idx", fields: [{ field: "group", order: "ASC" }], unique: false }],
+  };
+  for (const strategy of ["classic", "adaptive"] as const) {
+    const storage = new MemoryStorageDriver(),
+      options = {
+        storage,
+        physicalCodec: InstrumentedComponentsCodec,
+        ...(strategy === "adaptive" ? { physicalStorage: { strategy } } : {}),
+      },
+      first = new DuraxisDatabase(options);
+    await first.defineCollection(schema);
+    await first.transaction(async (transaction) => {
+      await transaction.insertDocument("instrumented_components", { id: 1, group: "a" });
+      await transaction.insertDocument("instrumented_components", { id: 2, group: "a" });
+    });
+    await first.close();
+    const reopened = new DuraxisDatabase(options);
+    try {
+      expect(await reopened.getDocument("instrumented_components", 1)).toEqual({ group: "a" });
+      expect(calls.pageEncode).toBeGreaterThan(0);
+      expect(calls.pageDecode).toBeGreaterThan(0);
+      expect(calls.pageMeasure).toBeGreaterThan(0);
+      expect(calls.reference).toBeGreaterThan(0);
+      expect(calls.manifest).toBeGreaterThan(0);
+    } finally {
+      await reopened.close();
+    }
+  }
+});
+
+it("rejects custom authenticated range plans that conflict with their reference", () => {
+  class ConflictingRangeCodec extends SegmentedCodec {
+    public override readonly id = "conflicting-range-plan-v1";
+    public override readonly records: PhysicalCodec["records"] = Object.freeze({
+      ...new SegmentedCodec().records,
+      planStorageRead(...args: Parameters<PhysicalCodec["records"]["planStorageRead"]>) {
+        const operation = new SegmentedCodec().records.planStorageRead(...args);
+        if (operation.kind !== "authenticated-ranges") return operation;
+        return {
+          kind: "authenticated-ranges" as const,
+          plan: { ...operation.plan, expectedDigest: "00".repeat(32) },
+        };
+      },
+    });
+  }
+  const storage = new MemoryStorageDriver(),
+    physical = createPhysicalStorage({ storage }, ConflictingRangeCodec).physical,
+    descriptor = new SegmentedCodec().records.encodeDetailed({ id: "r1", value: "range" }),
+    reference = {
+      serializedSize: descriptor.serializedSize,
+      integrity: descriptor.integrity,
+      representation: descriptor.representation,
+    },
+    key = physical.references.objectKey(descriptor.persistedBytes, reference);
+  expect(() =>
+    physical.records.planRead(key, 1024, 4096, {
+      storage,
+      schema: { name: "ranges", fields: {}, indexes: [] },
+    }),
+  ).toThrow(/conflicts with its persisted reference directory/);
 });
 
 it("advertises record operations for the actual representation", () => {

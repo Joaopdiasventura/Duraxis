@@ -18,6 +18,11 @@ import type {
 } from "../../../resources/resource-manager.js";
 import { estimateBytes, ResourceExhaustedError } from "../../../resources/resource-manager.js";
 import { sha256 } from "../../../integrity/integrity.js";
+import {
+  validateRecordCapabilities,
+  validateRecordDescriptor,
+  validateRecordStorageOperation,
+} from "../codec-runtime-validation.js";
 
 export interface PreparedRecordBinding {
   readonly descriptor?: RecordEncodingDescriptor;
@@ -78,16 +83,23 @@ export class RecordLifecycle {
       limits.maxTransactionWorkingBytes,
       limits.maxDocumentDepth,
     );
-    const bounds = this.#codec.records.resourceBounds(estimated, encoding?.bytes),
-      boundValues = Object.values(bounds),
-      reservationBytes =
-        estimated * workingMultiplier +
-        bounds.retainedBytes +
-        bounds.preparationWorkingBytes +
-        bounds.finalizationWorkingBytes;
+    if (
+      encoding &&
+      (!Number.isSafeInteger(encoding.bytes) ||
+        encoding.bytes < 0 ||
+        !Number.isSafeInteger(encoding.depth) ||
+        encoding.depth < 0)
+    )
+      throw new TypeError("Record encoding size and depth must be nonnegative safe integers");
+    const bounds = this.#codec.records.resourceBounds(estimated, encoding?.bytes);
+    validateResourceBounds(bounds);
+    const reservationBytes =
+      estimated * workingMultiplier +
+      bounds.retainedBytes +
+      bounds.preparationWorkingBytes +
+      bounds.finalizationWorkingBytes;
     if (!Number.isSafeInteger(reservationBytes))
       throw new TypeError("Codec returned invalid record resource bounds");
-    validateResourceBounds(bounds);
     const reservation = resources?.reserve({ workingBytes: reservationBytes });
     let retained = false;
     try {
@@ -98,6 +110,7 @@ export class RecordLifecycle {
         limits,
         encoding,
       );
+      validateRecordDescriptor(this.#codec, descriptor, layout);
       if (!Number.isSafeInteger(descriptor.logicalSize) || descriptor.logicalSize < 0)
         throw new TypeError("Codec returned invalid logical record size");
       if (descriptor.logicalSize > limits.maxDocumentBytes)
@@ -126,6 +139,21 @@ export class RecordLifecycle {
     } finally {
       if (!retained) reservation?.release();
     }
+  }
+
+  storageOperation(reference: string | RecordReadRepresentation, layout?: unknown) {
+    const capabilities = this.#codec.records.capabilities(
+        typeof reference === "string" ? undefined : reference.representation,
+        layout,
+      ),
+      operation = this.#codec.records.planStorageRead(reference, layout);
+    validateRecordCapabilities(capabilities, this.#codec.layouts !== undefined);
+    validateRecordStorageOperation(
+      operation,
+      capabilities,
+      typeof reference === "string" ? undefined : reference,
+    );
+    return { capabilities, operation };
   }
 
   bind(
@@ -258,7 +286,7 @@ export class RecordLifecycle {
     let retained = false;
     try {
       const validation = this.#codec.records.validate(bytes, context);
-      if (validation.kind === "decoded-document" && reservation) {
+      if (validation.kind === "decoded-document") {
         const decodedLogicalBytes = this.#codec.records.logicalSize(
           validation.document,
           context.schema,
@@ -271,17 +299,19 @@ export class RecordLifecycle {
             "documentBytes",
             context.limits?.logicalDocumentBytes ?? Infinity,
           );
-        const retainedBytes = estimateBytes(
-          validation.document,
-          Math.min(
-            bounds.verificationWorkingBytes,
-            context.limits?.structuralBytes ?? bounds.verificationWorkingBytes,
-          ),
-          context.limits?.structuralDepth ?? 64,
-        );
-        reservation.resize({ workingBytes: retainedBytes });
-        this.bindValidation(bytes, validation, context, reservation);
-        retained = true;
+        const structuralBytes =
+            context.limits?.structuralBytes ??
+            (context.limits?.logicalDocumentBytes ?? logicalBytes) * 16 +
+              (context.limits?.structuralDepth ?? 64) * 128,
+          structuralDepth = context.limits?.structuralDepth ?? 64,
+          retainedBytes = estimateBytes(validation.document, structuralBytes, structuralDepth);
+        if (retainedBytes > bounds.verificationWorkingBytes)
+          throw new TypeError("Codec exceeded its declared verification working-memory bound");
+        if (reservation) {
+          reservation.resize({ workingBytes: retainedBytes });
+          this.bindValidation(bytes, validation, context, reservation);
+          retained = true;
+        }
       } else this.bindValidation(bytes, validation, context);
     } finally {
       if (!retained) reservation?.release();
@@ -464,6 +494,8 @@ export class RecordLifecycle {
         : document
           ? this.#codec.records.finalize(write.sourceBytes)
           : write.sourceBytes;
+    if (!(finalized instanceof Uint8Array))
+      throw new TypeError("RecordCodec.finalize() must return Uint8Array bytes");
     return new Uint8Array(finalized);
   }
 

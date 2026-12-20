@@ -1327,6 +1327,7 @@ class ForeignKeyManager {
   #primary: PrimaryIndex;
   #records: RecordStorageStrategy;
   #secondary: SecondaryIndexManager;
+  #keys: PhysicalStorageContext;
   constructor(storage: StorageDriver, keys?: StorageKeyManager, nodes?: BPlusTreeNodeIO);
   prepare(
     snapshot: Snapshot,
@@ -2978,6 +2979,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/resou
 export interface ResourceReservation {
   resize(amounts: ResourceAmounts): void;
   release(): void;
+  /** @internal Atomically moves this lease into another live scope. */
+  transfer(target: ResourceScope, amounts: ResourceAmounts): ResourceReservation;
 }
 ```
 
