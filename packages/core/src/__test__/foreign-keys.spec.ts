@@ -80,11 +80,13 @@ describe("core foreign keys", () => {
     });
     await cascade.transaction(async (tx) => await tx.deleteDocument("users", "u1"));
     expect(await cascade.getDocument("posts", "p1")).toBeNull();
+    expect(cascade.getMetrics().resources.current.workingBytes).toBe(0);
     const definitions = await new DuraxisDatabase({
       storage,
       namespace: "cascade",
     }).getCollectionDefinitions();
     expect(definitions.find((item) => item.name == "posts")?.foreignKeys?.[0]?.name).toBe("author");
+    await cascade.close();
     expect(
       definitions.find((item) => item.name == "posts")?.indexes.map((item) => item.name),
     ).toContain("fk_author");

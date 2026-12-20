@@ -4,7 +4,11 @@ import type {
 } from "../../../catalog/collection-schema-model.js";
 import { encodeOwnedDocument } from "../../../catalog/collection-schema-model.js";
 import type { ResourceLimits } from "../../../resources/resource-manager.js";
-import type { PhysicalCodec, RecordCodec } from "../../contracts/physical-codec.js";
+import type {
+  PhysicalCodec,
+  RecordCodec,
+  RecordDecodingContext,
+} from "../../contracts/physical-codec.js";
 import { ResourceExhaustedError } from "../../../resources/resource-manager.js";
 import { sha256 } from "../../../integrity/integrity.js";
 import { classicJsonPages } from "../shared/classic-pages.js";
@@ -22,12 +26,19 @@ import {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
-function decodeJson(bytes: Uint8Array, maxDocumentBytes = Infinity): DocumentRecord {
-  if (bytes.byteLength > maxDocumentBytes)
-    throw new ResourceExhaustedError("documentBytes", maxDocumentBytes);
+function decodeJson(
+  bytes: Uint8Array,
+  maxDocumentBytes = Infinity,
+  context?: RecordDecodingContext,
+): DocumentRecord {
+  const persistedLimit = context?.limits?.persistedBytes ?? Infinity;
+  if (bytes.byteLength > persistedLimit)
+    throw new ResourceExhaustedError("storageReadBytes", persistedLimit);
   if (Buffer.from(bytes.subarray(0, 4)).toString("ascii") === "DBO1")
     throw new Error("Stored record uses an incompatible binary codec");
   if (isSegmentedRecord(bytes)) return decodeSegmentedRecord(bytes, maxDocumentBytes);
+  if (bytes.byteLength > maxDocumentBytes)
+    throw new ResourceExhaustedError("documentBytes", maxDocumentBytes);
   const value: unknown = JSON.parse(decoder.decode(bytes));
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Error("Invalid stored document");
@@ -54,7 +65,7 @@ export class JSONCodec implements PhysicalCodec {
         retainedBytes: persistedBytes + 1024,
         preparationWorkingBytes: persistedBytes * 3 + 1024,
         finalizationWorkingBytes: 0,
-        verificationWorkingBytes: Math.max(logicalBytes * 2, persistedBytes * 5) + 1024,
+        verificationWorkingBytes: persistedBytes * 8 + 4096,
         decodingWorkingBytes: persistedBytes * 4 + 1024,
       };
     },
@@ -94,8 +105,8 @@ export class JSONCodec implements PhysicalCodec {
         representation: { kind: "self-describing", formatIdentity: "cpse-json-segmented-v1" },
       };
     },
-    decode(bytes, _schema, _layout, maxDocumentBytes) {
-      return decodeJson(bytes, maxDocumentBytes);
+    decode(bytes, _schema, _layout, maxDocumentBytes, _reference, context) {
+      return decodeJson(bytes, maxDocumentBytes, context);
     },
     validate(bytes, context) {
       return {
@@ -106,6 +117,7 @@ export class JSONCodec implements PhysicalCodec {
           context?.layout,
           context?.limits?.logicalDocumentBytes,
           context?.reference,
+          context,
         ),
       };
     },
@@ -134,6 +146,7 @@ export class JSONCodec implements PhysicalCodec {
         context?.layout ?? layout,
         context?.limits?.logicalDocumentBytes,
         context?.reference,
+        context,
       );
       return new Map(
         fields.filter((field) => Object.hasOwn(value, field)).map((field) => [field, value[field]]),

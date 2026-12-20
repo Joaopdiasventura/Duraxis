@@ -19,8 +19,9 @@ export class OperationOwner {
     storage: StorageDriver,
     durationMs: number,
     private readonly onDispose: () => void,
-    maxReadBytes = 16 * 1024 * 1024,
+    private readonly maxObjectReadBytes = 16 * 1024 * 1024,
   ) {
+    const maxReadBytes = this.maxObjectReadBytes;
     this.deadline = performance.now() + durationMs;
     this.timer = setTimeout(
       () => this.cancel(new OperationCancelledError("Operation lifetime expired")),
@@ -65,7 +66,7 @@ export class OperationOwner {
 
             return value;
           },
-          Math.min(maxReadBytes, options?.maxBytes ?? maxReadBytes) * 2,
+          Math.min(maxReadBytes, options?.maxBytes ?? maxReadBytes),
         ),
       put: (key, data, options) =>
         this.track(() => storage.put(key, data, options), data.byteLength * 2),

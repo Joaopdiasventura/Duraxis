@@ -1341,6 +1341,7 @@ class ForeignKeyManager {
     writes: ReadonlyMap<string, PendingWrite>,
     schema: CollectionDefinition,
     document: DocumentRecord,
+    options?: ForeignKeyPreparationOptions,
   ): Promise<void>;
 }
 ```
@@ -3112,6 +3113,7 @@ class SecondaryIndexManager {
     writes: ReadonlyMap<string, PendingWrite>,
     catalog: ReadonlyMap<string, CollectionDefinition>,
     resources?: ResourceScope,
+    limits?: Readonly<ResourceLimits> | undefined,
   ): Promise<Map<string, string | null>>;
   scanIds(
     manifest: Manifest,

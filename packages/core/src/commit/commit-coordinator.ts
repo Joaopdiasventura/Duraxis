@@ -298,6 +298,11 @@ export class CommitCoordinator {
               writes,
               schema,
               row.document,
+              {
+                limits: transaction.limits,
+                resources: transaction.resources,
+                signal: transaction.signal,
+              },
             );
         } finally {
           context.close();
@@ -367,6 +372,7 @@ export class CommitCoordinator {
         writes,
         catalog,
         cache.scope,
+        transaction.limits,
       );
 
       if (prepared.physicalReorganization) {

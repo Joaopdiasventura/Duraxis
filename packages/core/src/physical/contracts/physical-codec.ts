@@ -195,6 +195,7 @@ export interface RecordCodec {
     layout?: unknown,
     maxDocumentBytes?: number,
     reference?: RecordReadRepresentation,
+    context?: RecordDecodingContext,
   ): DocumentRecord;
   /** Validates persisted structure and materializes only when validation requires it. */
   validate(bytes: Uint8Array, context?: RecordDecodingContext): RecordValidationResult;

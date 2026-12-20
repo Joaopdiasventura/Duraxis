@@ -114,35 +114,41 @@ export class PrimaryIndex {
 
     this.keys.physical.references.verifyObject(ref, object.data);
 
-    const data = new Uint8Array(object.data);
+    const copyReservation = resources?.reserve({ workingBytes: object.data.byteLength });
+    let data: Uint8Array;
+    try {
+      data = new Uint8Array(object.data);
 
-    const context = {
-      storage: this.storage,
-      ...(resources ? { resources } : {}),
-      entity: options?.entity,
-      ...decoding,
-      ...(options?.schema ? { schema: options.schema } : {}),
-      authenticatedReference: ref,
-      limits: {
-        ...decoding?.limits,
-        ...(options?.maxDocumentBytes === undefined
-          ? {}
-          : { logicalDocumentBytes: options.maxDocumentBytes }),
-        ...(decoding?.limits?.persistedBytes !== undefined
-          ? { persistedBytes: decoding.limits.persistedBytes }
-          : options?.maxBytes === undefined
+      const context = {
+        storage: this.storage,
+        ...(resources ? { resources } : {}),
+        entity: options?.entity,
+        ...decoding,
+        ...(options?.schema ? { schema: options.schema } : {}),
+        authenticatedReference: ref,
+        limits: {
+          ...decoding?.limits,
+          ...(options?.maxDocumentBytes === undefined
             ? {}
-            : { persistedBytes: options.maxBytes }),
-      },
-    };
+            : { logicalDocumentBytes: options.maxDocumentBytes }),
+          ...(decoding?.limits?.persistedBytes !== undefined
+            ? { persistedBytes: decoding.limits.persistedBytes }
+            : options?.maxBytes === undefined
+              ? {}
+              : { persistedBytes: options.maxBytes }),
+        },
+      };
 
-    if (options?.document)
-      await this.keys.physical.records.verifyReference(ref, data, {
-        ...context,
-      });
-    if (options?.document) await this.keys.physical.records.validateRecord(data, context);
+      if (options?.document)
+        await this.keys.physical.records.verifyReference(ref, data, {
+          ...context,
+        });
+      if (options?.document) await this.keys.physical.records.validateRecord(data, context);
 
-    return data;
+      return data;
+    } finally {
+      copyReservation?.release();
+    }
   }
 
   public async *referencesMany(

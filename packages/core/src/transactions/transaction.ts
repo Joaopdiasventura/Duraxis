@@ -705,7 +705,16 @@ export class Transaction {
       : this.keys.physical.records.decode(
           value,
           this.limits.maxDocumentBytes,
-          undefined,
+          {
+            schema,
+            limits: {
+              logicalDocumentBytes: this.limits.maxDocumentBytes,
+              persistedBytes: this.limits.maxStorageReadBytes,
+              structuralBytes:
+                this.limits.maxDocumentBytes * 16 + this.limits.maxDocumentDepth * 128,
+              structuralDepth: this.limits.maxDocumentDepth,
+            },
+          },
           this.resources,
         );
   }
@@ -1773,7 +1782,16 @@ export class Transaction {
           previous = this.keys.physical.records.decode(
             raw,
             this.limits.maxDocumentBytes,
-            undefined,
+            {
+              schema,
+              limits: {
+                logicalDocumentBytes: this.limits.maxDocumentBytes,
+                persistedBytes: this.limits.maxStorageReadBytes,
+                structuralBytes:
+                  this.limits.maxDocumentBytes * 16 + this.limits.maxDocumentDepth * 128,
+                structuralDepth: this.limits.maxDocumentDepth,
+              },
+            },
             this.resources,
           );
         }
@@ -2022,6 +2040,11 @@ export class Transaction {
 
   private stageDocumentBatch(pending: ReadonlyMap<string, PendingWrite>): void {
     const stagedReservations = new Map<string, ResourceReservation>(),
+      transitionReservations: ResourceReservation[] = [],
+      finalAmounts = new Map<
+        string,
+        { writes: number; writeBytes: number; workingBytes: number }
+      >(),
       undo: Array<() => void> = [];
 
     try {
@@ -2039,54 +2062,50 @@ export class Transaction {
             ? this.keys.physical.records.takePreparedReservation?.(operation.data)
             : undefined,
           previous = this.writeReservations.get(key),
+          previousWrite = this.writes.get(key),
+          previousBytes = previousWrite?.type === "put" ? previousWrite.data.byteLength : 0,
           next = reservation ?? this.resources.reserve({}),
           retainedAmount = Math.max(bytes, retained) + key.length * 2 + 128,
-          amounts = previous
-            ? { workingBytes: retainedAmount }
-            : { writes: 1, writeBytes: bytes, workingBytes: retainedAmount };
+          targetAmounts = { writes: 1, writeBytes: bytes, workingBytes: retainedAmount },
+          amounts = previous ? { workingBytes: retainedAmount } : targetAmounts;
         try {
           next.resize(amounts);
+          if (previous && previous !== next && bytes > previousBytes)
+            transitionReservations.push(
+              this.resources.reserve({ writeBytes: bytes - previousBytes }),
+            );
         } catch (error) {
-          if (reservation && data)
-            this.keys.physical.records.restorePreparedReservation?.(data, reservation);
+          if (reservation && data) this.keys.physical.records.discardPrepared?.(data, reservation);
           else next.release();
           throw error;
         }
         stagedReservations.set(key, next);
+        finalAmounts.set(key, targetAmounts);
         undo.push(() => {
-          if (reservation && data)
-            this.keys.physical.records.restorePreparedReservation?.(data, reservation);
+          if (reservation && data) this.keys.physical.records.discardPrepared?.(data, reservation);
           else next.release();
         });
       }
 
       this.assertActive();
     } catch (cause) {
+      for (const reservation of transitionReservations) reservation.release();
       for (const restore of undo.reverse()) restore();
       throw cause;
     }
 
+    // All positive deltas are admitted while the previous writes and leases are
+    // still intact. No asynchronous work occurs while those credits transfer.
+    for (const reservation of transitionReservations) reservation.release();
+
     for (const [key, operation] of pending) {
       const previous = this.writeReservations.get(key),
         next = stagedReservations.get(key)!;
-      this.writes.set(key, operation);
       if (previous && previous !== next) {
         previous.release();
-        next.resize({
-          writes: 1,
-          writeBytes: operation.type === "put" ? operation.data.byteLength : 0,
-          workingBytes:
-            Math.max(
-              operation.type === "put"
-                ? (this.keys.physical.records.retainedBytes?.(operation.data) ??
-                    operation.data.byteLength)
-                : 0,
-              operation.type === "put" ? operation.data.byteLength : 0,
-            ) +
-            key.length * 2 +
-            128,
-        });
+        next.resize(finalAmounts.get(key)!);
       }
+      this.writes.set(key, operation);
       this.writeReservations.set(key, next);
     }
   }

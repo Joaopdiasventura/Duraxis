@@ -9,7 +9,11 @@ import type {
   RecordReadPlan,
 } from "../../physical/contracts/record-storage-strategy.js";
 import type { PhysicalStorageContext } from "../../physical/contracts/physical-storage-context.js";
-import { ResourceExhaustedError, type ResourceScope } from "../../resources/resource-manager.js";
+import {
+  estimateBytes,
+  ResourceExhaustedError,
+  type ResourceScope,
+} from "../../resources/resource-manager.js";
 import type { ResolvedOptimizerOptions } from "../planner/optimizer-options.js";
 import { materializationCost } from "../planner/materialization-cost.js";
 import type { QueryContext } from "./query-context.js";
@@ -81,10 +85,10 @@ export class RecordMaterializer {
       context.metrics.fullDocumentReads++;
 
       if (fallback) context.metrics.materializationFallbacks++;
-      const reservation = context.resources.reserve({ workingBytes: plan.maxBytes });
+      let bytes: Uint8Array | undefined;
       try {
         const document = physicalKeys.physical.records.decode(
-          await full(),
+          (bytes = await full()),
           context.limits.maxDocumentBytes,
           plan.decoding,
           context.resources,
@@ -93,21 +97,21 @@ export class RecordMaterializer {
         context.metrics.lastMaterializationReason = reason;
         return document;
       } finally {
-        reservation.release();
+        if (bytes) physicalKeys.physical.records.releaseValidation?.(bytes);
       }
     };
 
     const decodeSelectedFromFullBytes = async (reason: string) => {
       context.metrics.fullDocumentReads++;
       const bounds = physicalKeys.physical.codec.records.resourceBounds(
-          context.limits.maxDocumentBytes,
-          plan.maxBytes,
-        ),
-        reservation = context.resources.reserve({
-          workingBytes: plan.maxBytes + bounds.decodingWorkingBytes,
-        });
+        context.limits.maxDocumentBytes,
+        plan.maxBytes,
+      );
+      let reservation: ReturnType<typeof context.resources.reserve> | undefined;
+      let bytes: Uint8Array | undefined;
       try {
-        const bytes = await full();
+        bytes = await full();
+        reservation = context.resources.reserve({ workingBytes: bounds.decodingWorkingBytes });
         // A verification or authentication error escapes and is never retried through another
         // materialization path.
         const values = physicalKeys.physical.codec.records.decodeFields(
@@ -118,11 +122,17 @@ export class RecordMaterializer {
           plan.decoding,
         );
         const document: DocumentRecord = Object.fromEntries(values);
+        estimateBytes(
+          document,
+          context.limits.maxQueryWorkingBytes,
+          context.limits.maxDocumentDepth,
+        );
         context.metrics.fieldsDecoded += values.size;
         context.metrics.lastMaterializationReason = reason;
         return document;
       } finally {
-        reservation.release();
+        if (bytes) physicalKeys.physical.records.releaseValidation?.(bytes);
+        reservation?.release();
       }
     };
 
@@ -469,6 +479,7 @@ export class RecordMaterializer {
         }
 
         context.metrics.projectedDocumentReads++;
+        estimateBytes(result, context.limits.maxQueryWorkingBytes, context.limits.maxDocumentDepth);
         context.metrics.lastMaterializationReason =
           "selected fields have lower estimated total cost";
 

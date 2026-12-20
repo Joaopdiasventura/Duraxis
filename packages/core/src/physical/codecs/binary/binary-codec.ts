@@ -5,6 +5,7 @@ import type {
 import type {
   PhysicalCodec,
   RecordCodec,
+  RecordDecodingContext,
   RecordReadRepresentation,
   RecordEncodingRepresentation,
   MetadataContext,
@@ -587,7 +588,10 @@ export class BinaryCodec implements PhysicalCodec {
         },
       };
     },
-    decode(bytes, schema, layout, maxDocumentBytes, reference) {
+    decode(bytes, schema, layout, maxDocumentBytes, reference, context?: RecordDecodingContext) {
+      const persistedLimit = context?.limits?.persistedBytes ?? Infinity;
+      if (bytes.byteLength > persistedLimit)
+        throw new ResourceExhaustedError("storageReadBytes", persistedLimit);
       if (Buffer.from(bytes.subarray(0, 4)).toString("ascii") === "DBO1")
         throw new Error("Legacy experimental DBO1 documents are unsupported by BinaryCodec");
       const compiled = asLayout(layout, schema);
@@ -619,6 +623,7 @@ export class BinaryCodec implements PhysicalCodec {
           context?.layout,
           context?.limits?.logicalDocumentBytes,
           context?.reference,
+          context,
         ),
       };
     },
@@ -680,6 +685,7 @@ export class BinaryCodec implements PhysicalCodec {
         context?.layout ?? layout,
         context?.limits?.logicalDocumentBytes,
         context?.reference,
+        context,
       );
       return new Map(
         fields

@@ -143,6 +143,12 @@ export function createAdaptiveRecords(
     restorePreparedReservation(bytes, reservation) {
       lifecycle.restorePreparationReservation(bytes, reservation);
     },
+    discardPrepared(bytes, reservation) {
+      lifecycle.discard(bytes, reservation);
+    },
+    releaseValidation(bytes) {
+      lifecycle.releaseValidation(bytes);
+    },
     async prepareDocument(
       document,
       schema,
@@ -222,9 +228,12 @@ export function createAdaptiveRecords(
     async planRead(key, documentLimit, storageLimit, context) {
       const bound = await resolve(key, context);
       const { layout, projection } = projectionFor(bound.reference, bound.layout);
+      const recordBytes = projection?.recordBytes ?? bound.reference.serializedSize;
+      if (recordBytes > storageLimit)
+        throw new ResourceExhaustedError("storageReadBytes", storageLimit);
 
       return {
-        maxBytes: Math.min(bound.reference.serializedSize, storageLimit),
+        maxBytes: recordBytes,
         capabilities: codec.records.capabilities(bound.reference.representation, layout),
         decoding: {
           ...(context?.schema ? { schema: context.schema } : {}),
@@ -234,7 +243,7 @@ export function createAdaptiveRecords(
           limits: {
             logicalDocumentBytes: documentLimit,
             persistedBytes: storageLimit,
-            structuralBytes: storageLimit,
+            structuralBytes: documentLimit * 16 + (context?.limits?.structuralDepth ?? 64) * 128,
             ...(context?.limits?.structuralDepth === undefined
               ? {}
               : { structuralDepth: context.limits.structuralDepth }),
@@ -316,6 +325,12 @@ export function createAdaptivePlainRecords(
     restorePreparedReservation(bytes, reservation) {
       lifecycle.restorePreparationReservation(bytes, reservation);
     },
+    discardPrepared(bytes, reservation) {
+      lifecycle.discard(bytes, reservation);
+    },
+    releaseValidation(bytes) {
+      lifecycle.releaseValidation(bytes);
+    },
     async prepareDocument(
       document: DocumentRecord,
       schema: CollectionDefinition,
@@ -386,11 +401,12 @@ export function createAdaptivePlainRecords(
       references.validateObjectKey(reference);
       const representation = references.recordRepresentation(reference),
         operation = codec.records.planStorageRead(representation ?? reference),
-        projection = operation.kind === "authenticated-ranges" ? operation.plan : undefined;
+        projection = operation.kind === "authenticated-ranges" ? operation.plan : undefined,
+        recordBytes = projection?.recordBytes ?? representation?.serializedSize;
+      if (recordBytes !== undefined && recordBytes > storageLimit)
+        throw new ResourceExhaustedError("storageReadBytes", storageLimit);
       return {
-        maxBytes: projection
-          ? Math.min(projection.recordBytes, storageLimit)
-          : Math.min(representation?.serializedSize ?? documentLimit, documentLimit, storageLimit),
+        maxBytes: recordBytes ?? storageLimit,
         capabilities: codec.records.capabilities(representation?.representation),
         decoding: {
           ...(context?.schema ? { schema: context.schema } : {}),
@@ -399,7 +415,7 @@ export function createAdaptivePlainRecords(
           limits: {
             logicalDocumentBytes: documentLimit,
             persistedBytes: storageLimit,
-            structuralBytes: storageLimit,
+            structuralBytes: documentLimit * 16 + (context?.limits?.structuralDepth ?? 64) * 128,
             ...(context?.limits?.structuralDepth === undefined
               ? {}
               : { structuralDepth: context.limits.structuralDepth }),

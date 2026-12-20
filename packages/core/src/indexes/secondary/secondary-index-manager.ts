@@ -10,7 +10,7 @@ import {
   type PrimaryKeyValue,
   PrimaryKeyCodec,
 } from "../../generation/primary-key.js";
-import { type ResourceScope } from "../../resources/resource-manager.js";
+import { type ResourceScope, type ResourceLimits } from "../../resources/resource-manager.js";
 import type { StorageDriver } from "@duraxis/storage";
 import type { Manifest } from "../../commit/metadata-models.js";
 import type { PendingWrite } from "../../transactions/transaction.js";
@@ -265,6 +265,7 @@ export class SecondaryIndexManager {
     writes: ReadonlyMap<string, PendingWrite>,
     catalog: ReadonlyMap<string, CollectionDefinition>,
     resources?: ResourceScope,
+    limits: Readonly<ResourceLimits> | undefined = undefined,
   ): Promise<Map<string, string | null>> {
     const roots = new Map(previousManifest.indexRoots);
     const declared = new Set<string>();
@@ -307,7 +308,11 @@ export class SecondaryIndexManager {
         const operations: BatchOperation[] = [];
         const released = new Map<string, string>();
 
-        changes ??= await this.collectChanges(previousManifest, collectionName, writes, resources);
+        changes ??= await this.collectChanges(previousManifest, collectionName, writes, {
+          schema,
+          resources,
+          limits,
+        });
 
         const indexChanges = changes.filter((change) => {
           const before =
@@ -389,8 +394,13 @@ export class SecondaryIndexManager {
     manifest: Manifest,
     collection: string,
     writes: ReadonlyMap<string, PendingWrite>,
-    resources?: ResourceScope,
+    context: {
+      readonly schema: CollectionDefinition;
+      readonly resources?: ResourceScope;
+      readonly limits?: Readonly<ResourceLimits>;
+    },
   ): Promise<RecordChange[]> {
+    const { schema, resources, limits } = context;
     const changes: RecordChange[] = [];
     const memory = resources?.reserve({});
 
@@ -417,8 +427,46 @@ export class SecondaryIndexManager {
 
       changes.push({
         recordId: parsed.id,
-        previous: previousRef == null ? undefined : this.records.decode(previousData!),
-        next: operation.type == "put" ? this.records.decode(operation.data) : undefined,
+        previous:
+          previousRef == null
+            ? undefined
+            : this.records.decode(
+                previousData!,
+                limits?.maxDocumentBytes,
+                {
+                  schema,
+                  limits: limits
+                    ? {
+                        logicalDocumentBytes: limits.maxDocumentBytes,
+                        persistedBytes: limits.maxStorageReadBytes,
+                        structuralBytes:
+                          limits.maxDocumentBytes * 16 + limits.maxDocumentDepth * 128,
+                        structuralDepth: limits.maxDocumentDepth,
+                      }
+                    : undefined,
+                },
+                resources,
+              ),
+        next:
+          operation.type == "put"
+            ? this.records.decode(
+                operation.data,
+                limits?.maxDocumentBytes,
+                {
+                  schema,
+                  limits: limits
+                    ? {
+                        logicalDocumentBytes: limits.maxDocumentBytes,
+                        persistedBytes: limits.maxStorageReadBytes,
+                        structuralBytes:
+                          limits.maxDocumentBytes * 16 + limits.maxDocumentDepth * 128,
+                        structuralDepth: limits.maxDocumentDepth,
+                      }
+                    : undefined,
+                },
+                resources,
+              )
+            : undefined,
       });
     }
 

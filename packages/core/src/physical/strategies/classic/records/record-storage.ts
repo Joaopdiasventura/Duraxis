@@ -88,6 +88,12 @@ export function createClassicRecords(
     restorePreparedReservation(bytes, reservation) {
       lifecycle.restorePreparationReservation(bytes, reservation);
     },
+    discardPrepared(bytes, reservation) {
+      lifecycle.discard(bytes, reservation);
+    },
+    releaseValidation(bytes) {
+      lifecycle.releaseValidation(bytes);
+    },
     assertConversionSupported() {
       if (codec.records.capabilities().rewrite.kind !== "reencode")
         throw new Error("Record conversion requires the segmented writer encoding");
@@ -147,11 +153,11 @@ export function createClassicRecords(
       const makePlan = (layout?: unknown) => {
         const operation = codec.records.planStorageRead(representation ?? reference, layout),
           projection = operation.kind === "authenticated-ranges" ? operation.plan : undefined,
-          recordBytes = representation?.serializedSize;
+          recordBytes = projection?.recordBytes ?? representation?.serializedSize;
+        if (recordBytes !== undefined && recordBytes > storageLimit)
+          throw new ResourceExhaustedError("storageReadBytes", storageLimit);
         return {
-          maxBytes: projection
-            ? Math.min(projection.recordBytes, storageLimit)
-            : Math.min(recordBytes ?? documentLimit, documentLimit, storageLimit),
+          maxBytes: recordBytes ?? storageLimit,
           capabilities: codec.records.capabilities(representation?.representation, layout),
           decoding: {
             ...(context?.schema ? { schema: context.schema } : {}),
@@ -161,7 +167,7 @@ export function createClassicRecords(
             limits: {
               logicalDocumentBytes: documentLimit,
               persistedBytes: storageLimit,
-              structuralBytes: storageLimit,
+              structuralBytes: documentLimit * 16 + (context?.limits?.structuralDepth ?? 64) * 128,
               ...(context?.limits?.structuralDepth === undefined
                 ? {}
                 : { structuralDepth: context.limits.structuralDepth }),

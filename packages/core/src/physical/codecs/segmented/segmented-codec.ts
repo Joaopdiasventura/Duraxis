@@ -1,5 +1,9 @@
 import type { DocumentRecord } from "../../../catalog/collection-schema-model.js";
-import type { PhysicalCodec, RecordCodec } from "../../contracts/physical-codec.js";
+import type {
+  PhysicalCodec,
+  RecordCodec,
+  RecordDecodingContext,
+} from "../../contracts/physical-codec.js";
 import {
   decodeSegmentedRecord,
   encodeSegmentedRecord,
@@ -12,6 +16,7 @@ import {
 import { encodeOwnedDocument } from "../../../catalog/collection-schema-model.js";
 import { JSONCodec } from "../json/json-codec.js";
 import { assertDigest, sha256 } from "../../../integrity/integrity.js";
+import { ResourceExhaustedError } from "../../../resources/resource-manager.js";
 
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
@@ -89,10 +94,13 @@ export class SegmentedCodec implements PhysicalCodec {
         },
       };
     },
-    decode(bytes, _schema, _layout, maxDocumentBytes) {
+    decode(bytes, _schema, _layout, maxDocumentBytes, _reference, context?: RecordDecodingContext) {
+      const persistedLimit = context?.limits?.persistedBytes ?? Infinity;
+      if (bytes.byteLength > persistedLimit)
+        throw new ResourceExhaustedError("storageReadBytes", persistedLimit);
       if (isSegmentedRecord(bytes)) return decodeSegmentedRecord(bytes, maxDocumentBytes);
       if (bytes.byteLength > (maxDocumentBytes ?? Infinity))
-        throw new Error("Stored record exceeds document byte limit");
+        throw new ResourceExhaustedError("documentBytes", maxDocumentBytes!);
       return decodeJson(bytes);
     },
     validate(bytes, context) {
@@ -104,6 +112,7 @@ export class SegmentedCodec implements PhysicalCodec {
           context?.layout,
           context?.limits?.logicalDocumentBytes,
           context?.reference,
+          context,
         ),
       };
     },
@@ -135,6 +144,7 @@ export class SegmentedCodec implements PhysicalCodec {
         context?.layout ?? layout,
         context?.limits?.logicalDocumentBytes,
         context?.reference,
+        context,
       );
       return new Map(
         fields

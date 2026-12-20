@@ -59,6 +59,8 @@ export interface RecordStorageStrategy {
   retainedBytes?(bytes: Uint8Array): number;
   takePreparedReservation?(bytes: Uint8Array): ResourceReservation | undefined;
   restorePreparedReservation?(bytes: Uint8Array, reservation: ResourceReservation): void;
+  discardPrepared?(bytes: Uint8Array, reservation?: ResourceReservation): void;
+  releaseValidation?(bytes: Uint8Array): void;
   prepareDocument(
     document: DocumentRecord,
     schema: CollectionDefinition,

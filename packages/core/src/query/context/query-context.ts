@@ -536,6 +536,18 @@ export class QueryContext {
     this.options.onIteratorEnd?.();
   }
 
+  private recordDecodingContext(collection: string) {
+    return {
+      schema: this.schema(collection),
+      limits: {
+        logicalDocumentBytes: this.limits.maxDocumentBytes,
+        persistedBytes: this.limits.maxStorageReadBytes,
+        structuralBytes: this.limits.maxDocumentBytes * 16 + this.limits.maxDocumentDepth * 128,
+        structuralDepth: this.limits.maxDocumentDepth,
+      },
+    };
+  }
+
   private schema(collection: string): CollectionDefinition {
     const schema = this.catalog.get(collection);
     if (!schema) throw new Error(`Unknown collection: ${collection}`);
@@ -817,7 +829,7 @@ export class QueryContext {
         limits: {
           logicalDocumentBytes: this.limits.maxDocumentBytes,
           persistedBytes: this.limits.maxStorageReadBytes,
-          structuralBytes: this.limits.maxStorageReadBytes,
+          structuralBytes: this.limits.maxDocumentBytes * 16 + this.limits.maxDocumentDepth * 128,
           structuralDepth: this.limits.maxDocumentDepth,
         },
       },
@@ -909,7 +921,16 @@ export class QueryContext {
         : this.keys.physical.records.decode(
             pending.data,
             this.limits.maxDocumentBytes,
-            undefined,
+            {
+              schema: this.schema(collection),
+              limits: {
+                logicalDocumentBytes: this.limits.maxDocumentBytes,
+                persistedBytes: this.limits.maxStorageReadBytes,
+                structuralBytes:
+                  this.limits.maxDocumentBytes * 16 + this.limits.maxDocumentDepth * 128,
+                structuralDepth: this.limits.maxDocumentDepth,
+              },
+            },
             this.resources,
           );
 
@@ -953,7 +974,7 @@ export class QueryContext {
               : this.keys.physical.records.decode(
                   pending.data,
                   this.limits.maxDocumentBytes,
-                  undefined,
+                  this.recordDecodingContext(collection),
                   this.resources,
                 ),
           };
@@ -1200,7 +1221,7 @@ export class QueryContext {
         const document = this.keys.physical.records.decode(
           write.data,
           this.limits.maxDocumentBytes,
-          undefined,
+          this.recordDecodingContext(collection),
           this.resources,
         );
 
@@ -1391,7 +1412,7 @@ export class QueryContext {
             : this.keys.physical.records.decode(
                 (write as { data: Uint8Array }).data,
                 this.limits.maxDocumentBytes,
-                undefined,
+                this.recordDecodingContext(collection),
                 this.resources,
               ),
         }))
@@ -1511,7 +1532,7 @@ export class QueryContext {
       const document = this.keys.physical.records.decode(
         write.data,
         this.limits.maxDocumentBytes,
-        undefined,
+        this.recordDecodingContext(collection),
         this.resources,
       );
       const values: IndexScalar[] = [];

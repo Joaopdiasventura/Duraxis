@@ -169,6 +169,32 @@ describe("hierarchical resource governance", () => {
     await db.close();
   });
 
+  it("keeps the previous staged write and lease when a replacement is rejected", async () => {
+    const db = new DuraxisDatabase({
+      storage: new MemoryStorageDriver(),
+      resources: { maxPendingWriteBytes: 1024 },
+    });
+    await db.defineCollection({
+      name: "atomic_replacement",
+      fields: { id: { type: "string", primary: true }, value: { type: "string" } },
+      indexes: [],
+    });
+    await db.transaction(async (tx) => {
+      await tx.upsertDocument("atomic_replacement", { id: "a", value: "old" });
+      const before = tx.resources.metrics().current;
+      await expect(
+        tx.upsertDocument("atomic_replacement", { id: "a", value: "x".repeat(2048) }),
+      ).rejects.toBeInstanceOf(ResourceExhaustedError);
+      const after = tx.resources.metrics().current;
+      expect(after.writes).toBe(before.writes);
+      expect(after.writeBytes).toBe(before.writeBytes);
+      expect(after.workingBytes).toBe(before.workingBytes);
+    });
+    expect((await db.getDocument("atomic_replacement", "a"))?.value).toBe("old");
+    expect(db.getMetrics().resources.current.workingBytes).toBe(0);
+    await db.close();
+  });
+
   it.for([
     { preparedPadding: 0, persistedPadding: 256, shared: false },
     { preparedPadding: 256, persistedPadding: 0, shared: false },
@@ -296,14 +322,74 @@ describe("hierarchical resource governance", () => {
       context = {
         schema: { name: "validation_cache", fields: {}, indexes: [] },
         authenticatedReference: "authenticated-reference",
-        limits: { logicalDocumentBytes: 4096, persistedBytes: bytes.byteLength },
+        limits: {
+          logicalDocumentBytes: 4096,
+          persistedBytes: bytes.byteLength,
+          structuralDepth: 8,
+        },
       };
     lifecycle.bindVerifiedBytes(bytes, context.authenticatedReference);
     lifecycle.validate(bytes, context, scope);
     const retained = scope.metrics().current.workingBytes ?? 0;
     expect(retained).toBeGreaterThan(0);
+    expect(
+      lifecycle.takeValidatedDocument(bytes, {
+        ...context,
+        limits: { ...context.limits, structuralDepth: 9 },
+      }),
+    ).toBeUndefined();
+    expect(scope.metrics().current.workingBytes ?? 0).toBe(retained);
     expect(lifecycle.takeValidatedDocument(bytes, context)).toEqual(document);
     expect(scope.metrics().current.workingBytes ?? 0).toBe(0);
+    scope.close();
+  });
+
+  it("does not finalize a persisted record again after its authenticated reference is restored", async () => {
+    let finalizeCalls = 0;
+    class NonIdempotentFinalizerCodec extends JSONCodec {
+      public override readonly records = (() => {
+        const base = new JSONCodec().records;
+        return Object.freeze({
+          ...base,
+          finalize(bytes: Uint8Array) {
+            finalizeCalls++;
+            const finalized = new Uint8Array(bytes.byteLength + 1);
+            finalized.set(bytes);
+            finalized[bytes.byteLength] = 0x21;
+            return finalized;
+          },
+          encodeDetailed(...args: Parameters<typeof base.encodeDetailed>) {
+            const prepared = base.encodeDetailed(...args),
+              persisted = this.finalize(prepared.bytes);
+            return {
+              ...prepared,
+              persistedBytes: persisted,
+              serializedSize: persisted.byteLength,
+              integrity: { algorithm: "sha-256" as const, digest: sha256(persisted) },
+            };
+          },
+        });
+      })();
+    }
+    const physical = createPhysicalStorage({}, NonIdempotentFinalizerCodec).physical,
+      scope = new ResourceScope({ workingBytes: 1024 * 1024 }),
+      schema = { name: "finalize_once", fields: { id: { type: "number" as const } }, indexes: [] },
+      prepared = await physical.records.prepareDocument(
+        { id: 1 },
+        schema,
+        undefined,
+        DEFAULT_RESOURCE_LIMITS,
+        scope,
+      ),
+      firstPlan = physical.records.planWrite(prepared, true),
+      persisted = firstPlan.encode(),
+      reference = firstPlan.reference(persisted);
+    await physical.records.verifyReference(reference, persisted);
+    const rereadPlan = physical.records.planWrite(persisted, true);
+    expect(rereadPlan.encode()).toEqual(persisted);
+    expect(finalizeCalls).toBe(1);
+    physical.records.takePreparedReservation?.(prepared)?.release();
+    physical.close?.();
     scope.close();
   });
 
@@ -388,7 +474,7 @@ describe("hierarchical resource governance", () => {
     owner.cancel();
     expect(disposed).toBe(1);
   });
-  it("accounts concurrent bounded reads without charging three maximum-sized copies per request", async () => {
+  it("accounts concurrent bounded reads without charging duplicate storage buffers", async () => {
     const scope = new ResourceScope({ workingBytes: 32 * 1024 * 1024 });
     const storage = new MemoryStorageDriver();
     const owner = new OperationOwner(scope, storage, 10_000, () => {}, 4 * 1024 * 1024);
@@ -397,7 +483,7 @@ describe("hierarchical resource governance", () => {
       Array.from({ length: 3 }, (_, index) => owner.storage.get(`missing-${index}`)),
     );
 
-    expect(scope.metrics().highWater.workingBytes).toBe(24 * 1024 * 1024);
+    expect(scope.metrics().highWater.workingBytes).toBe(12 * 1024 * 1024);
     expect(scope.metrics().current.workingBytes).toBe(0);
     owner.finish();
   });
