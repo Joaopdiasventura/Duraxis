@@ -15,7 +15,10 @@ import {
 import { emptyManifest, type Manifest } from "../../../commit/metadata-models.js";
 import { normalizeCollection } from "../../../catalog/collection-schema-model.js";
 import type { PhysicalStorageContext } from "../../contracts/physical-storage-context.js";
-import type { PhysicalCompositionAdmission } from "../../contracts/physical-storage-strategy.js";
+import type {
+  PhysicalAdmissionContext,
+  PhysicalCompositionAdmission,
+} from "../../contracts/physical-storage-strategy.js";
 import type { PhysicalStorageOptions } from "../../physical-storage-options.js";
 import { createAdaptiveReferences } from "./references.js";
 import { createAdaptiveMetadata } from "./metadata.js";
@@ -98,8 +101,6 @@ export function createAdaptiveEngine(
 
   if (!["compact", "grouped", "selective"].includes(policy))
     throw new TypeError("Invalid APSE record policy");
-
-  let admission: Promise<PhysicalCompositionAdmission> | undefined;
 
   async function verifyCodecCatalog(manifest: Manifest, context: RecordReadContext): Promise<void> {
     if (
@@ -207,11 +208,14 @@ export function createAdaptiveEngine(
     verifyCatalog(manifest, context) {
       return verifyCodecCatalog(manifest, context);
     },
-    admit() {
-      if (admission) return admission;
+    async admit(context?: PhysicalAdmissionContext) {
+      const storage = context?.storage ?? options.storage;
+      const activeResources = context?.resources ?? resources;
+      const signal = context?.signal;
+      signal?.throwIfAborted();
       const currentAdmission = (async () => {
         const composition = await admitPhysicalComposition(
-          options.storage,
+          storage,
           references.manifestKey,
           { engineIdentity: "adaptive-v1", codecFormatIdentity: codec.formatIdentity },
           metadata.maxManifestBytes,
@@ -219,15 +223,17 @@ export function createAdaptiveEngine(
         const current =
           composition.kind === "initialized"
             ? composition.manifest
-            : await options.storage.get(references.manifestKey, {
+            : await storage.get(references.manifestKey, {
                 maxBytes: metadata.maxManifestBytes,
+                ...(signal ? { signal } : {}),
               });
 
         if (current) {
           const head = metadata.decodeControlHead(current.data);
           await verifyCodecCatalog(metadata.manifestFromControlHead(head), {
-            storage: options.storage,
-            resources,
+            storage,
+            resources: activeResources,
+            ...(signal ? { signal } : {}),
           });
           return { kind: "initialized" as const, manifest: current };
         }
@@ -235,7 +241,7 @@ export function createAdaptiveEngine(
         const bytes = metadata.encodeManifest(emptyManifest());
 
         try {
-          const published = await options.storage.put(references.manifestKey, bytes, {
+          const published = await storage.put(references.manifestKey, bytes, {
             condition: { type: "if-absent" },
           });
           if (published.success)
@@ -244,8 +250,9 @@ export function createAdaptiveEngine(
               manifest: { data: bytes, version: published.version },
             };
         } catch (error) {
-          const observed = await options.storage.get(references.manifestKey, {
+          const observed = await storage.get(references.manifestKey, {
             maxBytes: metadata.maxManifestBytes,
+            ...(signal ? { signal } : {}),
           });
 
           if (!observed) throw error;
@@ -253,30 +260,30 @@ export function createAdaptiveEngine(
           if (head.controlRevision !== metadata.decodeControlHead(bytes).controlRevision)
             throw error;
           await verifyCodecCatalog(metadata.manifestFromControlHead(head), {
-            storage: options.storage,
-            resources,
+            storage,
+            resources: activeResources,
+            ...(signal ? { signal } : {}),
           });
 
           return { kind: "initialized" as const, manifest: observed };
         }
 
-        const observed = await options.storage.get(references.manifestKey, {
+        const observed = await storage.get(references.manifestKey, {
           maxBytes: metadata.maxManifestBytes,
+          ...(signal ? { signal } : {}),
         });
 
         if (!observed) throw new Error("Unresolved APSE namespace initialization");
 
         const head = metadata.decodeControlHead(observed.data);
         await verifyCodecCatalog(metadata.manifestFromControlHead(head), {
-          storage: options.storage,
-          resources,
+          storage,
+          resources: activeResources,
+          ...(signal ? { signal } : {}),
         });
         return { kind: "initialized" as const, manifest: observed };
       })();
-      admission = currentAdmission;
-      return currentAdmission.finally(() => {
-        if (admission === currentAdmission) admission = undefined;
-      });
+      return currentAdmission;
     },
     async prepareLayouts(previous, changes, recreated, signal, generation, policies, resources) {
       if (!layouts) {

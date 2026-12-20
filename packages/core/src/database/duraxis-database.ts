@@ -3448,7 +3448,6 @@ export class DuraxisDatabase {
     initialSnapshot?: Snapshot,
     administrative = false,
   ): Promise<Snapshot> {
-    const admission = await this.keys.physical.admit?.();
     this.assertAccess();
     if (this.closed) throw new Error("Database is closed");
 
@@ -3506,6 +3505,11 @@ export class DuraxisDatabase {
     this.pendingSnapshotAcquisitions++;
 
     try {
+      const admission = await this.keys.physical.admit?.({
+        storage: owner.storage,
+        resources: owner.scope,
+        signal: owner.signal,
+      });
       const stored = initialSnapshot
         ? null
         : admission?.kind === "initialized"

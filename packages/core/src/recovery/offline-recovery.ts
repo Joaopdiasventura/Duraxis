@@ -91,7 +91,12 @@ export async function verifyOfflineRecovery(
         keys.physical.indexes,
       );
 
-      const database = new DuraxisDatabase({ ...options, namespace, storage });
+      const verificationStorage = readOnlySnapshotDriver(storage, keys.manifestKey, object);
+      const database = new DuraxisDatabase({
+        ...options,
+        namespace,
+        storage: verificationStorage,
+      });
 
       try {
         if (
@@ -167,4 +172,40 @@ export async function verifyOfflineRecovery(
       keys.physical.close?.();
     }
   }
+}
+
+function readOnlySnapshotDriver(
+  storage: StorageDriver,
+  manifestKey: string,
+  inspected: { readonly data: Uint8Array; readonly version: string },
+): StorageDriver {
+  return new Proxy(storage, {
+    get(target, property) {
+      if (property === "get")
+        return async (key: string, options?: Parameters<StorageDriver["get"]>[1]) => {
+          const value = await target.get(key, options);
+          if (
+            key === manifestKey &&
+            (value?.version !== inspected.version ||
+              !value ||
+              value.data.byteLength !== inspected.data.byteLength ||
+              value.data.some((byte, index) => byte !== inspected.data[index]))
+          )
+            throw new StorageError(
+              "Control head changed during offline verification",
+              "OWNERSHIP_CONFLICT",
+            );
+          return value;
+        };
+      if (property === "put" || property === "delete")
+        return () => {
+          throw new StorageError(
+            "Offline verification attempted to mutate storage",
+            "OWNERSHIP_CONFLICT",
+          );
+        };
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
 }

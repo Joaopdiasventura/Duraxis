@@ -7,19 +7,25 @@ import type { CollectionDefinition } from "../../catalog/collection-schema-model
 import type { RecordReadContext } from "./record-storage-strategy.js";
 import type { ResourceScope } from "../../resources/resource-manager.js";
 import type { PhysicalCodec } from "./physical-codec.js";
-import type { StorageObject } from "@duraxis/storage";
+import type { StorageDriver, StorageObject } from "@duraxis/storage";
 
 export type PhysicalCompositionAdmission =
   | { readonly kind: "initialized"; readonly manifest: StorageObject }
   | { readonly kind: "admitted" }
   | { readonly kind: "incomplete" };
 
+export interface PhysicalAdmissionContext {
+  readonly storage: StorageDriver;
+  readonly resources: ResourceScope;
+  readonly signal: AbortSignal;
+}
+
 export interface PhysicalStorageStrategy {
   readonly codec: PhysicalCodec;
   readonly captureSnapshot?: (manifest: Manifest) => void;
   readonly verifyCatalog?: (manifest: Manifest, context: RecordReadContext) => Promise<void>;
   readonly diagnostics?: () => Readonly<Record<string, unknown>>;
-  readonly admit?: () => Promise<PhysicalCompositionAdmission>;
+  readonly admit?: (context?: PhysicalAdmissionContext) => Promise<PhysicalCompositionAdmission>;
   readonly close?: () => void;
   readonly prepareLayouts?: (
     previous: Manifest,

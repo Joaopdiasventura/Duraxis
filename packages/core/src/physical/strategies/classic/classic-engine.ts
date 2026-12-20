@@ -8,6 +8,7 @@ import type { PhysicalCodec } from "../../contracts/physical-codec.js";
 import type { StorageDriver } from "@duraxis/storage";
 import type { ResourceScope } from "../../../resources/resource-manager.js";
 import type { Manifest } from "../../../commit/metadata-models.js";
+import type { PhysicalAdmissionContext } from "../../contracts/physical-storage-strategy.js";
 import { PhysicalLayoutStore } from "../../shared/layouts/layout-store.js";
 import { recordEncodingRequiresLayout } from "../../shared/records/record-lifecycle.js";
 import { admitPhysicalComposition } from "../../shared/composition-identity.js";
@@ -77,9 +78,9 @@ export function createClassicEngine(
     metadata: createClassicMetadata(references, codec.metadata, codec.formatIdentity),
     ...(options.storage
       ? {
-          admit: () =>
+          admit: (context?: PhysicalAdmissionContext) =>
             admitPhysicalComposition(
-              options.storage!,
+              context?.storage ?? options.storage!,
               references.manifestKey,
               { engineIdentity: "classic-v1", codecFormatIdentity: codec.formatIdentity },
               Math.min(16 * 1024 * 1024, codec.metadata.maxBytes),

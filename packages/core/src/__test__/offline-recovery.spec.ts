@@ -132,3 +132,56 @@ it("keeps marker-only offline verification read-only while normal open resumes i
     await database.close();
   }
 });
+
+it.each(["missing", "changed"] as const)(
+  "reports a %s manifest race during offline verification without performing admission writes",
+  async (race) => {
+    const storage = new MemoryStorageDriver(),
+      namespace = `offline_manifest_${race}`,
+      database = new DuraxisDatabase({ storage, namespace });
+    await database.defineCollection({
+      name: "records",
+      fields: { id: { type: "number", primary: true } },
+      indexes: [],
+    });
+    await database.close();
+
+    const manifestKey = `${namespace}/manifest`,
+      markerKey = `${namespace}/composition`,
+      manifest = await storage.get(manifestKey),
+      marker = await storage.get(markerKey);
+    if (!manifest || !marker) throw new Error("Missing seeded offline composition");
+    await storage.delete(markerKey, { condition: { type: "if-version", version: marker.version } });
+
+    const originalGet = storage.get.bind(storage);
+    let injected = false;
+    storage.get = async (key, options) => {
+      const value = await originalGet(key, options);
+      if (key === manifestKey && !injected) {
+        injected = true;
+        if (race === "missing")
+          await storage.delete(manifestKey, {
+            condition: { type: "if-version", version: manifest.version },
+          });
+        else
+          await storage.put(manifestKey, Uint8Array.from([...manifest.data, 0]), {
+            condition: { type: "if-version", version: manifest.version },
+          });
+      }
+      return value;
+    };
+    const beforeMutationMetrics = storage.getMetrics();
+    try {
+      await expect(verifyOfflineRecovery(storage, { namespace })).rejects.toThrow(
+        /changed during offline verification/i,
+      );
+      const after = storage.getMetrics();
+      expect(injected).toBe(true);
+      expect(after.writes - beforeMutationMetrics.writes).toBe(race === "changed" ? 1 : 0);
+      expect(after.deletes - beforeMutationMetrics.deletes).toBe(race === "missing" ? 1 : 0);
+      expect(await originalGet(markerKey)).toBeNull();
+    } finally {
+      storage.get = originalGet;
+    }
+  },
+);

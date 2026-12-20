@@ -961,6 +961,114 @@ it.each([false, true] as const)(
   },
 );
 
+it.each(["classic", "adaptive"] as const)(
+  "reuses the admission-owned legacy manifest within %s storage-read limits",
+  async (strategy) => {
+    const storage = new MemoryStorageDriver(),
+      namespace = `legacy_limit_${strategy}`,
+      selected = strategy === "adaptive" ? BinaryCodec : JSONCodec,
+      physicalStorage = strategy === "adaptive" ? { strategy: "adaptive" as const } : undefined,
+      seeded = new DuraxisDatabase({
+        storage,
+        namespace,
+        ...(physicalStorage ? { physicalStorage } : {}),
+        physicalCodec: selected,
+      });
+    await seeded.defineCollection({
+      name: "records",
+      fields: { id: { type: "number", primary: true } },
+      indexes: [],
+    });
+    await seeded.close();
+
+    const manifestKey = `${namespace}/manifest`,
+      identityKey = `${namespace}/composition`,
+      manifest = await storage.get(manifestKey),
+      identity = await storage.get(identityKey);
+    if (!manifest || !identity) throw new Error("Missing seeded legacy composition");
+    await storage.delete(identityKey, {
+      condition: { type: "if-version", version: identity.version },
+    });
+
+    const exact = new DuraxisDatabase({
+      storage,
+      namespace,
+      ...(physicalStorage ? { physicalStorage } : {}),
+      physicalCodec: selected,
+      resources: { maxStorageReadBytes: manifest.data.byteLength },
+    });
+    try {
+      expect((await exact.getCollectionDefinitions()).map(({ name }) => name)).toContain("records");
+    } finally {
+      await exact.close();
+    }
+
+    const over = new DuraxisDatabase({
+      storage,
+      namespace,
+      ...(physicalStorage ? { physicalStorage } : {}),
+      physicalCodec: selected,
+      resources: { maxStorageReadBytes: manifest.data.byteLength - 1 },
+    });
+    try {
+      await expect(over.getCollectionDefinitions()).rejects.toThrow(/byte limit|storage read/i);
+    } finally {
+      await over.close();
+    }
+  },
+);
+
+it("cancels legacy composition admission through its snapshot owner", async () => {
+  const storage = new MemoryStorageDriver(),
+    seeded = new DuraxisDatabase({ storage });
+  await seeded.defineCollection({
+    name: "admission_cancel",
+    fields: { id: { type: "number", primary: true } },
+    indexes: [],
+  });
+  await seeded.close();
+  const identityKey = "__duraxis/v1/composition",
+    identity = await storage.get(identityKey);
+  if (!identity) throw new Error("Missing seeded composition identity");
+  await storage.delete(identityKey, {
+    condition: { type: "if-version", version: identity.version },
+  });
+
+  const originalGet = storage.get.bind(storage);
+  let admissionReadIntercepted = false,
+    admissionStarted: (() => void) | undefined,
+    capturedSignal: AbortSignal | undefined;
+  const started = new Promise<void>((resolve) => (admissionStarted = resolve));
+  storage.get = async (key, options) => {
+    if (key === identityKey && !admissionReadIntercepted) {
+      admissionReadIntercepted = true;
+      const signal = options?.signal;
+      capturedSignal = signal;
+      admissionStarted?.();
+      if (!signal) throw new Error("Admission read did not receive an operation signal");
+      if (signal.aborted) throw signal.reason;
+      await new Promise<never>((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+    }
+    return originalGet(key, options);
+  };
+
+  const reopened = new DuraxisDatabase({ storage }),
+    operation = reopened.getCollectionDefinitions();
+  try {
+    await started;
+    expect(capturedSignal).toBeDefined();
+    const closing = reopened.close({ timeoutMs: 1000 });
+    await expect(operation).rejects.toThrow();
+    await closing;
+    expect(await storage.get(identityKey)).toBeNull();
+  } finally {
+    storage.get = originalGet;
+    await reopened.close();
+  }
+});
+
 it.for(["classic", "adaptive"] as const)(
   "preserves and compares physical codec identity in %s transaction snapshots and rebases",
   async (strategy) => {
@@ -1176,6 +1284,106 @@ it("preserves prepared and persisted descriptors through both engines and skips 
   }
   expect(preparations).toBe(2);
   expect(finalizations).toBe(0);
+});
+
+it("commits and reopens a custom finalized representation through both engines", async () => {
+  const calls = { finalizations: 0, decodes: 0 };
+  class FinalizedJsonCodec extends JSONCodec {
+    public override readonly id = "committed-finalized-json-test-v1";
+    public override readonly formatIdentity = "committed-finalized-json-test-v1";
+    public override readonly records: PhysicalCodec["records"];
+    public constructor() {
+      super();
+      const base = new JSONCodec().records,
+        trailer = Uint8Array.of(0x7e, 0x31),
+        strip = (bytes: Uint8Array) => {
+          return bytes.byteLength >= trailer.byteLength &&
+            trailer.every(
+              (byte, index) => bytes[bytes.byteLength - trailer.byteLength + index] === byte,
+            )
+            ? bytes.subarray(0, bytes.byteLength - trailer.byteLength)
+            : bytes;
+        };
+      this.records = Object.freeze({
+        ...base,
+        finalize(bytes: Uint8Array) {
+          calls.finalizations++;
+          const persisted = new Uint8Array(bytes.byteLength + trailer.byteLength);
+          persisted.set(bytes);
+          persisted.set(trailer, bytes.byteLength);
+          return persisted;
+        },
+        finalizationWorkingBytes(bytes: Uint8Array) {
+          return bytes.byteLength + trailer.byteLength;
+        },
+        encodeDetailed(...args: Parameters<typeof base.encodeDetailed>) {
+          const prepared = base.encodeDetailed(...args),
+            persistedBytes = this.finalize(prepared.bytes);
+          return {
+            ...prepared,
+            persistedBytes,
+            serializedSize: persistedBytes.byteLength,
+            integrity: { algorithm: "sha-256" as const, digest: sha256(persistedBytes) },
+            representation: {
+              kind: "self-describing" as const,
+              formatIdentity: "committed-finalized-json-test-v1",
+            },
+          };
+        },
+        decode(
+          bytes: Uint8Array,
+          schema?: Parameters<typeof base.decode>[1],
+          layout?: unknown,
+          maximum?: number,
+          reference?: Parameters<typeof base.decode>[4],
+          context?: Parameters<typeof base.decode>[5],
+        ) {
+          calls.decodes++;
+          return base.decode(strip(bytes), schema, layout, maximum, reference, context);
+        },
+      });
+    }
+  }
+
+  for (const strategy of ["classic", "adaptive"] as const) {
+    const storage = new MemoryStorageDriver(),
+      options = {
+        storage,
+        physicalCodec: FinalizedJsonCodec,
+        ...(strategy === "adaptive" ? { physicalStorage: { strategy } } : {}),
+      },
+      first = new DuraxisDatabase(options);
+    await first.defineCollection({
+      name: "finalized_items",
+      fields: { id: { type: "number" as const, primary: true }, body: { type: "string" as const } },
+      indexes: [],
+    });
+    await first.transaction((transaction) =>
+      transaction.insertDocument("finalized_items", { id: 1, body: "persisted after finalize" }),
+    );
+    await first.close();
+
+    const objectPrefix = createPhysicalStorage(options).objectPrefix,
+      persistedRecords = await storage.list(objectPrefix);
+    expect(persistedRecords.length).toBeGreaterThan(0);
+    for (const { key } of persistedRecords) {
+      const object = await storage.get(key);
+      expect(object).not.toBeNull();
+      expect(object!.data.subarray(-2)).toEqual(Uint8Array.of(0x7e, 0x31));
+    }
+
+    const beforeReopen = calls.decodes,
+      reopened = new DuraxisDatabase(options);
+    try {
+      expect(await reopened.getDocument("finalized_items", 1)).toEqual({
+        body: "persisted after finalize",
+      });
+      expect(calls.decodes).toBeGreaterThan(beforeReopen);
+    } finally {
+      await reopened.close();
+    }
+  }
+  expect(calls.finalizations).toBe(2);
 });
 
 it("supports mixed self-describing and layout-bound records through committed reopen reads", async () => {

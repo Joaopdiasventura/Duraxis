@@ -112,7 +112,9 @@ it.for(["selective", "grouped"] as const)(
     );
     const full = vi.fn(async () => record.bytes);
     const initialWorkingBytes = context.resources.metrics().current.workingBytes ?? 0;
-    const decode = (bytes: Uint8Array) => decodeBinaryRecord(bytes, record.reference, snapshot);
+    const decode = vi.fn((bytes: Uint8Array) =>
+      decodeBinaryRecord(bytes, record.reference, snapshot),
+    );
     const physical = {
       ...keys,
       physical: { ...keys.physical, records: { ...keys.physical.records, decode } },
@@ -140,6 +142,7 @@ it.for(["selective", "grouped"] as const)(
       ).toEqual({ text: null });
       expect(ranges.length).toBe(1);
       expect(full).not.toHaveBeenCalled();
+      expect(decode).not.toHaveBeenCalled();
       expect(context.resources.metrics().current.workingBytes ?? 0).toBeGreaterThan(
         initialWorkingBytes,
       );
@@ -157,6 +160,7 @@ it.for(["selective", "grouped"] as const)(
           ),
         ).toEqual({ id: "a", n: 7, text: null });
         expect(full).not.toHaveBeenCalled();
+        expect(decode).not.toHaveBeenCalled();
         expect(context.metrics.directoryCacheHits).toBe(1);
         const payload = ranges.slice(1);
         expect(payload).toEqual([...payload].sort((a, b) => a.offset - b.offset));
@@ -179,6 +183,7 @@ it.for(["selective", "grouped"] as const)(
       expect(decodeGroup.mock.calls.flatMap((call) => call[1].map((field) => field.field))).toEqual(
         ["a", "b"],
       );
+      expect(decode).not.toHaveBeenCalled();
       const validRangeRead = storage.getRange!.bind(storage);
       storage.getRange = async (key, range, options) => {
         const response = await validRangeRead(key, range, options);
@@ -191,6 +196,7 @@ it.for(["selective", "grouped"] as const)(
         materializer.readPhysical(ref, ["a"], storage, physical, context, full, undefined, plan),
       ).rejects.toThrow();
       expect(full).not.toHaveBeenCalled();
+      expect(decode).not.toHaveBeenCalled();
     } finally {
       materializer.close();
       expect(context.resources.metrics().current.workingBytes ?? 0).toBe(initialWorkingBytes);

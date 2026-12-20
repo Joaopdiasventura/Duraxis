@@ -289,11 +289,16 @@ export function definePhysicalCodecDriverSuite(
         }
 
         if (strategy === "classic" && codec === "binary") {
-          const records = await storage.list("__duraxis/v1/objects/");
+          const records = await storage.list(`${namespace}/objects/`);
+          expect(records.length).toBeGreaterThan(0);
+          let verifiedRecords = 0;
           for (const record of records) {
             const stored = await storage.get(record.key);
+            expect(stored).not.toBeNull();
             expect(new TextDecoder().decode(stored!.data.subarray(0, 4))).toBe("DBF1");
+            verifiedRecords++;
           }
+          expect(verifiedRecords).toBe(records.length);
         }
         if (strategy === "adaptive") {
           const incompatible = createDatabase(
