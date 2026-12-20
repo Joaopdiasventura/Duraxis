@@ -813,6 +813,12 @@ export class QueryContext {
         resources: this.resources,
         signal: this.signal,
         entity: collection,
+        schema: this.schema(collection),
+        limits: {
+          logicalDocumentBytes: this.limits.maxDocumentBytes,
+          persistedBytes: this.limits.maxStorageReadBytes,
+          structuralBytes: this.limits.maxStorageReadBytes,
+        },
       },
     );
 
@@ -823,6 +829,8 @@ export class QueryContext {
         document: true,
         entity: collection,
         maxBytes: readPlan.maxBytes,
+        maxDocumentBytes: this.limits.maxDocumentBytes,
+        schema: this.schema(collection),
       });
 
     if (this.materializer) {
@@ -867,7 +875,11 @@ export class QueryContext {
 
     this.metrics.fullDocumentReads++;
 
-    const result = this.keys.physical.records.decode(await full(), this.limits.maxDocumentBytes);
+    const result = this.keys.physical.records.decode(
+      await full(),
+      this.limits.maxDocumentBytes,
+      readPlan.decoding,
+    );
 
     this.metrics.fieldsDecoded += Object.keys(result).length;
     this.metrics.lastMaterializationReason = "complete read selected by execution plan";

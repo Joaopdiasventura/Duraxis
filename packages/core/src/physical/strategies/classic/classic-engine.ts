@@ -9,6 +9,7 @@ import type { StorageDriver } from "@duraxis/storage";
 import type { ResourceScope } from "../../../resources/resource-manager.js";
 import type { Manifest } from "../../../commit/metadata-models.js";
 import { PhysicalLayoutStore } from "../../shared/layouts/layout-store.js";
+import { recordEncodingRequiresLayout } from "../../shared/records/record-lifecycle.js";
 
 export interface ClassicEngineOptions {
   readonly namespace?: string;
@@ -20,10 +21,11 @@ export function createClassicEngine(
   options: ClassicEngineOptions,
   codec: PhysicalCodec,
 ): PhysicalStorageContext {
-  const scope = storageNamespace(options.namespace),
+  const layoutRequired = recordEncodingRequiresLayout(codec),
+    scope = storageNamespace(options.namespace),
     references = classicReferences(scope.namespace, codec.references, codec.layouts),
     layouts =
-      codec.layouts && options.storage && options.resources
+      layoutRequired && codec.layouts && options.storage && options.resources
         ? new PhysicalLayoutStore(options.storage, references, options.resources, codec.layouts)
         : undefined;
 

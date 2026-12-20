@@ -6,6 +6,7 @@ import {
 import { parseRecordKey } from "../../catalog/collection-schema-model.js";
 
 import type { StorageDriver } from "@duraxis/storage";
+import type { CollectionDefinition } from "../../catalog/collection-schema-model.js";
 import type { Manifest } from "../../commit/metadata-models.js";
 import type { PhysicalStorageContext } from "../../physical/contracts/physical-storage-context.js";
 import { BPlusTree } from "../bptree/bptree.js";
@@ -96,6 +97,8 @@ export class PrimaryIndex {
       readonly maxBytes?: number;
       readonly document?: boolean;
       /** @internal */ readonly entity?: string;
+      /** @internal */ readonly schema?: CollectionDefinition;
+      /** @internal */ readonly maxDocumentBytes?: number;
     },
   ): Promise<Uint8Array> {
     this.keys.physical.references.validateObjectKey(ref);
@@ -112,6 +115,25 @@ export class PrimaryIndex {
       await this.keys.physical.records.verifyReference(ref, data, {
         storage: this.storage,
         entity: options.entity,
+        ...(options.schema ? { schema: options.schema } : {}),
+        limits: {
+          ...(options.maxDocumentBytes === undefined
+            ? {}
+            : { logicalDocumentBytes: options.maxDocumentBytes }),
+          ...(options.maxBytes === undefined ? {} : { persistedBytes: options.maxBytes }),
+        },
+      });
+    if (options?.document)
+      await this.keys.physical.records.validateRecord(data, {
+        storage: this.storage,
+        entity: options.entity,
+        ...(options.schema ? { schema: options.schema } : {}),
+        limits: {
+          ...(options.maxDocumentBytes === undefined
+            ? {}
+            : { logicalDocumentBytes: options.maxDocumentBytes }),
+          ...(options.maxBytes === undefined ? {} : { persistedBytes: options.maxBytes }),
+        },
       });
 
     return data;

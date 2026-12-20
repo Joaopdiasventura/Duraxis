@@ -484,9 +484,11 @@ export class BinaryCodec implements PhysicalCodec {
       const compiled = layout as EntityLayout | undefined,
         supportsRanges =
           representation?.kind === "layout-bound" &&
-          typeof representation.metadataDigest === "string";
+          typeof representation.metadataDigest === "string" &&
+          (compiled?.recordPolicy === "grouped" || compiled?.recordPolicy === "selective");
       return {
         encode: { kind: "schema-dependent", layoutRequired: true },
+        validation: { kind: "decode-once" },
         decode: {
           kind: "complete-record",
           layoutRequired: representation?.kind !== "self-describing",
@@ -598,6 +600,18 @@ export class BinaryCodec implements PhysicalCodec {
         throw new ResourceExhaustedError("documentBytes", maxDocumentBytes!);
       return value;
     },
+    validate(bytes, context) {
+      return {
+        kind: "decoded-document",
+        document: this.decode(
+          bytes,
+          context?.schema,
+          context?.layout,
+          context?.limits?.logicalDocumentBytes,
+          context?.reference,
+        ),
+      };
+    },
     serializedSize(value, schema, layout) {
       return this.encode(value, schema, layout).byteLength;
     },
@@ -649,8 +663,14 @@ export class BinaryCodec implements PhysicalCodec {
           throw new Error("Binary record contradicts its authenticated reference");
       }
     },
-    decodeFields(bytes, fields, schema, layout) {
-      const decoded = this.decode(bytes, schema, layout);
+    decodeFields(bytes, fields, schema, layout, context) {
+      const decoded = this.decode(
+        bytes,
+        context?.schema ?? schema,
+        context?.layout ?? layout,
+        context?.limits?.logicalDocumentBytes,
+        context?.reference,
+      );
       return new Map(
         fields
           .filter((field) => Object.hasOwn(decoded, field))

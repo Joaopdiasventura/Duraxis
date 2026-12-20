@@ -5,21 +5,20 @@ import type {
 import type { createAdaptiveReferences } from "./references.js";
 import { AdaptiveLayoutStore } from "./layout-store.js";
 import { ResourceExhaustedError } from "../../../resources/resource-manager.js";
-import type { PhysicalCodec, RecordReadRepresentation } from "../../contracts/physical-codec.js";
+import type {
+  PhysicalCodec,
+  RecordDecodingContext,
+  RecordReadRepresentation,
+} from "../../contracts/physical-codec.js";
 import type {
   CollectionDefinition,
   DocumentRecord,
 } from "../../../catalog/collection-schema-model.js";
 import type { ResourceLimits } from "../../../resources/resource-manager.js";
-import { sha256 } from "../../../integrity/integrity.js";
-import { RecordLifecycle } from "../../shared/records/record-lifecycle.js";
-type LayoutRecordReference = RecordReadRepresentation & {
-  readonly representation: Extract<
-    RecordReadRepresentation["representation"],
-    { kind: "layout-bound" }
-  >;
-};
-
+import {
+  RecordLifecycle,
+  recordEncodingRequiresLayout,
+} from "../../shared/records/record-lifecycle.js";
 export function createAdaptiveRecords(
   references: ReturnType<typeof createAdaptiveReferences>,
   layouts: AdaptiveLayoutStore,
@@ -33,47 +32,46 @@ export function createAdaptiveRecords(
   const required = (bytes: Uint8Array) => {
     const value = lifecycle.binding(bytes);
 
-    if (!value || value.descriptor.representation.kind !== "layout-bound")
-      throw new Error("APSE document has no authenticated layout binding");
+    if (!value) throw new Error("APSE document has no authenticated layout binding");
+    const reference =
+      value.reference ??
+      (value.descriptor
+        ? {
+            serializedSize: value.descriptor.serializedSize,
+            integrity: value.descriptor.integrity,
+            representation: value.descriptor.representation,
+          }
+        : undefined);
+    if (!reference) throw new Error("APSE document has no authenticated record reference");
 
     return {
-      reference: {
-        serializedSize: value.descriptor.serializedSize,
-        integrity: value.descriptor.integrity,
-        representation: value.descriptor.representation,
-      },
-      layout: value.layout,
-      logical: value.descriptor.logicalSize,
+      reference,
+      ...(value.layout === undefined ? {} : { layout: value.layout }),
+      logical: value.descriptor?.logicalSize,
     };
   };
 
   async function resolve(
     key: string,
     context?: RecordReadContext,
-  ): Promise<{ reference: LayoutRecordReference; layout: unknown }> {
+  ): Promise<{ reference: RecordReadRepresentation; layout?: unknown }> {
     const descriptor = references.recordRepresentation(key);
 
-    if (!descriptor || descriptor.representation.kind !== "layout-bound")
-      throw new Error("APSE layout-bound document reference required");
-    const reference: LayoutRecordReference = {
-      ...descriptor,
-      representation: descriptor.representation,
-    };
-
+    if (!descriptor) throw new Error("APSE document reference is missing its representation");
+    if (descriptor.representation.kind === "self-describing") return { reference: descriptor };
+    if (!codec.layouts) throw new Error("APSE record requires an unavailable layout codec");
     const layout = await layouts.load(
-      references.layoutKey(reference.representation.layoutIdentity),
+      references.layoutKey(descriptor.representation.layoutIdentity),
       context?.signal,
       context?.storage,
       context?.resources,
     );
-
-    if (context?.entity && codec.layouts?.describe(layout).entity !== context.entity)
+    if (context?.entity && codec.layouts.describe(layout).entity !== context.entity)
       throw new Error("APSE record belongs to a different entity");
-
-    return { reference, layout };
+    return { reference: descriptor, layout };
   }
 
-  function projectionFor(reference: LayoutRecordReference, layout: unknown) {
+  function projectionFor(reference: RecordReadRepresentation, layout?: unknown) {
     const operation = codec.records.planStorageRead(reference, layout);
     return {
       layout,
@@ -99,7 +97,11 @@ export function createAdaptiveRecords(
         { projection } = projectionFor(binding.reference, binding.layout);
 
       if (!fields || !projection)
-        return { requests: 1, bytes: bytes.length, decodedBytes: binding.logical };
+        return {
+          requests: 1,
+          bytes: bytes.length,
+          decodedBytes: binding.logical ?? bytes.length,
+        };
 
       const metadata = projection.decodeMetadata({
         data: bytes.subarray(0, projection.range.length),
@@ -133,44 +135,65 @@ export function createAdaptiveRecords(
       return lifecycle.logicalSize(bytes);
     },
     async prepareDocument(document, schema, previous, limits, resources, signal, requestedPolicy) {
-      const prepared = await layouts.prepare(
-        schema,
-        previous,
-        requestedPolicy ?? (previous ? undefined : policy),
-        signal,
-        resources,
-      );
+      const capability = codec.records.capabilities().encode,
+        layoutRequired = capability.kind === "schema-dependent" && capability.layoutRequired,
+        preparedLayout = layoutRequired
+          ? (
+              await layouts.prepare(
+                schema,
+                previous,
+                requestedPolicy ?? (previous ? undefined : policy),
+                signal,
+                resources,
+              )
+            ).layout
+          : undefined;
 
       const encoded = await lifecycle.prepare(
         document,
         schema,
-        prepared.layout,
+        preparedLayout,
         limits,
         resources,
         signal,
         undefined,
         8,
       );
-      if (encoded.representation.kind !== "layout-bound")
-        throw new Error("Layout-backed physical engine requires a layout-bound record descriptor");
+      if (encoded.representation.kind === "layout-bound" && preparedLayout === undefined)
+        throw new Error("Codec returned a layout-bound record without a prepared layout");
       return encoded.bytes;
     },
-    decode(bytes, maximum = Infinity) {
+    decode(bytes, maximum = Infinity, context?: RecordDecodingContext) {
       const binding = required(bytes);
+      const logicalMaximum = context?.limits?.logicalDocumentBytes ?? maximum;
 
-      if (binding.logical > maximum) throw new ResourceExhaustedError("documentBytes", maximum);
+      if (binding.logical !== undefined && binding.logical > logicalMaximum)
+        throw new ResourceExhaustedError("documentBytes", logicalMaximum);
 
-      return codec.records.decode(bytes, undefined, binding.layout, undefined, binding.reference);
+      return (
+        lifecycle.takeValidatedDocument(bytes) ??
+        codec.records.decode(
+          bytes,
+          context?.schema,
+          context?.layout ?? binding.layout,
+          logicalMaximum,
+          context?.reference ?? binding.reference,
+        )
+      );
     },
     planWrite(bytes, document) {
-      const bound = document ? required(bytes) : undefined;
+      if (document) required(bytes);
+      const write = lifecycle.write(bytes, document, codec.formatIdentity),
+        reference = write.reference;
 
       return {
-        cacheKey: sha256(bytes),
+        cacheKey: write.cacheKey,
         workingBytes: bytes.length * 2,
-        encode: () => new Uint8Array(lifecycle.persistedBytes(bytes, document)),
+        encode: () => new Uint8Array(write.bytes),
         reference: (data) =>
-          bound ? references.recordKey(data, bound.reference) : references.objectKey(data),
+          reference?.representation.kind === "layout-bound"
+            ? references.recordKey(data, reference)
+            : references.objectKey(data, reference),
       };
     },
     async planRead(key, documentLimit, storageLimit, context) {
@@ -180,35 +203,39 @@ export function createAdaptiveRecords(
       return {
         maxBytes: Math.min(bound.reference.serializedSize, storageLimit),
         capabilities: codec.records.capabilities(bound.reference.representation, layout),
+        decoding: {
+          ...(context?.schema ? { schema: context.schema } : {}),
+          ...(layout === undefined ? {} : { layout }),
+          reference: bound.reference,
+          authenticatedReference: key,
+          limits: {
+            logicalDocumentBytes: documentLimit,
+            persistedBytes: storageLimit,
+            structuralBytes: storageLimit,
+          },
+        },
         ...(projection ? { projection } : {}),
       };
     },
     async verifyReference(key, bytes, context) {
-      // PrimaryIndex verifies the complete object reference immediately before this binding step.
       const bound = await resolve(key, context);
 
       codec.records.verifyReference(bound.reference, bytes);
-      const document = codec.records.decode(
-        bytes,
-        undefined,
-        bound.layout,
-        undefined,
-        bound.reference,
-      );
-      const existing = lifecycle.binding(bytes)?.descriptor;
-      lifecycle.bind(
-        bytes,
-        {
-          bytes: existing?.bytes ?? bytes,
-          persistedBytes: existing?.persistedBytes ?? bytes,
-          preparedSize: existing?.preparedSize ?? bytes.byteLength,
-          serializedSize: bound.reference.serializedSize,
-          logicalSize: codec.records.logicalSize(document, undefined, bound.layout),
-          integrity: bound.reference.integrity,
-          representation: bound.reference.representation,
-        },
-        bound.layout,
-      );
+      lifecycle.bindReference(bytes, bound.reference, bound.layout);
+    },
+    async validateRecord(bytes, context) {
+      const binding = lifecycle.binding(bytes),
+        validation = codec.records.validate(bytes, {
+          ...(context?.schema ? { schema: context.schema } : {}),
+          ...((context?.layout ?? binding?.layout)
+            ? { layout: context?.layout ?? binding?.layout }
+            : {}),
+          ...((context?.reference ?? binding?.reference)
+            ? { reference: context?.reference ?? binding?.reference }
+            : {}),
+          ...(context?.limits ? { limits: context.limits } : {}),
+        });
+      lifecycle.bindValidation(bytes, validation);
     },
     referencedLayouts(key) {
       const ref = references.recordRepresentation(key);
@@ -217,13 +244,10 @@ export function createAdaptiveRecords(
         : [];
     },
     async verifyStored(key, bytes, context) {
-      const reference = references.recordRepresentation(key);
-      if (reference?.representation.kind === "layout-bound") {
-        const binding = await resolve(key, context);
-
-        codec.records.verifyReference(binding.reference, bytes);
-        codec.records.decode(bytes, undefined, binding.layout, undefined, binding.reference);
-      } else references.verifyObject(key, bytes);
+      references.verifyObject(key, bytes);
+      if (!references.recordRepresentation(key)) return;
+      await this.verifyReference(key, bytes, context);
+      await this.validateRecord(bytes, context);
     },
     assertConversionSupported() {
       throw new Error("APSE reorganization requires an explicit physical operation");
@@ -238,9 +262,9 @@ export function createAdaptivePlainRecords(
   observeRead?: RecordStorageStrategy["observeRead"],
   workload?: RecordStorageStrategy["workload"],
 ): RecordStorageStrategy {
-  if (codec.layouts) throw new TypeError("Layout codec requires the layout-backed record adapter");
-  const hash = sha256,
-    lifecycle = new RecordLifecycle(codec);
+  if (recordEncodingRequiresLayout(codec))
+    throw new TypeError("Record encoding requires the layout-backed record adapter");
+  const lifecycle = new RecordLifecycle(codec);
   return Object.freeze<RecordStorageStrategy>({
     workload,
     observeRead,
@@ -268,35 +292,38 @@ export function createAdaptivePlainRecords(
     assertConversionSupported() {
       throw new Error("This record codec does not support physical layout conversion");
     },
-    decode(bytes, maxBytes = Infinity) {
+    decode(bytes, maxBytes = Infinity, context?: RecordDecodingContext) {
       const binding = lifecycle.binding(bytes);
-      if (binding && binding.descriptor.logicalSize > maxBytes)
+      const maximum = context?.limits?.logicalDocumentBytes ?? maxBytes;
+      if (binding?.descriptor && binding.descriptor.logicalSize > maximum)
         throw new ResourceExhaustedError("documentBytes", maxBytes);
-      const document = codec.records.decode(
-        bytes,
-        undefined,
-        binding?.layout,
-        maxBytes,
-        binding && {
-          serializedSize: binding.descriptor.serializedSize,
-          integrity: binding.descriptor.integrity,
-          representation: binding.descriptor.representation,
-        },
-      );
-      if (codec.records.logicalSize(document, undefined, binding?.layout) > maxBytes)
+      const reference =
+        context?.reference ??
+        binding?.reference ??
+        (binding?.descriptor
+          ? {
+              serializedSize: binding.descriptor.serializedSize,
+              integrity: binding.descriptor.integrity,
+              representation: binding.descriptor.representation,
+            }
+          : undefined);
+      const layout = context?.layout ?? binding?.layout,
+        document =
+          lifecycle.takeValidatedDocument(bytes) ??
+          codec.records.decode(bytes, context?.schema, layout, maximum, reference);
+      if (codec.records.logicalSize(document, context?.schema, layout) > maximum)
         throw new ResourceExhaustedError("documentBytes", maxBytes);
       return document;
     },
     planWrite(bytes, document) {
-      const owned = lifecycle.copy(bytes),
-        binding = document ? lifecycle.binding(bytes) : undefined;
+      const write = lifecycle.write(bytes, document, codec.formatIdentity);
       return {
-        cacheKey: `${codec.id}:${hash(owned)}`,
-        encode: () => new Uint8Array(lifecycle.persistedBytes(bytes, document)),
-        reference: (data) => references.objectKey(data, binding?.descriptor),
+        cacheKey: write.cacheKey,
+        encode: () => new Uint8Array(write.bytes),
+        reference: (data) => references.objectKey(data, write.reference),
       };
     },
-    planRead(reference, documentLimit, storageLimit) {
+    planRead(reference, documentLimit, storageLimit, context) {
       references.validateObjectKey(reference);
       const representation = references.recordRepresentation(reference),
         operation = codec.records.planStorageRead(representation ?? reference),
@@ -306,21 +333,48 @@ export function createAdaptivePlainRecords(
           ? Math.min(projection.recordBytes, storageLimit)
           : Math.min(representation?.serializedSize ?? documentLimit, documentLimit, storageLimit),
         capabilities: codec.records.capabilities(representation?.representation),
+        decoding: {
+          ...(context?.schema ? { schema: context.schema } : {}),
+          ...(representation ? { reference: representation } : {}),
+          authenticatedReference: reference,
+          limits: {
+            logicalDocumentBytes: documentLimit,
+            persistedBytes: storageLimit,
+            structuralBytes: storageLimit,
+          },
+        },
         ...(projection ? { projection } : {}),
       };
     },
     verifyReference(reference, bytes) {
       references.verifyObject(reference, bytes);
       const representation = references.recordRepresentation(reference);
-      if (representation) codec.records.verifyReference(representation, bytes);
-    },
-    async verifyStored(reference, bytes) {
-      references.verifyObject(reference, bytes);
-      const representation = references.recordRepresentation(reference);
       if (representation) {
+        if (representation.representation.kind === "layout-bound")
+          throw new Error("APSE record requires a layout-backed record adapter");
         codec.records.verifyReference(representation, bytes);
-        codec.records.decode(bytes);
-      }
+        lifecycle.bindReference(bytes, representation);
+      } else lifecycle.bindVerifiedBytes(bytes);
+    },
+    async validateRecord(bytes, context) {
+      const binding = lifecycle.binding(bytes),
+        validation = codec.records.validate(bytes, {
+          ...(context?.schema ? { schema: context.schema } : {}),
+          ...((context?.layout ?? binding?.layout)
+            ? { layout: context?.layout ?? binding?.layout }
+            : {}),
+          ...((context?.reference ?? binding?.reference)
+            ? { reference: context?.reference ?? binding?.reference }
+            : {}),
+          ...(context?.limits ? { limits: context.limits } : {}),
+        });
+      lifecycle.bindValidation(bytes, validation);
+    },
+    async verifyStored(reference, bytes, context) {
+      references.verifyObject(reference, bytes);
+      if (!references.recordRepresentation(reference)) return;
+      await this.verifyReference(reference, bytes);
+      await this.validateRecord(bytes, context);
     },
   });
 }

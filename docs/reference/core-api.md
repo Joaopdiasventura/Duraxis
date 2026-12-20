@@ -2245,7 +2245,13 @@ class PrimaryIndex {
   prepare(root: string | null, changes: ReadonlyMap<string, string | null>): Promise<string | null>;
   readObject(
     ref: string,
-    options?: { readonly maxBytes?: number; readonly document?: boolean; readonly entity?: string },
+    options?: {
+      readonly maxBytes?: number;
+      readonly document?: boolean;
+      readonly entity?: string;
+      readonly schema?: CollectionDefinition;
+      readonly maxDocumentBytes?: number;
+    },
   ): Promise<Uint8Array>;
   referencesMany(
     manifest: Manifest,

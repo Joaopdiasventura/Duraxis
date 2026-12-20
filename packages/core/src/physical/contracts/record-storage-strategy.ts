@@ -4,9 +4,13 @@ import type {
 } from "../../catalog/collection-schema-model.js";
 import type { ResourceLimits, ResourceScope } from "../../resources/resource-manager.js";
 import type { StorageDriver } from "@duraxis/storage";
-import type { RecordCodecCapabilities, RecordProjectionRead } from "./physical-codec.js";
+import type {
+  RecordCodecCapabilities,
+  RecordDecodingContext,
+  RecordProjectionRead,
+} from "./physical-codec.js";
 export type { RecordFieldRange, RecordProjection, RecordProjectionRead } from "./physical-codec.js";
-export interface RecordReadContext {
+export interface RecordReadContext extends RecordDecodingContext {
   readonly entity?: string;
   readonly storage: StorageDriver;
   readonly resources?: ResourceScope;
@@ -24,6 +28,7 @@ export interface RecordReadPlan {
   readonly maxBytes: number;
   readonly capabilities?: RecordCodecCapabilities;
   readonly projection?: RecordProjectionRead;
+  readonly decoding: RecordDecodingContext;
 }
 
 export interface RecordStorageStrategy {
@@ -59,8 +64,9 @@ export interface RecordStorageStrategy {
   ): Promise<Uint8Array>;
   referencedLayouts?(reference: string): readonly string[];
   verifyStored?(reference: string, bytes: Uint8Array, context?: RecordReadContext): Promise<void>;
+  validateRecord(bytes: Uint8Array, context?: RecordReadContext): void | Promise<void>;
   assertConversionSupported(): void;
-  decode(bytes: Uint8Array, maxBytes?: number): DocumentRecord;
+  decode(bytes: Uint8Array, maxBytes?: number, context?: RecordDecodingContext): DocumentRecord;
   planWrite(bytes: Uint8Array, document: boolean): RecordWritePlan;
   planRead(
     reference: string,

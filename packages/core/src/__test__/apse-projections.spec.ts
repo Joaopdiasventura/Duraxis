@@ -84,6 +84,11 @@ it.for(["selective", "grouped"] as const)(
         readReference(record.reference).representation,
         layout,
       ),
+      decoding: {
+        layout,
+        reference: readReference(record.reference),
+        limits: { logicalDocumentBytes: 1024, persistedBytes: record.bytes.length },
+      },
     };
     const context = new QueryContext(
       storage,
@@ -170,6 +175,18 @@ it.for(["selective", "grouped"] as const)(
       expect(decodeGroup.mock.calls.flatMap((call) => call[1].map((field) => field.field))).toEqual(
         ["a", "b"],
       );
+      const validRangeRead = storage.getRange!.bind(storage);
+      storage.getRange = async (key, range, options) => {
+        const response = await validRangeRead(key, range, options);
+        if (!response) return response;
+        const corrupted = new Uint8Array(response.data);
+        corrupted[0] ^= 0xff;
+        return { ...response, data: corrupted };
+      };
+      await expect(
+        materializer.readPhysical(ref, ["a"], storage, physical, context, full, undefined, plan),
+      ).rejects.toThrow();
+      expect(full).not.toHaveBeenCalled();
     } finally {
       materializer.close();
       context.close();

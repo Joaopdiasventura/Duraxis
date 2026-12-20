@@ -54,6 +54,7 @@ export class JSONCodec implements PhysicalCodec {
       return {
         encode: { kind: "schema-independent" },
         decode: { kind: "complete-record", layoutRequired: false },
+        validation: { kind: "decode-once" },
         fieldDecode: { kind: "whole-record-projection" },
         fieldRead: legacySegmented
           ? { kind: "storage-ranges", authentication: "per-field" }
@@ -87,6 +88,18 @@ export class JSONCodec implements PhysicalCodec {
     decode(bytes, _schema, _layout, maxDocumentBytes) {
       return decodeJson(bytes, maxDocumentBytes);
     },
+    validate(bytes, context) {
+      return {
+        kind: "decoded-document",
+        document: this.decode(
+          bytes,
+          context?.schema,
+          context?.layout,
+          context?.limits?.logicalDocumentBytes,
+          context?.reference,
+        ),
+      };
+    },
     serializedSize(value, schema, layout) {
       return this.encode(value, schema, layout).byteLength;
     },
@@ -105,8 +118,14 @@ export class JSONCodec implements PhysicalCodec {
       if (expectedSegmented !== isSegmentedRecord(bytes))
         throw new Error("Document encoding does not match immutable reference");
     },
-    decodeFields(bytes, fields) {
-      const value = decodeJson(bytes);
+    decodeFields(bytes, fields, schema, layout, context) {
+      const value = this.decode(
+        bytes,
+        context?.schema ?? schema,
+        context?.layout ?? layout,
+        context?.limits?.logicalDocumentBytes,
+        context?.reference,
+      );
       return new Map(
         fields.filter((field) => Object.hasOwn(value, field)).map((field) => [field, value[field]]),
       );

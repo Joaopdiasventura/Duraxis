@@ -104,6 +104,8 @@ export interface RecordCodecCapabilities {
     | { readonly kind: "schema-independent" }
     | { readonly kind: "schema-dependent"; readonly layoutRequired: boolean };
   readonly decode: { readonly kind: "complete-record"; readonly layoutRequired: boolean };
+  readonly validation:
+    { readonly kind: "decode-once" } | { readonly kind: "independent-structure" };
   readonly fieldDecode:
     | { readonly kind: "whole-record-projection" }
     | { readonly kind: "serialized-field-selective"; readonly layoutRequired: boolean }
@@ -129,6 +131,25 @@ export interface AuthenticatedRangeDirectory {
 export type RecordStorageReadOperation =
   | { readonly kind: "complete-record" }
   | { readonly kind: "authenticated-ranges"; readonly plan: RecordProjectionRead };
+
+export interface RecordDecodingLimits {
+  readonly logicalDocumentBytes?: number;
+  readonly persistedBytes?: number;
+  readonly structuralBytes?: number;
+}
+
+export interface RecordDecodingContext {
+  readonly schema?: CollectionDefinition;
+  readonly layout?: unknown;
+  readonly reference?: RecordReadRepresentation;
+  /** Original immutable storage reference, including when no representation descriptor exists. */
+  readonly authenticatedReference?: string;
+  readonly limits?: RecordDecodingLimits;
+}
+
+export type RecordValidationResult =
+  | { readonly kind: "structural-only" }
+  | { readonly kind: "decoded-document"; readonly document: DocumentRecord };
 
 export interface RecordCodec {
   capabilities(
@@ -159,6 +180,8 @@ export interface RecordCodec {
     maxDocumentBytes?: number,
     reference?: RecordReadRepresentation,
   ): DocumentRecord;
+  /** Validates persisted structure and materializes only when validation requires it. */
+  validate(bytes: Uint8Array, context?: RecordDecodingContext): RecordValidationResult;
   serializedSize(value: DocumentRecord, schema?: CollectionDefinition, layout?: unknown): number;
   logicalSize(value: DocumentRecord, schema?: CollectionDefinition, layout?: unknown): number;
   /** Returns a range plan only when this stored reference names a range-readable record. */
@@ -172,6 +195,7 @@ export interface RecordCodec {
     fields: readonly string[],
     schema?: CollectionDefinition,
     layout?: unknown,
+    context?: RecordDecodingContext,
   ): ReadonlyMap<string, unknown>;
 }
 

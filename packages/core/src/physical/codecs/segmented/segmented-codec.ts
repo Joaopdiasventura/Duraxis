@@ -35,6 +35,7 @@ export class SegmentedCodec implements PhysicalCodec {
       return {
         encode: { kind: "schema-independent" },
         decode: { kind: "complete-record", layoutRequired: false },
+        validation: { kind: "decode-once" },
         fieldDecode: { kind: "whole-record-projection" },
         fieldRead: ranges
           ? { kind: "storage-ranges", authentication: "per-field" }
@@ -85,6 +86,18 @@ export class SegmentedCodec implements PhysicalCodec {
         throw new Error("Stored record exceeds document byte limit");
       return decodeJson(bytes);
     },
+    validate(bytes, context) {
+      return {
+        kind: "decoded-document",
+        document: this.decode(
+          bytes,
+          context?.schema,
+          context?.layout,
+          context?.limits?.logicalDocumentBytes,
+          context?.reference,
+        ),
+      };
+    },
     finalizationWorkingBytes(bytes) {
       return bytes.byteLength * 8 + MAX_RECORD_DIRECTORY_BYTES * 4;
     },
@@ -106,8 +119,14 @@ export class SegmentedCodec implements PhysicalCodec {
       if (selective !== isSegmentedRecord(bytes))
         throw new Error("Document encoding does not match immutable reference");
     },
-    decodeFields(bytes, fields) {
-      const document = this.decode(bytes);
+    decodeFields(bytes, fields, schema, layout, context) {
+      const document = this.decode(
+        bytes,
+        context?.schema ?? schema,
+        context?.layout ?? layout,
+        context?.limits?.logicalDocumentBytes,
+        context?.reference,
+      );
       return new Map(
         fields
           .filter((field) => Object.hasOwn(document, field))

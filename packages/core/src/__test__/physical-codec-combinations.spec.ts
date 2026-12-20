@@ -5,7 +5,13 @@ import { JSONCodec } from "../physical/codecs/json/json-codec.js";
 import { SegmentedCodec } from "../physical/codecs/segmented/segmented-codec.js";
 import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
 import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
-import type { PhysicalCodec } from "../physical/contracts/physical-codec.js";
+import { createClassicEngine } from "../physical/strategies/classic/classic-engine.js";
+import type { CollectionDefinition } from "../catalog/collection-schema-model.js";
+import type {
+  PhysicalCodec,
+  ObjectReferenceDescriptor,
+  RecordEncodingRepresentation,
+} from "../physical/contracts/physical-codec.js";
 import { compileLayout } from "../physical/codecs/binary/layout-format.js";
 import { encodePagePolicy } from "../physical/codecs/binary/policy-format.js";
 import { STORAGE_COST_PROFILES } from "../query/planner/optimizer-options.js";
@@ -52,7 +58,7 @@ it("advertises record operations for the actual representation", () => {
   const json = new JSONCodec(),
     segmented = new SegmentedCodec(),
     binary = new BinaryCodec(),
-    schema = {
+    schema: CollectionDefinition = {
       name: "items",
       fields: { id: { type: "number" as const }, label: { type: "string" as const } },
       indexes: [],
@@ -522,6 +528,9 @@ it("uses authenticated storage ranges for SegmentedCodec with CPSE and APSE", as
         }),
       ).toEqual([{ id: 1, document: { small: "selected" } }]);
       expect(rangeRead).toHaveBeenCalled();
+      expect(
+        rangeRead.mock.calls.reduce((total, [, range]) => total + range.length, 0),
+      ).toBeLessThan(200_000);
     } finally {
       await db.close();
     }
@@ -628,36 +637,349 @@ it("preserves prepared and persisted descriptors through both engines and skips 
   expect(finalizations).toBe(0);
 });
 
+it("supports mixed self-describing and layout-bound records through committed reopen reads", async () => {
+  const isSelfDescribing = (
+    value: unknown,
+  ): value is Extract<RecordEncodingRepresentation, { kind: "self-describing" }> => {
+    if (!value || typeof value !== "object") return false;
+    const kind = Reflect.get(value, "kind"),
+      identity = Reflect.get(value, "formatIdentity"),
+      selective = Reflect.get(value, "selectiveRead");
+    return (
+      kind === "self-describing" &&
+      typeof identity === "string" &&
+      (selective === undefined ||
+        (!!selective &&
+          typeof selective === "object" &&
+          Reflect.get(selective, "kind") === "authenticated-directory" &&
+          Number.isSafeInteger(Reflect.get(selective, "offset")) &&
+          Number.isSafeInteger(Reflect.get(selective, "length")) &&
+          typeof Reflect.get(selective, "digest") === "string"))
+    );
+  };
+  class MixedRepresentationCodec implements PhysicalCodec {
+    public readonly id = "mixed-representation-test-v1";
+    public readonly formatIdentity = "mixed-representation-test-v1";
+    public readonly pages: PhysicalCodec["pages"];
+    public readonly metadata: PhysicalCodec["metadata"];
+    public readonly layouts: NonNullable<PhysicalCodec["layouts"]>;
+    public readonly records: PhysicalCodec["records"];
+    public readonly references: PhysicalCodec["references"];
+    public constructor() {
+      const binaryCodec = new BinaryCodec(),
+        binary = binaryCodec.records,
+        json = new JSONCodec().records,
+        references = binaryCodec.references,
+        binarySuffix = references.objectSuffix;
+      this.pages = binaryCodec.pages;
+      this.metadata = binaryCodec.metadata;
+      this.layouts = binaryCodec.layouts;
+      const mixedReferences: PhysicalCodec["references"] = Object.freeze({
+        ...references,
+        encodeObjectDescriptor(value: ObjectReferenceDescriptor) {
+          return value.representation.kind === "self-describing"
+            ? new TextEncoder().encode(
+                JSON.stringify({
+                  objectId: Buffer.from(value.objectId).toString("base64url"),
+                  serializedSize: value.serializedSize,
+                  integrity: value.integrity,
+                  representation: value.representation,
+                }),
+              )
+            : references.encodeObjectDescriptor(value);
+        },
+        decodeObjectDescriptor(bytes: Uint8Array): ObjectReferenceDescriptor {
+          if (bytes[0] !== 0x7b) return references.decodeObjectDescriptor(bytes);
+          const value: unknown = JSON.parse(
+            new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+          );
+          if (!value || typeof value !== "object")
+            throw new Error("Invalid mixed object descriptor");
+          const objectId = Reflect.get(value, "objectId"),
+            serializedSize = Reflect.get(value, "serializedSize"),
+            integrity = Reflect.get(value, "integrity"),
+            representation = Reflect.get(value, "representation"),
+            digest =
+              integrity && typeof integrity === "object"
+                ? Reflect.get(integrity, "digest")
+                : undefined;
+          if (
+            typeof objectId !== "string" ||
+            typeof serializedSize !== "number" ||
+            !Number.isSafeInteger(serializedSize) ||
+            !integrity ||
+            typeof integrity !== "object" ||
+            Reflect.get(integrity, "algorithm") !== "sha-256" ||
+            typeof digest !== "string" ||
+            !isSelfDescribing(representation)
+          )
+            throw new Error("Invalid mixed object descriptor");
+          const id = Buffer.from(objectId, "base64url");
+          if (id.byteLength !== 16 || id.toString("base64url") !== objectId)
+            throw new Error("Invalid mixed object identity");
+          return {
+            objectId: Uint8Array.from(id),
+            serializedSize,
+            integrity: {
+              algorithm: "sha-256" as const,
+              digest,
+            },
+            representation,
+          };
+        },
+        objectSuffix: {
+          kind: "supported" as const,
+          create(bytes: Uint8Array, representation?: RecordEncodingRepresentation) {
+            if (representation?.kind === "self-describing")
+              return `mixed~${Buffer.from(JSON.stringify(representation)).toString("base64url")}~${bytes.byteLength}`;
+            return binarySuffix.kind === "supported"
+              ? binarySuffix.create(bytes, representation)
+              : undefined;
+          },
+          parse(suffix: string) {
+            const match = /^mixed~([A-Za-z0-9_-]+)~([1-9][0-9]{0,9})$/.exec(suffix);
+            if (match) {
+              const encoded = Buffer.from(match[1]!, "base64url"),
+                representation: unknown = JSON.parse(encoded.toString("utf8"));
+              if (encoded.toString("base64url") !== match[1] || !isSelfDescribing(representation))
+                throw new Error("Invalid mixed record reference");
+              return {
+                serializedSize: Number(match[2]),
+                metadataSize: 0,
+                representation,
+              };
+            }
+            if (binarySuffix.kind !== "supported") throw new Error("Unsupported binary reference");
+            return binarySuffix.parse(suffix);
+          },
+          verify(suffix: string | undefined, bytes: Uint8Array) {
+            if (suffix?.startsWith("mixed~")) {
+              const match = /^mixed~[A-Za-z0-9_-]+~([1-9][0-9]{0,9})$/.exec(suffix);
+              if (!match || Number(match[1]) !== bytes.byteLength)
+                throw new Error("Mixed record reference size mismatch");
+              return;
+            }
+            if (binarySuffix.kind === "supported") binarySuffix.verify(suffix, bytes);
+          },
+        },
+      });
+      this.references = mixedReferences;
+      this.records = Object.freeze({
+        ...binary,
+        capabilities(representation?: Parameters<typeof binary.capabilities>[0], layout?: unknown) {
+          return representation?.kind === "self-describing"
+            ? json.capabilities(representation, layout)
+            : binary.capabilities(representation, layout);
+        },
+        encodeDetailed(...args: Parameters<typeof binary.encodeDetailed>) {
+          const [document] = args;
+          return document.value === "self"
+            ? json.encodeDetailed(...args)
+            : binary.encodeDetailed(...args);
+        },
+        decode(
+          bytes: Uint8Array,
+          schema?: Parameters<typeof binary.decode>[1],
+          layout?: unknown,
+          maxBytes?: number,
+          reference?: Parameters<typeof binary.decode>[4],
+        ) {
+          return reference?.representation.kind === "self-describing"
+            ? json.decode(bytes, schema, layout, maxBytes, reference)
+            : binary.decode(bytes, schema, layout, maxBytes, reference);
+        },
+        verifyReference(
+          reference: Parameters<typeof binary.verifyReference>[0],
+          bytes: Uint8Array,
+        ) {
+          return typeof reference !== "string" &&
+            reference.representation.kind === "self-describing"
+            ? json.verifyReference(reference, bytes)
+            : binary.verifyReference(reference, bytes);
+        },
+        planStorageRead(...args: Parameters<typeof binary.planStorageRead>) {
+          return args[0] &&
+            typeof args[0] !== "string" &&
+            args[0].representation.kind === "self-describing"
+            ? json.planStorageRead(...args)
+            : binary.planStorageRead(...args);
+        },
+        decodeFields(...args: Parameters<typeof binary.decodeFields>) {
+          return Buffer.from(args[0].subarray(0, 4)).toString("ascii") === "DBF1"
+            ? binary.decodeFields(...args)
+            : json.decodeFields(...args);
+        },
+      });
+    }
+  }
+
+  const schema = {
+    name: "mixed_records",
+    fields: { id: { type: "number" as const, primary: true }, value: { type: "string" as const } },
+    indexes: [],
+  };
+  for (const strategy of ["classic", "adaptive"] as const) {
+    const storage = new MemoryStorageDriver(),
+      first =
+        strategy === "adaptive"
+          ? new DuraxisDatabase({
+              storage,
+              physicalCodec: MixedRepresentationCodec,
+              physicalStorage: { strategy: "adaptive" },
+            })
+          : new DuraxisDatabase({ storage, physicalCodec: MixedRepresentationCodec });
+    try {
+      await first.defineCollection(schema);
+      await first.transaction(async (tx) => {
+        await tx.insertDocument("mixed_records", { id: 1, value: "self" });
+        await tx.insertDocument("mixed_records", { id: 2, value: "layout" });
+      });
+    } finally {
+      await first.close();
+    }
+    const reopened =
+      strategy === "adaptive"
+        ? new DuraxisDatabase({
+            storage,
+            physicalCodec: MixedRepresentationCodec,
+            physicalStorage: { strategy: "adaptive" },
+          })
+        : new DuraxisDatabase({ storage, physicalCodec: MixedRepresentationCodec });
+    try {
+      expect(await reopened.getDocument("mixed_records", 1)).toEqual({ value: "self" });
+      expect(await reopened.getDocument("mixed_records", 2)).toEqual({ value: "layout" });
+    } finally {
+      await reopened.close();
+    }
+  }
+});
+
+it("keys committed-write reuse by owned persisted bytes and authenticated representation", async () => {
+  let sequence = 0;
+  class VariableFramingCodec extends JSONCodec {
+    public override readonly id = "variable-framing-test-v1";
+    public override readonly records: PhysicalCodec["records"];
+    public constructor() {
+      super();
+      const base = new JSONCodec().records;
+      this.records = Object.freeze({
+        ...base,
+        encodeDetailed(...args: Parameters<typeof base.encodeDetailed>) {
+          const encoded = base.encodeDetailed(...args),
+            persistedBytes = Uint8Array.from([
+              ...encoded.bytes,
+              ...new TextEncoder().encode(" ".repeat(++sequence)),
+            ]);
+          return {
+            ...encoded,
+            persistedBytes,
+            serializedSize: persistedBytes.byteLength,
+            integrity: { algorithm: "sha-256" as const, digest: sha256(persistedBytes) },
+          };
+        },
+      });
+    }
+  }
+  const storage = new MemoryStorageDriver(),
+    physical = createPhysicalStorage({ storage }, VariableFramingCodec).physical,
+    schema = {
+      name: "cache_identity",
+      fields: { id: { type: "number" as const, primary: true } },
+      indexes: [],
+    },
+    document = { id: 1 },
+    first = await physical.records.prepareDocument(
+      document,
+      schema,
+      undefined,
+      DEFAULT_RESOURCE_LIMITS,
+    ),
+    firstCopy = physical.records.copyBytes(first),
+    firstPlan = physical.records.planWrite(firstCopy, true),
+    second = await physical.records.prepareDocument(
+      document,
+      schema,
+      undefined,
+      DEFAULT_RESOURCE_LIMITS,
+    ),
+    secondPlan = physical.records.planWrite(second, true);
+
+  expect(first).toEqual(second);
+  expect(firstPlan.cacheKey).not.toBe(secondPlan.cacheKey);
+  const persisted = firstPlan.encode();
+  firstCopy.fill(0);
+  expect(firstPlan.encode()).toEqual(persisted);
+  const reference = firstPlan.reference(persisted);
+  await physical.records.verifyReference(reference, persisted, { storage });
+  expect(physical.records.decode(persisted)).toEqual(document);
+});
+
 it("uses a custom codec's serialized-field decode operation after one full verified read", async () => {
-  let fieldDecodes = 0;
+  let fieldDecodes = 0,
+    fullDecodes = 0,
+    validationCalls = 0,
+    failSelectiveDecode = false;
   class SelectiveJsonCodec extends JSONCodec {
     public override readonly id: string = "custom-selective-json-v1";
-    public override readonly records = Object.freeze({
-      ...new JSONCodec().records,
-      capabilities(
-        representation?: Parameters<PhysicalCodec["records"]["capabilities"]>[0],
-        layout?: unknown,
-      ) {
-        return {
-          ...new JSONCodec().records.capabilities(representation, layout),
-          fieldDecode: { kind: "serialized-field-selective" as const, layoutRequired: false },
-        };
-      },
-      decodeFields(
-        bytes: Uint8Array,
-        fields: readonly string[],
-        schema?: Parameters<PhysicalCodec["records"]["decodeFields"]>[2],
-        layout?: unknown,
-      ) {
-        fieldDecodes++;
-        const value = new JSONCodec().records.decode(bytes, schema, layout);
-        return new Map(
-          fields
-            .filter((field) => Object.hasOwn(value, field))
-            .map((field) => [field, value[field]]),
-        );
-      },
-    });
+    public override readonly records = (() => {
+      const base = new JSONCodec().records;
+      return Object.freeze({
+        ...base,
+        capabilities(
+          representation?: Parameters<PhysicalCodec["records"]["capabilities"]>[0],
+          layout?: unknown,
+        ) {
+          return {
+            ...base.capabilities(representation, layout),
+            validation: { kind: "independent-structure" as const },
+            fieldDecode: { kind: "serialized-field-selective" as const, layoutRequired: false },
+          };
+        },
+        validate(bytes: Uint8Array) {
+          validationCalls++;
+          const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
+          if (value === null || typeof value !== "object" || Array.isArray(value))
+            throw new Error("Invalid custom record structure");
+          return { kind: "structural-only" as const };
+        },
+        decode(
+          bytes: Uint8Array,
+          schema?: Parameters<PhysicalCodec["records"]["decode"]>[1],
+          layout?: unknown,
+          maximum?: number,
+          reference?: Parameters<PhysicalCodec["records"]["decode"]>[4],
+        ) {
+          fullDecodes++;
+          return base.decode(bytes, schema, layout, maximum, reference);
+        },
+        decodeFields(
+          bytes: Uint8Array,
+          fields: readonly string[],
+          schema?: Parameters<PhysicalCodec["records"]["decodeFields"]>[2],
+          layout?: unknown,
+          context?: Parameters<PhysicalCodec["records"]["decodeFields"]>[4],
+        ) {
+          fieldDecodes++;
+          if (failSelectiveDecode) throw new Error("selective decode failed");
+          expect(schema?.name).toBe("selective_items");
+          expect(context?.schema).toBe(schema);
+          expect(context?.layout).toBe(layout);
+          expect(context?.reference ?? context?.authenticatedReference).toBeDefined();
+          expect(context?.authenticatedReference).toBeDefined();
+          expect(context?.limits?.logicalDocumentBytes).toBeGreaterThan(0);
+          expect(context?.limits?.persistedBytes).toBeGreaterThan(0);
+          const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
+          if (value === null || typeof value !== "object" || Array.isArray(value))
+            throw new Error("Invalid custom record structure");
+          const document = Object.fromEntries(Object.entries(value));
+          return new Map(
+            fields
+              .filter((field) => Object.hasOwn(document, field))
+              .map((field) => [field, document[field]]),
+          );
+        },
+      });
+    })();
   }
   const storage = new MemoryStorageDriver(),
     db = new DuraxisDatabase({
@@ -678,6 +1000,9 @@ it("uses a custom codec's serialized-field decode operation after one full verif
     await db.transaction((tx) =>
       tx.insertDocument("selective_items", { id: 1, keep: "yes", drop: "x".repeat(100_000) }),
     );
+    fullDecodes = 0;
+    fieldDecodes = 0;
+    validationCalls = 0;
     expect(
       await db.queryAll({
         collection: "selective_items",
@@ -685,8 +1010,69 @@ it("uses a custom codec's serialized-field decode operation after one full verif
         projection: ["keep"],
       }),
     ).toEqual([{ id: 1, document: { keep: "yes" } }]);
-    expect(fieldDecodes).toBeGreaterThan(0);
+    expect(validationCalls).toBeGreaterThan(0);
+    expect(fieldDecodes).toBe(1);
+    expect(fullDecodes).toBe(0);
+    failSelectiveDecode = true;
+    await expect(
+      db.queryAll({
+        collection: "selective_items",
+        where: { type: "comparison", field: "$id", operator: "eq", value: 1 },
+        projection: ["keep"],
+      }),
+    ).rejects.toThrow("selective decode failed");
+    expect(fullDecodes).toBe(0);
   } finally {
     await db.close();
   }
+});
+
+it("reuses the document produced by mandatory full-record validation", async () => {
+  let fullDecodes = 0;
+  class DecodeOnceJsonCodec extends JSONCodec {
+    public override readonly id = "custom-decode-once-json-v1";
+    public override readonly records = (() => {
+      const base = new JSONCodec().records,
+        decode: typeof base.decode = (bytes, schema, layout, maximum, reference) => {
+          fullDecodes++;
+          return base.decode(bytes, schema, layout, maximum, reference);
+        };
+      return Object.freeze({
+        ...base,
+        decode,
+        validate(bytes: Uint8Array, context?: Parameters<PhysicalCodec["records"]["validate"]>[1]) {
+          return {
+            kind: "decoded-document" as const,
+            document: decode(
+              bytes,
+              context?.schema,
+              context?.layout,
+              context?.limits?.logicalDocumentBytes,
+              context?.reference,
+            ),
+          };
+        },
+      });
+    })();
+  }
+  const storage = new MemoryStorageDriver(),
+    physical = createClassicEngine({}, new DecodeOnceJsonCodec()),
+    schema: CollectionDefinition = {
+      name: "decode_once",
+      fields: { id: { type: "number", primary: true }, value: { type: "string" } },
+      indexes: [],
+    },
+    document = { id: 1, value: "validated once" },
+    prepared = await physical.physical.records.prepareDocument(document, schema, undefined, {
+      ...DEFAULT_RESOURCE_LIMITS,
+      maxDocumentBytes: 1000,
+      maxStorageReadBytes: 1000,
+    }),
+    plan = physical.physical.records.planWrite(prepared, true),
+    persisted = plan.encode(),
+    reference = plan.reference(persisted);
+  await storage.put(reference, persisted, { condition: { type: "if-absent" } });
+  await physical.physical.records.verifyStored!(reference, persisted, { storage, schema });
+  expect(physical.physical.records.decode(persisted, 1000, { schema })).toEqual(document);
+  expect(fullDecodes).toBe(1);
 });

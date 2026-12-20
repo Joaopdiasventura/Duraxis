@@ -20,6 +20,7 @@ import { createAdaptiveReferences } from "./references.js";
 import { createAdaptiveMetadata } from "./metadata.js";
 import { AdaptiveLayoutStore } from "./layout-store.js";
 import { createAdaptiveRecords, createAdaptivePlainRecords } from "./record-storage.js";
+import { recordEncodingRequiresLayout } from "../../shared/records/record-lifecycle.js";
 import { createAdaptiveIndexes } from "./adaptive-indexes.js";
 import type { PhysicalCodec } from "../../contracts/physical-codec.js";
 import type { RecordReadContext } from "../../contracts/record-storage-strategy.js";
@@ -34,8 +35,10 @@ export function createAdaptiveEngine(
   codec: PhysicalCodec,
   scope?: ResourceScope,
 ): PhysicalStorageContext {
-  const namespace = storageNamespace(options.namespace),
-    references = createAdaptiveReferences(namespace.namespace, codec.references, codec.layouts);
+  const layoutRequired = recordEncodingRequiresLayout(codec),
+    layoutCodec = layoutRequired ? codec.layouts : undefined,
+    namespace = storageNamespace(options.namespace),
+    references = createAdaptiveReferences(namespace.namespace, codec.references, layoutCodec);
 
   const resources = scope ?? databaseScope(resourceLimits());
 
@@ -72,15 +75,15 @@ export function createAdaptiveEngine(
       },
     },
     {
-      requiresLayouts: Boolean(codec.layouts),
+      requiresLayouts: layoutRequired,
       codecIdentity: codec.formatIdentity,
       legacyCodecIdentity: codec.id,
     },
     codec.metadata,
   );
 
-  const layouts = codec.layouts
-    ? new AdaptiveLayoutStore(options.storage, references, resources, codec.layouts)
+  const layouts = layoutCodec
+    ? new AdaptiveLayoutStore(options.storage, references, resources, layoutCodec)
     : undefined;
 
   const policy = options.physicalStorage.records?.policy ?? "compact";
@@ -118,8 +121,8 @@ export function createAdaptiveEngine(
         context.resources,
       );
       if (
-        codec.layouts?.describe(layout).entity !== name ||
-        !codec.layouts?.isCompatible(layout, schema)
+        layoutCodec?.describe(layout).entity !== name ||
+        !layoutCodec?.isCompatible(layout, schema)
       )
         throw new Error("Physical layout contradicts transactional schema");
     }

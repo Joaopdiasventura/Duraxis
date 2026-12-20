@@ -85,6 +85,7 @@ export class RecordMaterializer {
       const document = physicalKeys.physical.records.decode(
         await full(),
         context.limits.maxDocumentBytes,
+        plan.decoding,
       );
 
       context.metrics.fieldsDecoded += Object.keys(document).length;
@@ -98,7 +99,13 @@ export class RecordMaterializer {
       // The full retrieval path verifies the immutable object and record binding before these
       // bytes are returned. A decoding or integrity error is allowed to escape; it is never a
       // reason to retry through a weaker read path.
-      const values = physicalKeys.physical.codec.records.decodeFields(bytes, fields!);
+      const values = physicalKeys.physical.codec.records.decodeFields(
+        bytes,
+        fields!,
+        plan.decoding.schema,
+        plan.decoding.layout,
+        plan.decoding,
+      );
       const document = Object.fromEntries(values) as DocumentRecord;
       context.metrics.fieldsDecoded += values.size;
       context.metrics.lastMaterializationReason = reason;
@@ -134,6 +141,7 @@ export class RecordMaterializer {
       fields &&
       !canReadRanges &&
       codecCapabilities.fieldDecode.kind === "serialized-field-selective" &&
+      codecCapabilities.validation.kind === "independent-structure" &&
       this.options.materialization.strategy !== "full-document"
     )
       return decodeSelectedFromFullBytes(
@@ -184,7 +192,8 @@ export class RecordMaterializer {
       );
 
       if (projected.totalCost >= whole.totalCost * (1 - this.options.minimumImprovement))
-        return codecCapabilities.fieldDecode.kind === "serialized-field-selective"
+        return codecCapabilities.fieldDecode.kind === "serialized-field-selective" &&
+          codecCapabilities.validation.kind === "independent-structure"
           ? decodeSelectedFromFullBytes("full bytes cost less than authenticated field ranges")
           : complete("layout and extra requests outweigh estimated field savings");
     }

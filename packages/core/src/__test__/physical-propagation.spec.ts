@@ -161,7 +161,7 @@ it("executes strategy-owned projection ranges and decoders without directory/hea
   };
   const records: RecordStorageStrategy = {
     ...base.physical.records,
-    planRead: () => ({ maxBytes: 100000, projection: plan }),
+    planRead: () => ({ maxBytes: 100000, projection: plan, decoding: {} }),
   };
   const context: PhysicalStorageContext = {
     ...base,
