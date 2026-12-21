@@ -167,6 +167,13 @@ remain experimental. Memory, Disk and the S3 SDK fixture can exercise the storag
 driver contract; fixture runs are not live AWS qualification. The maintenance
 queue is process-local, so applications must not treat it as a durable job queue.
 
+No fixed APSE policy is currently declared stable. Treat a fixed policy as
+supported only for the tested engine, codec, driver and workload envelope whose
+correctness, compatibility, resource-bound and performance evidence is recorded
+in the [qualification report](qualification.md). Current competitive benchmark
+evidence is Memory-only; Disk and S3 fixture conformance does not establish their
+performance envelope. CPSE remains the stable default.
+
 `horizonOperations` is the total modeled index workload horizon; it is not a
 per-record read forecast. Automatic record-layout rewrites require an explicit
 `expectedRecordReadsPerRecord` (default `0`, which disables them). This value means

@@ -10,12 +10,13 @@ import {
 import { build } from "vite";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir, cpus, platform as osPlatform, release as osRelease } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createHash, randomUUID } from "node:crypto";
 import { performance, PerformanceObserver } from "node:perf_hooks";
+import { waitForMaintenanceDrain } from "./apse-maintenance-controls.mjs";
 
 const iterations = Number(process.env.APSE_RUNTIME_SAMPLES ?? 30),
   count = Number(process.env.APSE_RUNTIME_RECORDS ?? 64),
@@ -26,6 +27,32 @@ const iterations = Number(process.env.APSE_RUNTIME_SAMPLES ?? 30),
   seed = count * 1_000_003 + runIndex * 97;
 const stress = process.env.APSE_RUNTIME_STRESS === "1";
 const profileDiagnostics = process.env.APSE_RUNTIME_DIAGNOSTICS === "1";
+const progressEnabled = process.env.APSE_RUNTIME_PROGRESS === "1";
+const progressStartedAt = performance.now();
+let terminationRequested = false,
+  activeDatabase;
+process.on("SIGTERM", () => {
+  terminationRequested = true;
+  activeDatabase?.cancelPhysicalMaintenance();
+});
+function throwIfTerminated() {
+  if (terminationRequested) {
+    const error = new Error("Benchmark process interrupted; partial artifact was preserved");
+    error.code = "BENCHMARK_INTERRUPTED";
+    throw error;
+  }
+}
+function progress(stage, details = {}) {
+  if (progressEnabled)
+    process.stderr.write(
+      `${JSON.stringify({
+        event: "apse-runtime-progress",
+        stage,
+        elapsedMs: Math.round(performance.now() - progressStartedAt),
+        ...details,
+      })}\n`,
+    );
+}
 let gcCount = 0,
   gcDurationMs = 0;
 const gcObserver = profileDiagnostics
@@ -342,6 +369,12 @@ if (isolatedParent) {
     },
     results: [],
   };
+  const persistReport = async () => {
+    const temporary = `${output}.${process.pid}.tmp`;
+    await mkdir(dirname(output), { recursive: true });
+    await writeFile(temporary, JSON.stringify(report, null, 2) + "\n");
+    await rename(temporary, output);
+  };
   function measured(driver) {
     const totals = { requests: 0, reads: 0, writes: 0, readBytes: 0, writeBytes: 0 };
     return {
@@ -418,6 +451,19 @@ if (isolatedParent) {
             },
           },
           db = new DuraxisDatabase(options);
+        activeDatabase = db;
+        if (progressEnabled) {
+          const request = db.requestPhysicalMaintenance.bind(db);
+          db.requestPhysicalMaintenance = (collection) => {
+            if (db.physicalMaintenanceActive)
+              progress("maintenance-request-during-work", {
+                collection,
+                queued: [...db.physicalMaintenanceQueue],
+                caller: new Error().stack?.split("\n").slice(2, 5),
+              });
+            return request(collection);
+          };
+        }
         if (mode.name === "apse-adaptive" || mode.name.startsWith("apse-observation-"))
           db.pausePhysicalMaintenance();
         const automaticEvents = [];
@@ -426,16 +472,33 @@ if (isolatedParent) {
             const original = db[method].bind(db);
             db[method] = async (...args) => {
               const started = performance.now();
+              progress("maintenance-start", {
+                method,
+                queued: [...db.physicalMaintenanceQueue],
+                activeTask: db.physicalMaintenanceState?.activeTask,
+              });
               try {
                 const decision = await original(...args),
                   elapsedMs = performance.now() - started;
                 automaticEvents.push({ method, args, elapsedMs, decision });
+                progress("maintenance-complete", {
+                  method,
+                  elapsedMs,
+                  changed: decision?.changed,
+                  converted: decision?.converted,
+                  queued: [...db.physicalMaintenanceQueue],
+                });
                 return decision;
               } catch (error) {
                 automaticEvents.push({
                   method,
                   elapsedMs: performance.now() - started,
                   failure: error?.name ?? "Unknown",
+                });
+                progress("maintenance-failed", {
+                  method,
+                  elapsedMs: performance.now() - started,
+                  error: error?.name ?? "Unknown",
                 });
                 throw error;
               }
@@ -469,6 +532,8 @@ if (isolatedParent) {
               }
             : {}),
         };
+        report.results.push(result);
+        await persistReport();
         try {
           const schema = {
             name: "rows",
@@ -544,30 +609,27 @@ if (isolatedParent) {
                       : {}),
                 };
           const observationPhaseStarted = performance.now();
-          for (let start = 0; start < count; start += 64)
+          progress("seed-start", { records: count });
+          for (let start = 0; start < count; start += 64) {
             await db.transaction(async (tx) => {
               for (let id = start; id < Math.min(count, start + 64); id++)
                 await tx.insertDocument("rows", document(id));
             });
+            if (start % 256 === 0)
+              progress("seed-progress", { records: Math.min(count, start + 64) });
+            throwIfTerminated();
+          }
+          progress("seed-complete", { records: count });
           if (cacheCondition === "warm")
             for (let i = 0; i < Math.min(128, count); i++) await db.getDocument("rows", i);
           const maintenanceInternals = db;
           const maintenanceMsBeforeObservation = db.getMetrics().statisticsMaintenanceMs;
           async function waitForAutomaticMaintenance() {
-            let turns = 0;
-            while (
-              maintenanceInternals.maintenanceTask ||
-              maintenanceInternals.physicalMaintenanceQueue.size
-            ) {
-              if (++turns > 100_000)
-                throw Error("Automatic maintenance did not reach a terminal state");
-              const task = maintenanceInternals.maintenanceTask;
-              if (task) await task;
-              else
-                await new Promise((resolve) =>
-                  setTimeout(resolve, mode.physicalStorage.maintenance.minIntervalMs),
-                );
-            }
+            return waitForMaintenanceDrain({
+              getTask: () => maintenanceInternals.maintenanceTask,
+              hasQueuedWork: () => maintenanceInternals.physicalMaintenanceQueue.size > 0,
+              beforeTurn: throwIfTerminated,
+            });
           }
           const observationStateHash = async () => {
             const hash = createHash("sha256");
@@ -578,10 +640,13 @@ if (isolatedParent) {
             return hash.digest("hex");
           };
           if (mode.name === "apse-adaptive") {
+            progress("observation-start");
             await db.verifyIntegrity();
+            const initialMaintenanceStructure = await inspectPhysical(options);
             const stateBeforeMaintenance = await observationStateHash();
             const observedSamples = Math.max(128, iterations * 4);
             for (let i = 0; i < observedSamples; i++) {
+              throwIfTerminated();
               await db.queryAll({
                 collection: "rows",
                 where: { type: "comparison", field: "$id", operator: "eq", value: i % count },
@@ -593,15 +658,29 @@ if (isolatedParent) {
                   where: { type: "comparison", field: "group", operator: "eq", value: i % 4 },
                   limit: 8,
                 });
+              if (i % 32 === 31)
+                progress("observation-progress", { operations: i + 1, total: observedSamples });
             }
             const observationDurationMs = performance.now() - observationPhaseStarted;
+            progress("observation-complete", {
+              operations: observedSamples,
+              observationDurationMs,
+            });
+            progress("maintenance-schedule");
             db.resumePhysicalMaintenance();
             maintenanceInternals.requestPhysicalMaintenance("rows");
             await waitForAutomaticMaintenance();
+            throwIfTerminated();
             await db.verifyIntegrity();
             const stateAfterMaintenance = await observationStateHash();
             if (stateAfterMaintenance !== stateBeforeMaintenance)
               throw Error("Automatic maintenance changed logical state");
+            const maintenanceResultStructure = await inspectPhysical(options);
+            const selectedAction = automaticEvents.some(
+              (event) => event.decision?.changed || event.decision?.converted > 0,
+            )
+              ? "committed"
+              : "no-op";
             result.controller = {
               observationPhase: { operations: observedSamples, excludedFromEvaluation: true },
               logicalStateBeforeMaintenanceSha256: stateBeforeMaintenance,
@@ -609,6 +688,8 @@ if (isolatedParent) {
               observationDurationMs,
               initialRecordPolicy: mode.physicalStorage.records.policy,
               initialIndexPolicy: mode.physicalStorage.indexes.policy,
+              initialIndexStructure: initialMaintenanceStructure.indexes,
+              maintenanceResultIndexStructure: maintenanceResultStructure.indexes,
               horizonOperations: mode.physicalStorage.maintenance.horizonOperations,
               maintenanceLimits: {
                 maxBatchRecords: mode.physicalStorage.maintenance.maxBatchRecords,
@@ -631,11 +712,7 @@ if (isolatedParent) {
                 elapsedMs: event.elapsedMs,
                 ...(event.failure ? { failure: event.failure } : {}),
               })),
-              selectedAction: automaticEvents.some(
-                (event) => event.decision?.changed || event.decision?.converted > 0,
-              )
-                ? "committed"
-                : "no-op",
+              selectedAction,
               completedMaintenanceBatches: db.getPhysicalMaintenanceStatus().completedBatches,
               maintenanceState: db.getPhysicalMaintenanceStatus().state,
               maintenanceDurationMs: automaticEvents.reduce(
@@ -645,9 +722,11 @@ if (isolatedParent) {
               lastFailure: db.getPhysicalMaintenanceStatus().lastFailure,
               decisionSnapshot: db.getMetrics().physical?.decisions,
               resultingRecordPolicy:
-                automaticEvents
-                  .filter((event) => event.method === "reorganizePhysicalRecords")
-                  .at(-1)?.decision?.policy ?? mode.physicalStorage.records.policy,
+                selectedAction === "committed"
+                  ? (automaticEvents
+                      .filter((event) => event.method === "reorganizePhysicalRecords")
+                      .at(-1)?.decision?.policy ?? mode.physicalStorage.records.policy)
+                  : mode.physicalStorage.records.policy,
             };
             db.pausePhysicalMaintenance();
           } else if (
@@ -686,6 +765,7 @@ if (isolatedParent) {
               ? Object.fromEntries(Object.keys(after).map((key) => [key, after[key] - before[key]]))
               : undefined;
           async function measure(name, operation, samples = iterations, inputSize) {
+            progress("evaluation-workload-start", { workload: name, samples });
             const latencies = [],
               before = { ...tracked.totals },
               beforeMemory = process.memoryUsage(),
@@ -707,6 +787,7 @@ if (isolatedParent) {
               physicalBytesRead: 0,
             };
             for (let i = 0; i < samples; i++) {
+              throwIfTerminated();
               logicalInputBytes += inputSize?.(i) ?? 0;
               const cpu = process.cpuUsage(),
                 start = performance.now();
@@ -788,6 +869,12 @@ if (isolatedParent) {
                   }
                 : {}),
             });
+            progress("evaluation-workload-complete", {
+              workload: name,
+              elapsedMs: elapsed,
+              p95Ms: latencies[Math.floor((samples - 1) * 0.95)],
+            });
+            await persistReport();
           }
           await measure("point", (i) => db.getDocument("rows", i % count));
           await measure("range", (i, onMetrics) =>
@@ -1082,6 +1169,7 @@ if (isolatedParent) {
           if ((await hashLogicalState(db)).hash !== result.logicalStateSha256)
             throw Error("Physical maintenance changed benchmark documents");
           result.integrity = "passed";
+          await persistReport();
           result.structure = await inspectPhysical(options);
           if (result.controller)
             result.controller.resultingIndexPolicy = result.structure.indexes.find(
@@ -1120,12 +1208,18 @@ if (isolatedParent) {
             };
           }
           result.driverMetrics = driver.getMetrics();
+        } catch (error) {
+          result.failed = true;
+          result.failure = error instanceof Error ? error.message : String(error);
+          result.failureCode = error?.code ?? "BENCHMARK_ERROR";
+          result.integrity = "failed";
+          await persistReport();
+          throw error;
         } finally {
           await db.close({ closeStorage: true });
+          if (activeDatabase === db) activeDatabase = undefined;
         }
-        report.results.push(result);
-        await mkdir(dirname(output), { recursive: true });
-        await writeFile(output, JSON.stringify(report, null, 2) + "\n");
+        await persistReport();
         process.stdout.write(
           `${backend} ${mode.name}: ${result.workloads.length} measured workloads\n`,
         );

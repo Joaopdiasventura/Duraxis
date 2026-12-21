@@ -80,6 +80,16 @@ The 64-row page candidate sweep and later direct-byte page microbenchmarks show 
 
 **Verdict: APSE remains experimental and opt-in.** Keep CPSE as the default for stable deployments. The evidence and raw inputs are retained so later runs can compare the same semantics and workloads without changing persisted bytes.
 
+No fixed APSE policy is declared stable by this evidence set. Fixed policies and
+automatic maintenance have separate release decisions: a fixed policy needs
+completed correctness, persisted-format/cross-version compatibility, resource
+bound and performance evidence for the exact driver, codec, scale, distribution
+and workload envelope; automatic maintenance additionally must pass its
+independent controller gates below. Current fixed-policy measurements cover
+Memory only and do not establish the full supported envelope. CPSE remains the
+default; changing that default requires an explicit release decision backed by
+independent evidence.
+
 ## Reproduce local evidence
 
 ### Automatic-maintenance campaign
@@ -123,6 +133,7 @@ Run the full campaign after building:
 ```bash
 pnpm build
 APSE_CAMPAIGN_REPETITIONS=5 APSE_CAMPAIGN_SAMPLES=30 \
+  APSE_CAMPAIGN_CELL_TIMEOUT_MS=900000 \
   node benchmarks/qualify-apse-maintenance.mjs \
   benchmarks/results/apse-maintenance-campaign.json
 node benchmarks/summarize-apse-maintenance.mjs \
@@ -142,6 +153,18 @@ intervals describe the mean paired gain across independent processes (with a
 conservative small-sample critical value below 30 runs); five processes still
 give wide, low-power intervals and are a minimum qualification floor, not strong
 evidence for small effects.
+
+Each mode is persisted atomically as it completes under
+`<campaign-path>.raw/<cell>/<run>-<mode>.json`; the combined campaign is also
+updated after each completed mode. Progress events identify seeding,
+observation, maintenance and evaluation workloads. The default per-mode child
+timeout is 15 minutes (`APSE_CAMPAIGN_CELL_TIMEOUT_MS`); timeout requests
+SIGTERM, then SIGKILL after the grace period. Automatic work is cancelled and
+the database is closed on interruption. Rerun the same command to resume only
+successful, complete cells whose campaign, source and built-package
+fingerprints match. Existing valid results are not overwritten. Use a new
+artifact path after changing source or build inputs. Failed or partial modes
+remain inspectable and are rerun on resume.
 
 The summarizer’s qualification gates remain: at least 4/5 prediction-direction
 agreement on independently measured outcomes, at least 10% median net gain over
@@ -168,8 +191,43 @@ Recorded local evidence in this checkout:
   modes complete. The five earlier mode log lines were not emitted as a raw cell
   artifact and are not treated as results. The summary is unqualified.
 
-No complete 1K campaign cell, 10K/100K run, narrow/skewed distribution, cold
-trial, Disk run or S3 SDK fixture run was completed. The requested five process
+- [apse-maintenance-pilot-1k-wide-memory-warm-v4.json](../../../benchmarks/results/apse-maintenance-pilot-1k-wide-memory-warm-v4.json),
+  its [gate summary](../../../benchmarks/results/apse-maintenance-pilot-1k-wide-memory-warm-v4.summary.json)
+  and its `.raw/` mode files record the corrected bounded campaign pilot for
+  1K wide/sparse Memory warm runs. It uses one independent Node process per
+  mode and five timed samples per workload. This is a control-flow pilot, not
+  qualification evidence: five operations are insufficient for useful p95,
+  one process is below the independent-repetition floor, and this covers only
+  one scale/distribution/cache/driver combination. Its captured automatic
+  result includes observation, prediction, action, maintenance batches and
+  resulting structure. The summary records actual no-op and gate results; no
+  failed or missing automatic workloads count as passing.
+  It ran on Node v26.13.1, Linux x64 under WSL2 (`6.18.58.1-microsoft-standard-WSL2`),
+  AMD Ryzen 5 4600G, with source commit `85cd00f0cc33a4625386ada35dbaa9383a3e12a9`
+  and a dirty worktree. The automatic controller correctly selected a no-op
+  because its evidence was insufficient; all 13 evaluation workload hashes and
+  integrity checks passed, and three bounded maintenance batches completed.
+  The summarizer reports 13 no-ops, with no-op correctness true. Its diagnostic
+  median net-gain field is -75.3% and median paired observation p95 overhead is
+  10.2% (maximum 31.8%); these figures are not qualification estimates because
+  each p95 uses only five operations and there is one process. Direction
+  agreement is 0/13 because no independently profitable action was selected.
+  The full matrix is missing 105 required groups, so the summary is explicitly
+  unqualified and the raw p95 values are only smoke diagnostics.
+
+- Earlier local attempts remain preserved as
+  [the initial interrupted pilot](../../../benchmarks/results/apse-maintenance-pilot-1k-wide-memory-warm.json),
+  [the partial control run](../../../benchmarks/results/apse-maintenance-pilot-1k-wide-memory-warm-v2.json)
+  and [the drain-control failure run](../../../benchmarks/results/apse-maintenance-pilot-1k-wide-memory-warm-v3.json).
+  They are not qualification samples. The first stopped before its final two
+  modes, the second was interrupted after seven modes, and the third completed
+  the automatic workload but exited 13 because the benchmark waited on a missed
+  notification while queued maintenance had no referenced event-loop handle.
+  The `setImmediate` drain-control regression and corrected v4 run resolve that
+  benchmark-control failure without changing the database maintenance policy.
+
+No complete five-repetition campaign cell, 10K/100K run, narrow/skewed
+distribution, cold trial, Disk run or S3 SDK fixture run was completed. The requested five process
 repetitions and 30 operation samples were not met. The full qualification gate
 remains open; neither artifact establishes an APSE-versus-CPSE result.
 

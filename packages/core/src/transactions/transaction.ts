@@ -111,6 +111,8 @@ export const PHYSICAL_IMPORT_SEQUENCES = Symbol("Duraxis physical sequence impor
 export const PHYSICAL_REORGANIZATION = Symbol("Duraxis physical index reorganization");
 /** @internal */
 export const PHYSICAL_RECORD_POLICY = Symbol("Duraxis physical record policy");
+/** @internal */
+export const PHYSICAL_MAINTENANCE = Symbol("Duraxis physical maintenance task");
 
 export interface DocumentWriteResult {
   readonly id: PrimaryKeyValue;
@@ -211,6 +213,11 @@ export class Transaction {
   private readonly recreatedCollections = new Set<string>();
   private physicalReorganization?: NonNullable<PreparedTransaction["physicalReorganization"]>;
   private readonly physicalRecordPolicies = new Map<string, "compact" | "grouped" | "selective">();
+  private physicalMaintenanceTask = false;
+  /** @internal */
+  public [PHYSICAL_MAINTENANCE](): void {
+    this.physicalMaintenanceTask = true;
+  }
   /** @internal */
   public [PHYSICAL_RECORD_POLICY](
     collection: string,
@@ -227,6 +234,14 @@ export class Transaction {
     this.assertActive();
     this.predicateObserved = true;
     this.physicalReorganization = request;
+  }
+  /** @internal */
+  public get isPhysicalMaintenanceCommit(): boolean {
+    return (
+      this.physicalMaintenanceTask ||
+      this.physicalReorganization !== undefined ||
+      this.physicalRecordPolicies.size > 0
+    );
   }
   public [TRANSACTION_COMMIT_STORAGE](): StorageDriver {
     this.assertActive();

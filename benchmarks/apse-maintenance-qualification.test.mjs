@@ -4,11 +4,26 @@ import {
   REQUIRED_MODES,
   REQUIRED_WORKLOADS,
   buildCells,
+  campaignResultIsComplete,
+  campaignResultKey,
   deriveSeed,
   parseList,
   selectModes,
   summarizeCampaign,
+  runBenchmarkChild,
 } from "./qualify-apse-maintenance.mjs";
+import { waitForMaintenanceDrain } from "./apse-maintenance-controls.mjs";
+
+test("maintenance drain advances a queued cooldown turn without a missed wakeup", async () => {
+  let queued = true;
+  setImmediate(() => (queued = false));
+  const drained = await waitForMaintenanceDrain({
+    getTask: () => undefined,
+    hasQueuedWork: () => queued,
+  });
+  assert.equal(drained, 1);
+  assert.equal(queued, false);
+});
 
 function fixture({ noOp = false, hashMismatch = false, failed = false, omit } = {}) {
   const results = [];
@@ -23,6 +38,7 @@ function fixture({ noOp = false, hashMismatch = false, failed = false, omit } = 
         cacheCondition: "warm",
         runIndex,
         logicalStateSha256: hashMismatch && mode === "apse-compact" ? "mismatch" : "same",
+        buildFingerprint: "a".repeat(64),
         integrity: "passed",
         controller:
           mode === "apse-adaptive"
@@ -31,6 +47,10 @@ function fixture({ noOp = false, hashMismatch = false, failed = false, omit } = 
                   state: noOp ? "deferred" : "committed",
                   expectedBenefit: noOp ? 0 : 1,
                 },
+                initialRecordPolicy: "compact",
+                resultingRecordPolicy: "compact",
+                initialIndexStructure: [{ policy: "p16k" }],
+                maintenanceResultIndexStructure: [{ policy: "p16k" }],
                 maintenanceDurationMs: noOp ? 0 : 10,
                 ...(failed ? { lastFailure: "storage failure" } : {}),
               }
@@ -96,6 +116,57 @@ test("campaign controls produce deterministic scale and seed selection", () => {
   assert.deepEqual(parseList("1000,10000", [1], Number), [1000, 10000]);
 });
 
+test("campaign resumes only complete fingerprint-matched cases", () => {
+  const complete = {
+    records: 1000,
+    distribution: "narrow",
+    backend: "memory",
+    cacheCondition: "warm",
+    runIndex: 0,
+    mode: "apse-compact",
+    buildFingerprint: "fingerprint",
+    integrity: "passed",
+    workloads: REQUIRED_WORKLOADS.map((name) => ({ name, samples: 30 })),
+  };
+  assert.equal(
+    campaignResultIsComplete(complete, {
+      modes: REQUIRED_MODES,
+      workloads: REQUIRED_WORKLOADS,
+      samples: 30,
+      fingerprint: "fingerprint",
+    }),
+    true,
+  );
+  assert.equal(campaignResultKey(complete), "1000|narrow|memory|warm|0|apse-compact");
+  assert.equal(
+    campaignResultIsComplete(complete, {
+      modes: REQUIRED_MODES,
+      workloads: REQUIRED_WORKLOADS,
+      samples: 30,
+      fingerprint: "different",
+    }),
+    false,
+  );
+  complete.workloads[0].samples = 5;
+  assert.equal(
+    campaignResultIsComplete(complete, {
+      modes: REQUIRED_MODES,
+      workloads: REQUIRED_WORKLOADS,
+      samples: 30,
+      fingerprint: "fingerprint",
+    }),
+    false,
+  );
+});
+
+test("campaign child timeout is bounded and observable", async () => {
+  const result = await runBenchmarkChild(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
+    timeoutMs: 25,
+    killGraceMs: 1000,
+  });
+  assert.equal(result.timedOut, true);
+});
+
 test("summarizer pairs independent outcomes, accounts rewrite cost and evaluates gates", () => {
   const summary = summarizeCampaign(fixture());
   assert.deepEqual(summary.errors, ["qualification matrix is incomplete"]);
@@ -149,5 +220,14 @@ test("summarizer reports no-op correctness and does not count no-op decisions as
   assert.equal(summary.gates.noOpCount, REQUIRED_WORKLOADS.length * 5);
   assert.equal(summary.gates.noOpCorrect, true);
   assert.equal(summary.gates.medianNetGain.observed, null);
+  assert.equal(summary.qualified, false);
+});
+
+test("summarizer rejects a no-op whose observed physical policy changed", () => {
+  const report = fixture({ noOp: true });
+  for (const result of report.results)
+    if (result.mode === "apse-adaptive") result.controller.resultingRecordPolicy = "grouped";
+  const summary = summarizeCampaign(report);
+  assert.equal(summary.gates.noOpCorrect, false);
   assert.equal(summary.qualified, false);
 });

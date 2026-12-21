@@ -402,7 +402,7 @@ it("runs opt-in physical maintenance in a bounded background batch and leaves ma
         maintenance: {
           mode: "automatic",
           minimumSamples: 128,
-          minIntervalMs: 1000,
+          minIntervalMs: 1,
           maxBatchRecords: 2,
           maxBatchEntries: 1000,
           maxBatchBytes: 1024 * 1024,
@@ -411,7 +411,14 @@ it("runs opt-in physical maintenance in a bounded background batch and leaves ma
           expectedRecordReadsPerRecord: 1000,
         },
       },
-    });
+    }),
+    recordDecisions: unknown[] = [];
+  const reorganizeRecords = db.reorganizePhysicalRecords.bind(db);
+  vi.spyOn(db, "reorganizePhysicalRecords").mockImplementation(async (...args) => {
+    const decision = await reorganizeRecords(...args);
+    recordDecisions.push(decision);
+    return decision;
+  });
   try {
     await db.defineCollection({
       name: "wide",
@@ -428,30 +435,46 @@ it("runs opt-in physical maintenance in a bounded background batch and leaves ma
     });
     expect(db.getPhysicalMaintenanceStatus().mode).toBe("automatic");
     expect(db.getPhysicalMaintenanceStatus().lastDecision).toBeNull();
+    db.pausePhysicalMaintenance();
     for (let index = 0; index < 130; index++)
       await db.queryAll({
         collection: "wide",
         where: { type: "comparison", field: "$id", operator: "eq", value: 0 },
         projection: ["small"],
       });
+    db.resumePhysicalMaintenance();
+    (
+      db as unknown as { requestPhysicalMaintenance(collection: string): void }
+    ).requestPhysicalMaintenance("wide");
+    let recordDecision: unknown;
     await vi.waitFor(() => {
-      expect(db.getPhysicalMaintenanceStatus().lastDecision).toMatchObject({
-        task: "record:wide",
-        state: "committed",
-      });
+      expect(recordDecisions.length).toBeGreaterThan(0);
+      recordDecision = recordDecisions[0];
     });
-    const status = db.getPhysicalMaintenanceStatus();
-    expect(status.lastDecision).toMatchObject({
-      task: "record:wide",
-      state: "committed",
+    expect(recordDecision).toMatchObject({
       policy: "selective",
       currentPolicy: "compact",
     });
     expect(
-      (status.lastDecision as { candidates: { estimatedCodecMs: number }[] }).candidates.every(
+      (recordDecision as { candidates: { estimatedCodecMs: number }[] }).candidates.every(
         (candidate) => candidate.estimatedCodecMs > 0,
       ),
     ).toBe(true);
+    const internals = db as unknown as {
+      maintenanceTask?: Promise<void>;
+      physicalMaintenanceQueue: Set<string>;
+    };
+    await vi.waitFor(() => {
+      expect(internals.maintenanceTask).toBeUndefined();
+      expect(internals.physicalMaintenanceQueue.size).toBe(0);
+    });
+    expect(recordDecisions.length).toBeLessThanOrEqual(2);
+    expect(
+      recordDecisions.filter((decision) => (decision as { converted: number }).converted > 0),
+    ).toHaveLength(1);
+    expect(db.getPhysicalMaintenanceStatus().completedBatches).toBeGreaterThanOrEqual(
+      recordDecisions.length,
+    );
     expect((await db.getDocument("wide", 0))?.small).toBe(0);
     await db.verifyIntegrity();
     db.pausePhysicalMaintenance();
@@ -593,6 +616,55 @@ it("cancels active automatic work and leaves the committed record intact", async
     expect(await db.getDocument("items", 1)).toEqual({ value: 10 });
     await db.verifyIntegrity();
   } finally {
+    await db.close();
+  }
+});
+
+it("keeps foreground reads and writes valid while automatic maintenance is queued", async () => {
+  const db = new DuraxisDatabase({
+      storage: new MemoryStorageDriver(),
+      physicalStorage: {
+        strategy: "adaptive",
+        maintenance: { mode: "automatic", expectedRecordReadsPerRecord: 1000 },
+      },
+    }),
+    internals = db as unknown as {
+      physicalMaintenanceQueue: Set<string>;
+      maintenanceTask?: Promise<void>;
+      yieldMaintenanceTurn(): Promise<void>;
+      pumpStatistics(): void;
+    };
+  let reached!: () => void, release!: () => void;
+  const started = new Promise<void>((resolve) => (reached = resolve)),
+    gate = new Promise<void>((resolve) => (release = resolve));
+  try {
+    await db.defineCollection({
+      name: "items",
+      fields: { id: { type: "number", primary: true }, value: { type: "number" } },
+      indexes: [],
+    });
+    await db.transaction((tx) => tx.insertDocument("items", { id: 1, value: 10 }));
+    vi.spyOn(internals, "yieldMaintenanceTurn").mockImplementation(async () => {
+      reached();
+      await gate;
+    });
+    internals.physicalMaintenanceQueue.add("record:items");
+    internals.pumpStatistics();
+    await started;
+
+    expect(await db.getDocument("items", 1)).toEqual({ value: 10 });
+    await db.transaction((tx) => tx.updateDocument("items", 1, { value: 20 }));
+    expect(await db.getDocument("items", 1)).toEqual({ value: 20 });
+    release();
+    await internals.maintenanceTask;
+    db.cancelPhysicalMaintenance();
+    await internals.maintenanceTask;
+
+    expect(await db.getDocument("items", 1)).toEqual({ value: 20 });
+    expect(db.getPhysicalMaintenanceStatus().queuedTasks).toBe(0);
+    await db.verifyIntegrity();
+  } finally {
+    release();
     await db.close();
   }
 });

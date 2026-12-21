@@ -63,6 +63,7 @@ import {
   PHYSICAL_IMPORT_SEQUENCES,
   PHYSICAL_REORGANIZATION,
   PHYSICAL_RECORD_POLICY,
+  PHYSICAL_MAINTENANCE,
 } from "../transactions/transaction.js";
 import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 import type { AdaptivePhysicalMaintenanceOptions } from "../physical/physical-storage-options.js";
@@ -505,7 +506,9 @@ export class DuraxisDatabase {
         },
         {
           queryPlanning: this.queryPlanning,
-          requestStatistics: (collection) => this.requestStatistics(collection),
+          requestStatistics: (collection) => {
+            if (!tx?.isPhysicalMaintenanceCommit) this.requestStatistics(collection);
+          },
           observeConcurrency: concurrency.record,
           observeMutation: (metric, amount) => {
             this.metrics.mutations[metric] += amount;
@@ -620,14 +623,14 @@ export class DuraxisDatabase {
             committed.writes,
             committed.changedCollections,
           );
-        if (committed)
+        if (committed && !tx.isPhysicalMaintenanceCommit)
           for (const observation of tx.committedPhysicalWriteObservations())
             this.keys.physical.records.observeWrite?.(
               observation.collection,
               observation.bytes,
               observation.codecMs,
             );
-        if (committed)
+        if (committed && !tx.isPhysicalMaintenanceCommit)
           for (const collection of committed.changedCollections)
             this.requestPhysicalMaintenance(collection);
       } finally {
@@ -2396,6 +2399,7 @@ export class DuraxisDatabase {
       throw new RangeError("Invalid physical retention horizon");
     return this.transaction(
       async (tx) => {
+        tx[PHYSICAL_MAINTENANCE]();
         const context = tx.createQueryContext(),
           rows: QueryRow[] = [],
           budget = this.createMaterializationBudget<QueryRow>({
@@ -2661,6 +2665,7 @@ export class DuraxisDatabase {
       throw new RangeError("Invalid physical reorganization budget");
     return this.transaction(
       async (tx) => {
+        tx[PHYSICAL_MAINTENANCE]();
         const context = tx.createQueryContext();
         try {
           const snapshot = context.snapshot,

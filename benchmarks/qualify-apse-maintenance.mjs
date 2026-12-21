@@ -1,7 +1,7 @@
-import { spawnSync } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { resolve, dirname } from "node:path";
-import { randomUUID } from "node:crypto";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
+import { resolve, dirname, join } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
 
 export const REQUIRED_SCALES = [1_000, 10_000, 100_000];
 export const REQUIRED_DISTRIBUTIONS = ["narrow", "wide-sparse", "skewed"];
@@ -69,6 +69,115 @@ export function selectModes(requested = REQUIRED_MODES) {
   return modes;
 }
 
+export function campaignResultIsComplete(result, { modes, workloads, samples, fingerprint }) {
+  return (
+    result !== undefined &&
+    result.failed !== true &&
+    result.integrity === "passed" &&
+    result.buildFingerprint === fingerprint &&
+    modes.includes(result.mode) &&
+    Array.isArray(result.workloads) &&
+    workloads.every((name) =>
+      result.workloads.some((workload) => workload.name === name && workload.samples >= samples),
+    )
+  );
+}
+
+export function campaignResultKey(result) {
+  return [
+    result.records,
+    result.distribution,
+    result.backend,
+    result.cacheCondition,
+    result.runIndex,
+    result.mode,
+  ].join("|");
+}
+
+export async function runBenchmarkChild(command, args, options = {}) {
+  const child = spawn(command, args, {
+    cwd: options.cwd,
+    env: options.env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let stdout = "",
+    stderr = "",
+    timedOut = false,
+    stdoutLine = "",
+    stderrLine = "";
+  const collect = (stream, destination, onLine) =>
+    stream.on("data", (chunk) => {
+      const value = chunk.toString();
+      if (destination === "stdout") stdout += value;
+      else stderr += value;
+      const buffer = destination === "stdout" ? stdoutLine + value : stderrLine + value;
+      const lines = buffer.split("\n");
+      const tail = lines.pop() ?? "";
+      if (destination === "stdout") stdoutLine = tail;
+      else stderrLine = tail;
+      for (const line of lines) {
+        if (onLine) onLine(line);
+        (destination === "stdout" ? process.stdout : process.stderr).write(`${line}\n`);
+      }
+    });
+  collect(child.stdout, "stdout");
+  collect(child.stderr, "stderr", (line) => {
+    try {
+      const event = JSON.parse(line);
+      if (event.event === "apse-runtime-progress") options.onProgress?.(event);
+    } catch {
+      // Progress is optional; ordinary stderr remains available in the result.
+    }
+  });
+  let killTimer;
+  const timeout = Number(options.timeoutMs ?? 0);
+  const timeoutTimer =
+    timeout > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          child.kill("SIGTERM");
+          killTimer = setTimeout(() => child.kill("SIGKILL"), options.killGraceMs ?? 5000);
+        }, timeout)
+      : undefined;
+  return new Promise((resolvePromise, reject) => {
+    child.once("error", reject);
+    child.once("close", (status, signal) => {
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+      if (killTimer) clearTimeout(killTimer);
+      if (stdoutLine) process.stdout.write(stdoutLine);
+      if (stderrLine) process.stderr.write(stderrLine);
+      resolvePromise({ status, signal, timedOut, stdout, stderr });
+    });
+  });
+}
+
+async function writeJsonAtomic(path, value) {
+  await mkdir(dirname(path), { recursive: true });
+  const temporary = `${path}.${process.pid}.tmp`;
+  await writeFile(temporary, JSON.stringify(value, null, 2) + "\n");
+  await rename(temporary, path);
+}
+
+async function qualificationFingerprint() {
+  const sources = [
+    "benchmarks/bench-apse-runtime.mjs",
+    "benchmarks/apse-maintenance-controls.mjs",
+    "benchmarks/apse-runtime-benchmark-entry.ts",
+    "benchmarks/qualify-apse-maintenance.mjs",
+    "packages/core/dist/index.js",
+    "packages/core/dist/index.cjs",
+    "packages/storage-memory/dist/index.js",
+    "packages/storage-disk/dist/index.js",
+    "packages/storage-s3/dist/index.js",
+  ];
+  const hash = createHash("sha256");
+  for (const path of sources) {
+    hash.update(path);
+    hash.update(await readFile(path));
+  }
+  return hash.digest("hex");
+}
+
 function key(result, workload) {
   return [
     result.mode,
@@ -130,6 +239,10 @@ export function summarizeCampaign(report) {
       errors.push(
         `missing integrity or logical hash for ${result.backend}/${result.mode}/${result.runIndex}`,
       );
+    if (result.integrity === "passed" && result.buildFingerprint !== report?.metadata?.fingerprint)
+      errors.push(
+        `build fingerprint mismatch for ${result.backend}/${result.mode}/${result.runIndex}`,
+      );
   }
   for (const cell of report?.metadata?.cells ?? [])
     for (let runIndex = 0; runIndex < cell.repetitions; runIndex++)
@@ -152,6 +265,7 @@ export function summarizeCampaign(report) {
         }
   const paired = [];
   const modeComparisons = [];
+  const fixedPolicyComparisons = [];
   for (const result of results) {
     if (result.mode === "apse-compact") continue;
     const baseline = results.find(
@@ -189,6 +303,64 @@ export function summarizeCampaign(report) {
       });
     }
   }
+  const fixedModes = [
+    "cpse-json",
+    "cpse-segmented",
+    "apse-compact",
+    "apse-grouped",
+    "apse-selective",
+  ];
+  for (const result of results) {
+    if (!fixedModes.includes(result.mode) || result.mode === "cpse-json") continue;
+    const baseline = results.find(
+      (candidate) =>
+        candidate.mode === "cpse-json" &&
+        candidate.records === result.records &&
+        candidate.distribution === result.distribution &&
+        candidate.backend === result.backend &&
+        candidate.cacheCondition === result.cacheCondition &&
+        candidate.runIndex === result.runIndex,
+    );
+    if (!baseline) continue;
+    const hashesMatch =
+      result.logicalStateSha256 && result.logicalStateSha256 === baseline.logicalStateSha256;
+    if (!hashesMatch)
+      errors.push(
+        `fixed-policy logical hash mismatch for ${result.backend}/${result.mode}/${result.runIndex}`,
+      );
+    for (const workload of result.workloads ?? []) {
+      const reference = baseline.workloads?.find((item) => item.name === workload.name);
+      if (!reference) continue;
+      fixedPolicyComparisons.push({
+        scenario: {
+          mode: result.mode,
+          records: result.records,
+          distribution: result.distribution,
+          driver: result.backend,
+          cache: result.cacheCondition,
+          workload: workload.name,
+        },
+        runIndex: result.runIndex,
+        logicalStateMatch: hashesMatch,
+        p95DeltaPercent: ((workload.p95Ms - reference.p95Ms) / reference.p95Ms) * 100,
+        cpuDeltaUs: workload.cpuUs - reference.cpuUs,
+        throughputDeltaPercent:
+          ((workload.operationsPerSecond - reference.operationsPerSecond) /
+            reference.operationsPerSecond) *
+          100,
+        readBytesDelta: (workload.readBytes ?? 0) - (reference.readBytes ?? 0),
+        writeBytesDelta: (workload.writeBytes ?? 0) - (reference.writeBytes ?? 0),
+        readRequestsDelta: (workload.reads ?? 0) - (reference.reads ?? 0),
+        writeRequestsDelta: (workload.writes ?? 0) - (reference.writes ?? 0),
+        retainedBytesDelta:
+          (result.persisted?.coreBytes ?? 0) - (baseline.persisted?.coreBytes ?? 0),
+        peakRssDeltaBytes: (workload.peakRssBytes ?? 0) - (reference.peakRssBytes ?? 0),
+        treeNodeDelta:
+          (result.structure?.indexes?.reduce((sum, index) => sum + index.nodeCount, 0) ?? 0) -
+          (baseline.structure?.indexes?.reduce((sum, index) => sum + index.nodeCount, 0) ?? 0),
+      });
+    }
+  }
   for (const { result, workload } of cases.values()) {
     if (result.mode !== "apse-adaptive") continue;
     const base = results.find(
@@ -219,7 +391,14 @@ export function summarizeCampaign(report) {
         decision?.changed === true,
       rewriteMs = result.controller?.maintenanceDurationMs,
       observationMs = result.controller?.observationDurationMs ?? 0,
-      horizonOperations = result.controller?.horizonOperations ?? 1000;
+      horizonOperations = result.controller?.horizonOperations ?? 1000,
+      indexStructureUnchanged =
+        JSON.stringify(result.controller?.initialIndexStructure ?? null) ===
+        JSON.stringify(result.controller?.maintenanceResultIndexStructure ?? null),
+      noOpCorrect =
+        !selectedAction &&
+        result.controller?.initialRecordPolicy === result.controller?.resultingRecordPolicy &&
+        indexStructureUnchanged;
     if (predictedChange && !Number.isFinite(rewriteMs))
       errors.push(`missing measured maintenance cost for ${key(result, workload)}`);
     const measuredNetGain =
@@ -243,7 +422,7 @@ export function summarizeCampaign(report) {
       autoP95Ms: workload.p95Ms,
       maintenanceDurationMs: rewriteMs ?? 0,
       observationDurationMs: observationMs,
-      noOpCorrect: !selectedAction,
+      noOpCorrect,
     });
   }
   const changed = paired.filter((item) => item.predictedChange),
@@ -366,6 +545,23 @@ export function summarizeCampaign(report) {
   const completeMatrix =
     matrixComplete && missingCells.length === 0 && actualCellKeys.size === expectedCells.length;
   if (!completeMatrix) errors.push("qualification matrix is incomplete");
+  const fixedRequiredAxes = {
+    scales: REQUIRED_SCALES,
+    distributions: REQUIRED_DISTRIBUTIONS,
+    cacheConditions: REQUIRED_CACHE_CONDITIONS,
+    drivers: ["memory", "disk", "s3-test-transport"],
+    selectedModes: fixedModes,
+  };
+  const fixedAxesComplete =
+    Object.entries(fixedRequiredAxes).every(([field, required]) => {
+      const actual = new Set(report?.metadata?.[field] ?? []);
+      return required.every((value) => actual.has(value));
+    }) && Number(report?.metadata?.repetitions) >= 5;
+  const fixedPolicyEvidenceComplete =
+    fixedAxesComplete &&
+    fixedModes.every((mode) => report?.metadata?.selectedModes?.includes(mode)) &&
+    fixedPolicyComparisons.length > 0 &&
+    fixedPolicyComparisons.every((item) => item.logicalStateMatch);
   return {
     schemaVersion: 1,
     qualified:
@@ -406,6 +602,15 @@ export function summarizeCampaign(report) {
     },
     paired,
     modeComparisons,
+    fixedPolicyEvidence: {
+      evidenceComplete: fixedPolicyEvidenceComplete,
+      releaseDecisionRequired: true,
+      comparisons: fixedPolicyComparisons,
+      unexplainedSevereLatencyRegressions: fixedPolicyComparisons.filter(
+        (item) => item.p95DeltaPercent >= 50,
+      ),
+      note: "Per-scenario results remain visible; this report does not declare APSE fixed policies stable.",
+    },
     modeComparisonScenarios: [...modeGroups.values()].map(({ scenario, p95DeltaPercent }) => ({
       scenario,
       p95DeltaPercent: interval(p95DeltaPercent),
@@ -431,92 +636,40 @@ if (import.meta.url === new URL(process.argv[1], "file:").href) {
     selectedModes = selectModes(process.env.APSE_CAMPAIGN_MODES),
     repetitions = Number(process.env.APSE_CAMPAIGN_REPETITIONS ?? 5),
     samples = Number(process.env.APSE_CAMPAIGN_SAMPLES ?? 30),
+    timeoutMs = Number(process.env.APSE_CAMPAIGN_CELL_TIMEOUT_MS ?? 900_000),
     cells = buildCells({ scales, distributions, cacheConditions: caches, drivers, repetitions });
-  const runId = randomUUID(),
-    results = [],
-    benchmarkReports = [];
-  for (const cell of cells) {
-    const childArtifact = `${output}.${cell.records}-${cell.distribution}-${cell.driver}-${cell.cacheCondition}.json`,
-      child = spawnSync(process.execPath, ["benchmarks/bench-apse-runtime.mjs", childArtifact], {
-        encoding: "utf8",
-        maxBuffer: 16 * 1024 * 1024,
-        env: {
-          ...process.env,
-          APSE_RUNTIME_RECORDS: String(cell.records),
-          APSE_RUNTIME_REPETITIONS: String(cell.repetitions),
-          APSE_RUNTIME_SAMPLES: String(samples),
-          APSE_RUNTIME_DISTRIBUTION: cell.distribution,
-          APSE_RUNTIME_CACHE: cell.cacheCondition,
-          APSE_RUNTIME_DRIVERS: cell.driver,
-          APSE_RUNTIME_MODES: selectedModes.join(","),
-        },
-      });
-    process.stdout.write(child.stdout ?? "");
-    process.stderr.write(child.stderr ?? "");
-    if (child.status !== 0) {
-      const partial = await readFile(childArtifact, "utf8")
-          .then((value) => JSON.parse(value))
-          .catch(() => undefined),
-        completed = new Set();
-      for (const result of partial?.results ?? []) {
-        result.records = cell.records;
-        completed.add(`${result.runIndex}/${result.mode}`);
-        results.push(result);
-      }
-      benchmarkReports.push({
-        ...cell,
-        artifact: childArtifact,
-        failed: true,
-        exitCode: child.status,
-        error: child.error?.message,
-        stderr: child.stderr,
-        completedModes: [...completed],
-        ...(partial?.fingerprints ? { fingerprints: partial.fingerprints } : {}),
-      });
-      for (let runIndex = 0; runIndex < repetitions; runIndex++)
-        for (const mode of selectedModes)
-          if (!completed.has(`${runIndex}/${mode}`))
-            results.push({
-              ...cell,
-              backend: cell.driver,
-              mode,
-              runIndex,
-              failed: true,
-              integrity: "failed",
-              workloads: [],
-            });
-      continue;
-    }
-    const childReport = JSON.parse(await readFile(childArtifact, "utf8"));
-    benchmarkReports.push({
-      ...cell,
-      artifact: `${output}.${cell.records}-${cell.distribution}-${cell.driver}-${cell.cacheCondition}.json`,
-      runtime: childReport.runtime,
-      platform: childReport.platform,
-      hostOS: childReport.hostOS,
-      cpu: childReport.cpu,
-      sourceCommit: childReport.sourceCommit,
-      workingTreeDirty: childReport.workingTreeDirty,
-      fingerprints: childReport.fingerprints,
-    });
-    for (const result of childReport.results) result.records = cell.records;
-    results.push(...childReport.results);
-  }
-  const fingerprint = await import("node:crypto").then(async ({ createHash }) =>
-    createHash("sha256")
-      .update(await readFile("packages/core/dist/index.js"))
-      .digest("hex"),
-  );
-  const report = {
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000)
+    throw new Error("APSE_CAMPAIGN_CELL_TIMEOUT_MS must be at least 1000");
+  const fingerprint = await qualificationFingerprint(),
+    commit = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim(),
+    resumeKey = createHash("sha256")
+      .update(
+        JSON.stringify({
+          fingerprint,
+          commit,
+          runtime: process.version,
+          platform: `${process.platform}/${process.arch}`,
+          scales,
+          distributions,
+          caches,
+          drivers,
+          selectedModes,
+          repetitions,
+          samples,
+        }),
+      )
+      .digest("hex");
+  let report = {
     metadata: {
-      schemaVersion: 1,
-      runId,
+      schemaVersion: 2,
+      runId: randomUUID(),
       recordedAt: new Date().toISOString(),
-      commit: spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim(),
+      commit,
       runtime: process.version,
       platform: `${process.platform}/${process.arch}`,
       fingerprint,
-      benchmarkReports,
+      resumeKey,
+      benchmarkReports: [],
       repetitions,
       samplesPerWorkload: samples,
       scales,
@@ -527,21 +680,156 @@ if (import.meta.url === new URL(process.argv[1], "file:").href) {
       objective: "latency",
       amortizationHorizonOperations: 1000,
       modeOrder: "rotated deterministically by run index",
+      cellTimeoutMs: timeoutMs,
       evidenceClass: drivers.includes("s3-test-transport")
         ? "includes S3 SDK fixture; not live AWS"
         : "local driver only",
       cells,
     },
-    results,
+    results: [],
   };
-  await mkdir(dirname(output), { recursive: true });
-  await writeFile(output, JSON.stringify(report, null, 2) + "\n");
+  try {
+    const previous = JSON.parse(await readFile(output, "utf8"));
+    if (previous.metadata?.resumeKey !== resumeKey)
+      throw new Error(
+        `Existing campaign artifact has a different fingerprint/configuration: ${output}`,
+      );
+    report = previous;
+    console.log(`Resuming compatible campaign ${report.metadata.runId} from ${output}`);
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+  const persist = () => writeJsonAtomic(output, report);
+  await persist();
+  for (const cell of cells) {
+    const cellId = [cell.records, cell.distribution, cell.driver, cell.cacheCondition].join("-");
+    let cellReport = report.metadata.benchmarkReports.find((item) => item.id === cellId);
+    if (!cellReport) {
+      cellReport = { id: cellId, ...cell, status: "pending", completedModes: [], failures: [] };
+      report.metadata.benchmarkReports.push(cellReport);
+    }
+    cellReport.status = "running";
+    await persist();
+    for (let runIndex = 0; runIndex < repetitions; runIndex++) {
+      const runModes = [...selectedModes];
+      if (runModes.length > 1) {
+        const offset = (runIndex * 7 + Number(cell.records % runModes.length)) % runModes.length;
+        runModes.push(...runModes.splice(0, offset));
+      }
+      for (const mode of runModes) {
+        const expected = {
+          records: cell.records,
+          distribution: cell.distribution,
+          backend: cell.driver,
+          cacheCondition: cell.cacheCondition,
+          runIndex,
+          mode,
+        };
+        const existing = report.results.find(
+          (item) => campaignResultKey(item) === campaignResultKey(expected),
+        );
+        if (
+          campaignResultIsComplete(existing, {
+            modes: selectedModes,
+            workloads: REQUIRED_WORKLOADS,
+            samples,
+            fingerprint,
+          })
+        )
+          continue;
+        const artifact = `${output}.raw/${cellId}/${runIndex}-${mode}.json`,
+          event = {
+            cell: cellId,
+            runIndex,
+            mode,
+            stage: "starting",
+            updatedAt: new Date().toISOString(),
+          };
+        cellReport.active = event;
+        await persist();
+        let progressWrite = Promise.resolve();
+        const child = await runBenchmarkChild(
+          process.execPath,
+          ["benchmarks/bench-apse-runtime.mjs", artifact],
+          {
+            cwd: process.cwd(),
+            timeoutMs,
+            env: {
+              ...process.env,
+              APSE_RUNTIME_ISOLATED_CHILD: "1",
+              APSE_RUNTIME_RECORDS: String(cell.records),
+              APSE_RUNTIME_REPETITIONS: "1",
+              APSE_RUNTIME_RUN_INDEX: String(runIndex),
+              APSE_RUNTIME_SAMPLES: String(samples),
+              APSE_RUNTIME_DISTRIBUTION: cell.distribution,
+              APSE_RUNTIME_CACHE: cell.cacheCondition,
+              APSE_RUNTIME_DRIVERS: cell.driver,
+              APSE_RUNTIME_MODES: mode,
+              APSE_RUNTIME_PROGRESS: "1",
+            },
+            onProgress(progress) {
+              Object.assign(event, progress, { updatedAt: new Date().toISOString() });
+              progressWrite = progressWrite.then(persist);
+            },
+          },
+        );
+        await progressWrite;
+        const childReport = await readFile(artifact, "utf8")
+            .then((value) => JSON.parse(value))
+            .catch(() => undefined),
+          measured = childReport?.results?.[0],
+          succeeded = child.status === 0 && !child.timedOut && measured?.integrity === "passed";
+        const result = measured ?? { ...expected, workloads: [] };
+        Object.assign(result, expected, {
+          buildFingerprint: fingerprint,
+          runFingerprint: childReport?.fingerprints,
+          artifact,
+          ...(succeeded
+            ? { failed: false }
+            : {
+                failed: true,
+                integrity: measured?.integrity ?? "failed",
+                failure: child.timedOut
+                  ? `cell timeout after ${timeoutMs}ms at ${event.stage}`
+                  : `benchmark child exited ${child.status ?? child.signal} at ${event.stage}`,
+                stderrTail: child.stderr.slice(-4000),
+              }),
+        });
+        report.results = report.results.filter(
+          (item) => campaignResultKey(item) !== campaignResultKey(result),
+        );
+        report.results.push(result);
+        cellReport.active = undefined;
+        if (succeeded) {
+          cellReport.completedModes.push(`${runIndex}/${mode}`);
+          cellReport.completedModes = [...new Set(cellReport.completedModes)];
+          cellReport.failures = cellReport.failures.filter(
+            (failure) => failure.runIndex !== runIndex || failure.mode !== mode,
+          );
+        } else {
+          cellReport.failures = cellReport.failures.filter(
+            (failure) => failure.runIndex !== runIndex || failure.mode !== mode,
+          );
+          cellReport.failures.push({
+            runIndex,
+            mode,
+            timedOut: child.timedOut,
+            status: child.status,
+            phase: event.stage,
+            artifact,
+          });
+        }
+        await persist();
+      }
+    }
+    cellReport.status = cellReport.failures.length ? "incomplete" : "complete";
+    cellReport.artifact = `${output}.raw/${cellId}`;
+    await persist();
+  }
   const summary = summarizeCampaign(report);
-  await writeFile(
-    output.replace(/\.json$/, ".summary.json"),
-    JSON.stringify(summary, null, 2) + "\n",
-  );
+  await writeJsonAtomic(output, report);
+  await writeJsonAtomic(output.replace(/\.json$/, ".summary.json"), summary);
   console.log(
-    `Wrote ${results.length} independent results to ${output}; qualified=${summary.qualified}`,
+    `Wrote ${report.results.length} mode runs to ${output}; qualified=${summary.qualified}; open errors=${summary.errors.length}`,
   );
 }
