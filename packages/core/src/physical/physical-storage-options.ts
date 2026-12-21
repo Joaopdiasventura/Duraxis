@@ -19,6 +19,8 @@ export interface AdaptivePhysicalMaintenanceOptions {
   /** Accounted batch working set; must be at least four times maxBatchBytes. */
   readonly maxWorkingBytes?: number;
   readonly horizonOperations?: number;
+  /** Predicted future reads per record for APSE record-layout amortization. 0 disables automatic record rewrites. */
+  readonly expectedRecordReadsPerRecord?: number;
   readonly horizonMonths?: number;
 }
 

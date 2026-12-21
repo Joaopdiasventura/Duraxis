@@ -880,10 +880,14 @@ class DuraxisDatabase {
     readonly reason: string;
     readonly confidence: number;
     readonly expectedBenefit: number;
+    readonly observedWrites: number;
+    readonly observedWriteBytes: number;
+    readonly observedCodecMs: number;
     readonly candidates: readonly {
       readonly policy: "compact" | "grouped" | "selective";
       readonly estimatedReadCost: number;
       readonly estimatedRewriteCost: number;
+      readonly estimatedCodecMs: number;
     }[];
   }>;
   reorganizePhysicalIndex(options: {
@@ -3111,6 +3115,8 @@ export interface ScanOptions {
   readonly lt?: Uint8Array;
   readonly lte?: Uint8Array;
   readonly limit?: number;
+  /** @internal Maximum distinct pages inspected by a scan. */
+  readonly maxNodes?: number;
   readonly direction?: "ASC" | "DESC";
   readonly signal?: AbortSignal;
   readonly metrics?: ScanMetrics;

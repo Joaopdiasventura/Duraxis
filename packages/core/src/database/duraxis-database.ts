@@ -169,6 +169,7 @@ interface ResolvedPhysicalMaintenanceOptions {
   readonly maxBatchBytes: number;
   readonly maxWorkingBytes: number;
   readonly horizonOperations: number;
+  readonly expectedRecordReadsPerRecord: number;
   readonly horizonMonths: number;
 }
 
@@ -186,6 +187,7 @@ function resolvePhysicalMaintenanceOptions(
     maxBatchBytes: input.maxBatchBytes ?? 4 * 1024 * 1024,
     maxWorkingBytes: input.maxWorkingBytes ?? 16 * 1024 * 1024,
     horizonOperations: input.horizonOperations ?? 100_000,
+    expectedRecordReadsPerRecord: input.expectedRecordReadsPerRecord ?? 0,
     horizonMonths: input.horizonMonths ?? 1,
   };
   if (
@@ -207,6 +209,8 @@ function resolvePhysicalMaintenanceOptions(
     value.maxWorkingBytes < value.maxBatchBytes * 4 ||
     !Number.isSafeInteger(value.horizonOperations) ||
     value.horizonOperations < 32 ||
+    !Number.isSafeInteger(value.expectedRecordReadsPerRecord) ||
+    value.expectedRecordReadsPerRecord < 0 ||
     !Number.isFinite(value.horizonMonths) ||
     value.horizonMonths < 0
   )
@@ -616,6 +620,13 @@ export class DuraxisDatabase {
             committed.writes,
             committed.changedCollections,
           );
+        if (committed)
+          for (const observation of tx.committedPhysicalWriteObservations())
+            this.keys.physical.records.observeWrite?.(
+              observation.collection,
+              observation.bytes,
+              observation.codecMs,
+            );
         if (committed)
           for (const collection of committed.changedCollections)
             this.requestPhysicalMaintenance(collection);
@@ -2341,10 +2352,14 @@ export class DuraxisDatabase {
     readonly reason: string;
     readonly confidence: number;
     readonly expectedBenefit: number;
+    readonly observedWrites: number;
+    readonly observedWriteBytes: number;
+    readonly observedCodecMs: number;
     readonly candidates: readonly {
       readonly policy: "compact" | "grouped" | "selective";
       readonly estimatedReadCost: number;
       readonly estimatedRewriteCost: number;
+      readonly estimatedCodecMs: number;
     }[];
   }> {
     const records = this.keys.physical.records,
@@ -2424,11 +2439,16 @@ export class DuraxisDatabase {
                 "Conservative layout: insufficient physical workload evidence; supply an explicit policy or field forecast",
               confidence: observed?.confidence ?? 0,
               expectedBenefit: 0,
+              observedWrites: observed?.writes ?? 0,
+              observedWriteBytes: observed?.writeBytes ?? 0,
+              observedCodecMs: observed?.codecMs ?? 0,
               candidates: [],
             };
           const groups = observed?.groups ?? [{ fields, weight: 1 }];
           const anticipatedWrites =
             observed && observed.writes > 0 ? observed.writes / Math.max(1, observed.samples) : 0;
+          const observedCodecMsPerWrite =
+            observed && observed.writes > 0 ? observed.codecMs / observed.writes : undefined;
           const primary = new PrimaryIndex(tx[TRANSACTION_COMMIT_STORAGE](), this.keys);
           let bytes = 0,
             bounded = false,
@@ -2436,7 +2456,7 @@ export class DuraxisDatabase {
             maintenance = 0;
           const candidates = (
             options.policy ? [options.policy] : (["compact", "grouped", "selective"] as const)
-          ).map((policy) => ({ policy, score: 0, maintenance: 0 }));
+          ).map((policy) => ({ policy, score: 0, maintenance: 0, codecMs: 0 }));
           const optimizer = this.queryPlanning.options;
           if (
             optimizer.objective === "monetary-cost" &&
@@ -2462,6 +2482,9 @@ export class DuraxisDatabase {
                   (size / 1e9) * optimizer.storageProfile.transferPricePerGbUsd!) /
                 optimizer.storageProfile.monetaryUnitUsd!
               : cost({ requests: 1, bytes: size, decodedBytes: size });
+          const codecCost = (size: number, measuredMs?: number) =>
+            (measuredMs !== undefined && measuredMs > 0 ? measuredMs : size / 64) *
+            optimizer.storageProfile.cpuUnitCost;
           const retention = (size: number) =>
             optimizer.objective === "monetary-cost"
               ? ((size / 1e9) *
@@ -2505,12 +2528,14 @@ export class DuraxisDatabase {
             );
             currentScore += retention(original.length);
             currentScore += anticipatedWrites * writeCost(original.length);
+            currentScore += anticipatedWrites * codecCost(original.length, observedCodecMsPerWrite);
             maintenance += cost({
               requests: 1,
               bytes: original.length,
               decodedBytes: records.logicalBytes(original),
             });
             for (const candidate of candidates) {
+              const codecStarted = performance.now();
               const prepared = await records.prepareDocument!(
                 row.document,
                 schema,
@@ -2520,6 +2545,7 @@ export class DuraxisDatabase {
                 options.signal,
                 candidate.policy,
               );
+              const codecMs = performance.now() - codecStarted;
               if (prepared.length > byteLimit)
                 throw new ResourceExhaustedError("reorganizationBytes", byteLimit);
               candidate.score += groups.reduce(
@@ -2529,7 +2555,10 @@ export class DuraxisDatabase {
               );
               candidate.score += retention(prepared.length);
               candidate.score += anticipatedWrites * writeCost(prepared.length);
-              candidate.maintenance += writeCost(prepared.length);
+              candidate.score += anticipatedWrites * codecCost(prepared.length, codecMs);
+              candidate.maintenance +=
+                writeCost(prepared.length) + codecCost(prepared.length, codecMs);
+              candidate.codecMs += codecMs;
             }
           }
           candidates.sort((a, b) => a.score - b.score || a.policy.localeCompare(b.policy));
@@ -2539,6 +2568,7 @@ export class DuraxisDatabase {
             policy: candidate.policy,
             estimatedReadCost: candidate.score,
             estimatedRewriteCost: candidate.maintenance,
+            estimatedCodecMs: candidate.codecMs,
           }));
           const decision = {
             currentPolicy: activePolicy,
@@ -2649,64 +2679,137 @@ export class DuraxisDatabase {
             this.keys.physical.indexes.forIndex?.(options.index) ?? this.keys.physical.indexes;
           const pinned = indexes.forRoot?.(root) ?? indexes;
           const current = pinned.resolvePagePolicy(),
-            nodes = new BPlusTreeNodeStore(tx[TRANSACTION_COMMIT_STORAGE](), this.keys);
-          const validation = await new BPlusTreeValidator(
-            nodes,
-            undefined,
-            undefined,
-            pinned,
-          ).validate(root, { signal: options.signal }, tx.resources);
-          if (!validation.valid)
-            throw new Error("Physical index must pass integrity validation before reorganization");
-          if (validation.entryCount > maxEntries)
+            maxNodes = maxEntries * 2 + 129;
+          if (maxWorkingBytes < pinned.pages.maxBytes * 3)
             return {
               changed: false,
-              reason: "Deferred: index exceeds the configured bounded maintenance batch",
-              entries: validation.entryCount,
+              reason: "Deferred: working-memory limit is below one bounded page inspection",
+              entries: 0,
             };
-          const tree = new BPlusTree(nodes, undefined, pinned);
-          let samples = 0,
-            bytes = 0;
-          for await (const entry of tree.scan(root, { limit: 64, signal: options.signal })) {
-            samples++;
-            bytes += entry.key.length + entry.value.length;
+
+          const inspection = tx.resources.child({ workingBytes: maxWorkingBytes });
+          let entryCount = 0,
+            bytes = 0,
+            sampleCount = 0,
+            sampleBytes = 0;
+          try {
+            const scanNodes = new BPlusTreeNodeCache(
+              new BPlusTreeNodeStore(tx[TRANSACTION_COMMIT_STORAGE](), this.keys),
+              256,
+              maxWorkingBytes,
+              inspection,
+              pinned,
+            );
+            try {
+              const tree = new BPlusTree(scanNodes, undefined, pinned);
+              for await (const entry of tree.scan(root, {
+                signal: options.signal,
+                limit: maxEntries + 1,
+                maxNodes,
+              })) {
+                entryCount++;
+                bytes += entry.key.byteLength + entry.value.byteLength;
+                if (sampleCount < 64) {
+                  sampleCount++;
+                  sampleBytes += entry.key.byteLength + entry.value.byteLength;
+                }
+                if (entryCount > maxEntries)
+                  return {
+                    changed: false,
+                    reason: "Deferred: index exceeds the configured bounded maintenance batch",
+                    entries: entryCount,
+                  };
+                if (bytes > maxBytes)
+                  return {
+                    changed: false,
+                    reason: "Deferred: index exceeds the configured input-byte budget",
+                    entries: entryCount,
+                  };
+              }
+            } catch (error) {
+              if (error instanceof ResourceExhaustedError && error.resource === "scanNodes")
+                return {
+                  changed: false,
+                  reason: "Deferred: index inspection reached its bounded page budget",
+                  entries: entryCount,
+                };
+              throw error;
+            } finally {
+              scanNodes.dispose();
+            }
+
+            let validation;
+            try {
+              validation = await new BPlusTreeValidator(
+                new BPlusTreeNodeStore(tx[TRANSACTION_COMMIT_STORAGE](), this.keys),
+                undefined,
+                undefined,
+                pinned,
+              ).validate(
+                root,
+                {
+                  signal: options.signal,
+                  maxReferences: maxNodes,
+                  maxReads: maxNodes,
+                  maxReadBytes: Math.min(Number.MAX_SAFE_INTEGER, maxWorkingBytes * 16),
+                  maxWorkingBytes,
+                },
+                inspection,
+              );
+            } catch (error) {
+              if (error instanceof ResourceExhaustedError)
+                return {
+                  changed: false,
+                  reason: "Deferred: index validation reached its configured resource budget",
+                  entries: entryCount,
+                };
+              throw error;
+            }
+            if (!validation.valid)
+              throw new Error(
+                "Physical index must pass integrity validation before reorganization",
+              );
+            if (validation.entryCount !== entryCount)
+              throw new Error("Physical index changed while preparing reorganization");
+            const entryBytes = sampleCount ? sampleBytes / sampleCount : 128;
+            const candidatePolicies =
+              options.targetPageBytes === undefined
+                ? (indexes.candidatePolicies?.() ?? [])
+                : [
+                    {
+                      ...current,
+                      leafBytes: options.targetPageBytes,
+                      internalBytes: options.targetPageBytes,
+                    },
+                  ];
+            const decision = indexes.planReorganization?.(root, candidatePolicies, {
+              entries: entryCount,
+              entryBytes,
+              maintenanceBytes: Math.ceil(entryCount * entryBytes * 2),
+              elapsedMs:
+                Date.now() - (snapshot.manifest.physicalMaintenance?.get(options.index) ?? 0),
+              maxBytes,
+              horizon,
+              horizonMonths: options.horizonMonths ?? 1,
+            });
+            if (!decision?.approved)
+              return {
+                changed: false,
+                reason: decision?.reason ?? "No qualified physical policy decision",
+                entries: entryCount,
+              };
+            tx[PHYSICAL_REORGANIZATION]({
+              index: options.index,
+              policy: decision.policy,
+              maxEntries,
+              maxBytes,
+              maxWorkingBytes,
+              at: Date.now(),
+            });
+            return { changed: true, reason: decision.reason, entries: entryCount };
+          } finally {
+            inspection.close();
           }
-          const entryBytes = samples ? bytes / samples : 128;
-          const candidatePolicies =
-            options.targetPageBytes === undefined
-              ? (indexes.candidatePolicies?.() ?? [])
-              : [
-                  {
-                    ...current,
-                    leafBytes: options.targetPageBytes,
-                    internalBytes: options.targetPageBytes,
-                  },
-                ];
-          const decision = indexes.planReorganization?.(root, candidatePolicies, {
-            entries: validation.entryCount,
-            entryBytes,
-            maintenanceBytes: Math.ceil(validation.entryCount * entryBytes * 2),
-            elapsedMs:
-              Date.now() - (snapshot.manifest.physicalMaintenance?.get(options.index) ?? 0),
-            maxBytes,
-            horizon,
-            horizonMonths: options.horizonMonths ?? 1,
-          });
-          if (!decision?.approved)
-            return {
-              changed: false,
-              reason: decision?.reason ?? "No qualified physical policy decision",
-              entries: validation.entryCount,
-            };
-          tx[PHYSICAL_REORGANIZATION]({
-            index: options.index,
-            policy: decision.policy,
-            maxEntries,
-            maxBytes,
-            maxWorkingBytes,
-            at: Date.now(),
-          });
-          return { changed: true, reason: decision.reason, entries: validation.entryCount };
         } finally {
           context.close();
         }
@@ -3025,11 +3128,17 @@ export class DuraxisDatabase {
     if (physicalTask === undefined && collection !== undefined)
       this.statisticsQueue.delete(collection);
 
+    const physicalController = physicalTask === undefined ? undefined : new AbortController();
+    if (physicalTask !== undefined && physicalController) {
+      this.physicalMaintenanceActive = physicalController;
+      this.physicalMaintenanceState.state = "running";
+      this.physicalMaintenanceState.activeTask = physicalTask;
+    }
+
     this.maintenanceTask = (async (): Promise<void> => {
       const started = performance.now();
-      let physicalController: AbortController | undefined;
       try {
-        await new Promise<void>((resolve) => setImmediate(resolve));
+        await this.yieldMaintenanceTurn();
 
         if (this.closed) return;
 
@@ -3041,11 +3150,9 @@ export class DuraxisDatabase {
 
         try {
           if (physicalTask !== undefined) {
-            physicalController = new AbortController();
-            this.physicalMaintenanceActive = physicalController;
-            this.physicalMaintenanceState.state = "running";
-            this.physicalMaintenanceState.activeTask = physicalTask;
-            await this.runPhysicalMaintenanceTask(physicalTask, physicalController.signal);
+            physicalController!.signal.throwIfAborted();
+            if (this.physicalMaintenancePaused) return;
+            await this.runPhysicalMaintenanceTask(physicalTask, physicalController!.signal);
             if (physicalTask !== "indexes") {
               this.physicalMaintenanceLastBatchAt = Date.now();
               this.physicalMaintenanceState.lastBatchAt = this.physicalMaintenanceLastBatchAt;
@@ -3130,6 +3237,10 @@ export class DuraxisDatabase {
     })();
   }
 
+  private yieldMaintenanceTurn(): Promise<void> {
+    return new Promise<void>((resolve) => setImmediate(resolve));
+  }
+
   private async runPhysicalMaintenanceTask(task: string, signal: AbortSignal): Promise<void> {
     const config = this.automaticPhysicalMaintenance;
     if (!config) return;
@@ -3150,9 +3261,18 @@ export class DuraxisDatabase {
 
     if (task.startsWith("record:")) {
       const collection = task.slice("record:".length);
+      if (config.expectedRecordReadsPerRecord < 32) {
+        this.physicalMaintenanceState.lastDecision = {
+          task,
+          state: "deferred",
+          reason: "No per-record read forecast is configured",
+          expectedRecordReadsPerRecord: 0,
+        };
+        return;
+      }
       const result = await this.reorganizePhysicalRecords(collection, {
         authorize: true,
-        expectedReads: config.horizonOperations,
+        expectedReads: config.expectedRecordReadsPerRecord,
         horizonMonths: config.horizonMonths,
         maxRecords: config.maxBatchRecords,
         maxBytes: config.maxBatchBytes,

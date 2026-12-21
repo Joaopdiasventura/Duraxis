@@ -55,8 +55,16 @@ The 64-row page candidate sweep and later direct-byte page microbenchmarks show 
 - Automatic physical maintenance is opt-in and experimental. It changes only APSE
   page and record-layout policies under the selected codec; it never changes the
   engine or codec. Its bounded controller is process-local, and whole-root index
-  rewrites above `maxBatchEntries` are deferred. See [APSE operations](operations.md#opt-in-automatic-maintenance)
-  for defaults, status and lifecycle controls.
+  rewrites above `maxBatchEntries` are deferred before full validation. Index
+  inspection, validation and rebuilding share the configured working-memory
+  budget. Automatic record rewrites require the explicit per-record
+  `expectedRecordReadsPerRecord` forecast; the general `horizonOperations` value
+  is not used as a record-read count. See [APSE operations](operations.md#opt-in-automatic-maintenance)
+  for defaults, units, status and lifecycle controls.
+- Record cost decisions use observed committed write frequency and measured codec
+  time when available. When measured codec time is absent or zero, the estimate
+  falls back to encoded bytes divided by 64 times the configured CPU unit cost.
+  Aborted transactions are not included in committed write observations.
 - The controller applies temporal decay, an improvement threshold and maintenance
   cooldowns, but it does not yet perform a post-change empirical contradiction
   check or automatically quarantine a policy whose measured outcome misses its

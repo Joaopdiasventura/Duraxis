@@ -12,6 +12,7 @@ import type { PendingWrite } from "../transactions/transaction.js";
 import { randomUUID, createHash } from "node:crypto";
 import { BPlusTree } from "../indexes/bptree/bptree.js";
 import { BPlusTreeNodeStore } from "../indexes/bptree/bptree-node-store.js";
+import { BPlusTreeNodeCache } from "../indexes/bptree/bptree-node-cache.js";
 import { BPlusTreeValidator } from "../indexes/bptree/bptree-validator.js";
 import { RecordLockManager } from "../concurrency/record-lock-manager.js";
 import { parseRecordKey } from "../catalog/collection-schema-model.js";
@@ -416,7 +417,16 @@ export class CommitCoordinator {
           },
         });
 
-        const nodes = new BPlusTreeNodeStore(boundedStorage, this.keys),
+        const maxWorkingBytes =
+            request.maxWorkingBytes ?? transaction.limits.maxTransactionWorkingBytes,
+          inspection = transaction.resources.child({ workingBytes: maxWorkingBytes }),
+          nodes = new BPlusTreeNodeCache(
+            new BPlusTreeNodeStore(boundedStorage, this.keys),
+            256,
+            maxWorkingBytes,
+            inspection,
+            this.keys.physical.indexes,
+          ),
           input = new BPlusTree(nodes, undefined, this.keys.physical.indexes),
           output = new BPlusTree(nodes, undefined, indexes);
 
@@ -441,12 +451,14 @@ export class CommitCoordinator {
 
         let batch: import("../indexes/bptree/bptree-node.js").BatchOperation[] = [];
 
-        const reservation = transaction.resources.reserve({});
-        const maxWorkingBytes =
-          request.maxWorkingBytes ?? transaction.limits.maxTransactionWorkingBytes;
+        const reservation = inspection.reserve({});
 
         try {
-          for await (const entry of input.scan(source, { signal: transaction.signal })) {
+          const maxNodes = request.maxEntries * 2 + 129;
+          for await (const entry of input.scan(source, {
+            signal: transaction.signal,
+            maxNodes,
+          })) {
             bytes += entry.key.length + entry.value.length;
 
             if (++entries > request.maxEntries || bytes > request.maxBytes)
@@ -473,23 +485,37 @@ export class CommitCoordinator {
 
           if (batch.length) root = await output.batch(root, batch);
 
+          reservation.resize({});
+          nodes.clear();
           const validation = await new BPlusTreeValidator(
-            nodes,
+            new BPlusTreeNodeStore(boundedStorage, this.keys),
             undefined,
             undefined,
             indexes,
-          ).validate(root, { signal: transaction.signal }, transaction.resources);
+          ).validate(
+            root,
+            {
+              signal: transaction.signal,
+              maxReferences: maxNodes,
+              maxReads: maxNodes,
+              maxReadBytes: Math.min(Number.MAX_SAFE_INTEGER, maxWorkingBytes * 16),
+              maxWorkingBytes,
+            },
+            inspection,
+          );
 
           if (!validation.valid || validation.entryCount !== entries)
             throw new Error("Reorganized index failed physical validation");
 
-          for await (const entry of output.scan(root, { signal: transaction.signal }))
+          for await (const entry of output.scan(root, { signal: transaction.signal, maxNodes }))
             hash(actual, entry.key, entry.value);
 
           if (expected.digest("hex") !== actual.digest("hex"))
             throw new Error("Reorganized index contents differ");
         } finally {
           reservation.release();
+          nodes.dispose();
+          inspection.close();
         }
 
         if (request.index === "primary") primaryRoot = root;

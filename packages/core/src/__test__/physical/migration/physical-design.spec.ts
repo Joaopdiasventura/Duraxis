@@ -1,7 +1,11 @@
 import { expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
+import { StorageError } from "@duraxis/storage";
 import { DuraxisDatabase } from "../../../database/duraxis-database.js";
-import { choosePhysicalDesign } from "../../../physical/strategies/adaptive/physical-design-optimizer.js";
+import {
+  choosePhysicalDesign,
+  estimatePhysicalCodecCpuCost,
+} from "../../../physical/strategies/adaptive/physical-design-optimizer.js";
 import { STORAGE_COST_PROFILES } from "../../../query/planner/optimizer-options.js";
 import { createAdaptiveMetadata } from "../../../physical/strategies/adaptive/metadata.js";
 import { BinaryCodec } from "../../../physical/codecs/binary/binary-codec.js";
@@ -11,6 +15,11 @@ import { RecordWorkloads } from "../../../physical/strategies/adaptive/record-wo
 import { databaseScope, resourceLimits } from "../../../resources/resource-manager.js";
 
 it("ranks physical policies deterministically, handles evidence and pricing, and separates objectives", () => {
+  expect(estimatePhysicalCodecCpuCost(10, 640, 2)).toBe(20);
+  expect(estimatePhysicalCodecCpuCost(undefined, 640, 2)).toBe(20);
+  expect(estimatePhysicalCodecCpuCost(20, 640, 2)).toBeGreaterThan(
+    estimatePhysicalCodecCpuCost(undefined, 640, 2),
+  );
   const policies = [4096, 65536].map((size) => ({ maxKeys: 4096, maxNodeBytes: size }));
   const workload = {
     samples: 128,
@@ -399,6 +408,7 @@ it("runs opt-in physical maintenance in a bounded background batch and leaves ma
           maxBatchBytes: 1024 * 1024,
           maxWorkingBytes: 4 * 1024 * 1024,
           horizonOperations: 1000,
+          expectedRecordReadsPerRecord: 1000,
         },
       },
     });
@@ -437,7 +447,11 @@ it("runs opt-in physical maintenance in a bounded background batch and leaves ma
       policy: "selective",
       currentPolicy: "compact",
     });
-    expect((status.lastDecision as { candidates: unknown[] }).candidates.length).toBe(3);
+    expect(
+      (status.lastDecision as { candidates: { estimatedCodecMs: number }[] }).candidates.every(
+        (candidate) => candidate.estimatedCodecMs > 0,
+      ),
+    ).toBe(true);
     expect((await db.getDocument("wide", 0))?.small).toBe(0);
     await db.verifyIntegrity();
     db.pausePhysicalMaintenance();
@@ -456,5 +470,321 @@ it("runs opt-in physical maintenance in a bounded background batch and leaves ma
     expect(manual.getPhysicalMaintenanceStatus().state).toBe("disabled");
   } finally {
     await manual.close();
+  }
+});
+
+it.each(["pause", "cancel", "shutdown"] as const)(
+  "prevents an automatic rewrite when %s wins the scheduling gap",
+  async (action) => {
+    const db = new DuraxisDatabase({
+      storage: new MemoryStorageDriver(),
+      physicalStorage: {
+        strategy: "adaptive",
+        maintenance: { mode: "automatic", expectedRecordReadsPerRecord: 1000 },
+      },
+    });
+    let release!: () => void, scheduled!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve)),
+      reached = new Promise<void>((resolve) => (scheduled = resolve)),
+      internals = db as unknown as {
+        physicalMaintenanceQueue: Set<string>;
+        maintenanceTask?: Promise<void>;
+        yieldMaintenanceTurn(): Promise<void>;
+      },
+      reorganization = vi.spyOn(db, "reorganizePhysicalRecords");
+    vi.spyOn(internals, "yieldMaintenanceTurn").mockImplementation(async () => {
+      scheduled();
+      await gate;
+    });
+    internals.physicalMaintenanceQueue.add("record:items");
+    (internals as unknown as { pumpStatistics(): void }).pumpStatistics();
+    await reached;
+
+    let closing: Promise<void> | undefined;
+    if (action === "pause") db.pausePhysicalMaintenance();
+    else if (action === "cancel") db.cancelPhysicalMaintenance();
+    else closing = db.close();
+    release();
+    await internals.maintenanceTask;
+    if (closing) await closing;
+
+    expect(reorganization).not.toHaveBeenCalled();
+    if (action === "pause") {
+      expect(db.getPhysicalMaintenanceStatus()).toMatchObject({ state: "paused", queuedTasks: 1 });
+      db.cancelPhysicalMaintenance();
+    } else if (action === "cancel")
+      expect(db.getPhysicalMaintenanceStatus()).toMatchObject({ state: "idle", queuedTasks: 0 });
+    else expect(db.getPhysicalMaintenanceStatus().queuedTasks).toBe(0);
+    if (action !== "shutdown") await db.close();
+  },
+);
+
+it("cancels active automatic work and leaves the committed record intact", async () => {
+  const db = new DuraxisDatabase({
+      storage: new MemoryStorageDriver(),
+      physicalStorage: {
+        strategy: "adaptive",
+        maintenance: { mode: "automatic", expectedRecordReadsPerRecord: 1000 },
+      },
+    }),
+    internals = db as unknown as {
+      physicalMaintenanceQueue: Set<string>;
+      maintenanceTask?: Promise<void>;
+      runPhysicalMaintenanceTask(task: string, signal: AbortSignal): Promise<void>;
+      yieldMaintenanceTurn(): Promise<void>;
+      pumpStatistics(): void;
+    };
+  let entered!: () => void, release!: () => void;
+  const started = new Promise<void>((resolve) => (entered = resolve)),
+    gate = new Promise<void>((resolve) => (release = resolve)),
+    reorganization = vi.spyOn(db, "reorganizePhysicalRecords");
+  try {
+    await db.defineCollection({
+      name: "items",
+      fields: { id: { type: "number", primary: true }, value: { type: "number" } },
+      indexes: [],
+    });
+    await db.transaction((tx) => tx.insertDocument("items", { id: 1, value: 10 }));
+    vi.spyOn(internals, "yieldMaintenanceTurn").mockResolvedValue();
+    vi.spyOn(internals, "runPhysicalMaintenanceTask").mockImplementation(async (_task, signal) => {
+      entered();
+      await gate;
+      signal.throwIfAborted();
+      await db.reorganizePhysicalRecords("items", { authorize: true, expectedReads: 1000 });
+    });
+    internals.physicalMaintenanceQueue.add("record:items");
+    internals.pumpStatistics();
+    await started;
+    db.cancelPhysicalMaintenance();
+    release();
+    await internals.maintenanceTask;
+    expect(reorganization).not.toHaveBeenCalled();
+    expect(await db.getDocument("items", 1)).toEqual({ value: 10 });
+    await db.verifyIntegrity();
+  } finally {
+    await db.close();
+  }
+});
+
+it("reports an automatic storage failure without damaging the published records", async () => {
+  const db = new DuraxisDatabase({
+      storage: new MemoryStorageDriver(),
+      physicalStorage: {
+        strategy: "adaptive",
+        maintenance: { mode: "automatic", expectedRecordReadsPerRecord: 1000 },
+      },
+    }),
+    internals = db as unknown as {
+      physicalMaintenanceQueue: Set<string>;
+      maintenanceTask?: Promise<void>;
+      yieldMaintenanceTurn(): Promise<void>;
+      pumpStatistics(): void;
+    };
+  try {
+    await db.defineCollection({
+      name: "items",
+      fields: { id: { type: "number", primary: true }, value: { type: "number" } },
+      indexes: [],
+    });
+    await db.transaction((tx) => tx.insertDocument("items", { id: 1, value: 10 }));
+    vi.spyOn(internals, "yieldMaintenanceTurn").mockResolvedValue();
+    vi.spyOn(db, "reorganizePhysicalRecords").mockRejectedValue(
+      new StorageError("temporary maintenance fault", "UNAVAILABLE"),
+    );
+    internals.physicalMaintenanceQueue.add("record:items");
+    internals.pumpStatistics();
+    await internals.maintenanceTask;
+    expect(db.getPhysicalMaintenanceStatus()).toMatchObject({
+      state: "idle",
+      lastFailure: "StorageError:UNAVAILABLE",
+    });
+    expect(await db.getDocument("items", 1)).toEqual({ value: 10 });
+    await db.verifyIntegrity();
+  } finally {
+    await expect(db.close()).rejects.toThrow("Deferred query cleanup failed");
+  }
+});
+
+it("defers oversized index inspection within entry and memory budgets", async () => {
+  const storage = new MemoryStorageDriver(),
+    db = new DuraxisDatabase({
+      storage,
+      physicalStorage: {
+        strategy: "adaptive",
+        indexes: { policy: "fixed", pageBytes: { min: 1024, target: 1024, max: 4096 } },
+      },
+    });
+  try {
+    await db.defineCollection({
+      name: "items",
+      fields: { id: { type: "number", primary: true }, value: { type: "string" } },
+      indexes: [],
+    });
+    await db.transaction(async (tx) => {
+      for (let id = 0; id < 200; id++) await tx.insertDocument("items", { id, value: `v${id}` });
+    });
+    const get = vi.spyOn(storage, "get");
+    const tooSmall = await db.reorganizePhysicalIndex({
+      authorize: true,
+      index: "primary",
+      maxEntries: 8,
+      maxBytes: 1024 * 1024,
+      maxWorkingBytes: 64 * 1024,
+    });
+    expect(tooSmall).toMatchObject({ changed: false, entries: 0 });
+    expect(tooSmall.reason).toContain("working-memory limit");
+    expect(get.mock.calls.filter(([key]) => key.includes("/indexes/nodes/")).length).toBe(0);
+
+    get.mockClear();
+    const oversized = await db.reorganizePhysicalIndex({
+      authorize: true,
+      index: "primary",
+      maxEntries: 8,
+      maxBytes: 1024 * 1024,
+      maxWorkingBytes: 16 * 1024 * 1024,
+    });
+    expect(oversized).toMatchObject({ changed: false, entries: 9 });
+    expect(oversized.reason).toContain("exceeds the configured bounded maintenance batch");
+    expect(get.mock.calls.filter(([key]) => key.includes("/indexes/nodes/")).length).toBeLessThan(
+      12,
+    );
+    await db.verifyIntegrity();
+  } finally {
+    await db.close();
+  }
+});
+
+it("records codec cost only for committed application writes", async () => {
+  const db = new DuraxisDatabase({
+    storage: new MemoryStorageDriver(),
+    physicalStorage: { strategy: "adaptive", maintenance: { mode: "automatic" } },
+  });
+  const observations = () =>
+    db.getMetrics().physical?.recordObservations as [string, { writes: number; codecMs: number }][];
+  try {
+    await db.defineCollection({
+      name: "items",
+      fields: { id: { type: "number", primary: true }, value: { type: "number" } },
+      indexes: [],
+    });
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.insertDocument("items", { id: 1, value: 10 });
+        throw new Error("abort before commit");
+      }),
+    ).rejects.toThrow("abort before commit");
+    expect(observations().find(([key]) => key.includes("$writes"))).toBeUndefined();
+    await db.transaction((tx) => tx.insertDocument("items", { id: 1, value: 10 }));
+    const write = observations().find(([key]) => key.includes("$writes"))?.[1];
+    expect(write?.writes).toBe(1);
+    expect(write?.codecMs).toBeGreaterThan(0);
+    await db.verifyIntegrity();
+  } finally {
+    await db.close();
+  }
+});
+
+it("uses per-record reads and observed writes for record-layout amortization", async () => {
+  const db = new DuraxisDatabase({
+    storage: new MemoryStorageDriver(),
+    physicalStorage: { strategy: "adaptive" },
+    optimizer: {
+      strategy: "cost-based",
+      storageProfile: { ...STORAGE_COST_PROFILES.memory, cpuUnitCost: 0 },
+      statistics: { autoAnalyze: false },
+    },
+  });
+  try {
+    await db.defineCollection({
+      name: "wide",
+      fields: {
+        id: { type: "number", primary: true },
+        small: { type: "number" },
+        large: { type: "string" },
+      },
+      indexes: [],
+    });
+    await db.transaction((tx) =>
+      tx.insertDocument("wide", { id: 1, small: 0, large: "x".repeat(32768) }),
+    );
+    for (let index = 0; index < 128; index++)
+      await db.queryAll({
+        collection: "wide",
+        where: { type: "comparison", field: "$id", operator: "eq", value: 1 },
+        projection: ["small"],
+      });
+    for (let index = 0; index < 128; index++)
+      await db.transaction((tx) => tx.updateDocument("wide", 1, { small: index + 1 }));
+    const writeHeavy = await db.reorganizePhysicalRecords("wide", {
+      authorize: true,
+      expectedReads: 1000,
+    });
+    expect(writeHeavy.converted).toBe(0);
+    expect(writeHeavy.observedWrites).toBeGreaterThan(100);
+    expect(writeHeavy.observedCodecMs).toBeGreaterThan(0);
+    expect(writeHeavy.candidates.some((candidate) => candidate.estimatedCodecMs > 0)).toBe(true);
+
+    const writeOnly = new DuraxisDatabase({
+      storage: new MemoryStorageDriver(),
+      physicalStorage: { strategy: "adaptive" },
+    });
+    try {
+      await writeOnly.defineCollection({
+        name: "items",
+        fields: { id: { type: "number", primary: true }, value: { type: "number" } },
+        indexes: [],
+      });
+      await writeOnly.transaction(async (tx) => {
+        for (let id = 0; id < 128; id++) await tx.insertDocument("items", { id, value: id });
+      });
+      const noReadEvidence = await writeOnly.reorganizePhysicalRecords("items", {
+        authorize: true,
+        expectedReads: 1000,
+      });
+      expect(noReadEvidence.converted).toBe(0);
+      expect(noReadEvidence.reason).toContain("insufficient physical workload evidence");
+      await writeOnly.verifyIntegrity();
+    } finally {
+      await writeOnly.close();
+    }
+    await db.verifyIntegrity();
+  } finally {
+    await db.close();
+  }
+});
+
+it("does not treat the total index horizon as an automatic per-record read forecast", async () => {
+  const db = new DuraxisDatabase({
+      storage: new MemoryStorageDriver(),
+      physicalStorage: {
+        strategy: "adaptive",
+        maintenance: { mode: "automatic", horizonOperations: 100_000 },
+      },
+    }),
+    internals = db as unknown as {
+      runPhysicalMaintenanceTask(task: string, signal: AbortSignal): Promise<void>;
+    };
+  try {
+    await db.defineCollection({
+      name: "items",
+      fields: { id: { type: "number", primary: true }, value: { type: "number" } },
+      indexes: [],
+    });
+    await db.transaction((tx) => tx.insertDocument("items", { id: 1, value: 10 }));
+    for (let index = 0; index < 128; index++)
+      await db.queryAll({
+        collection: "items",
+        where: { type: "comparison", field: "$id", operator: "eq", value: 1 },
+      });
+    await internals.runPhysicalMaintenanceTask("record:items", new AbortController().signal);
+    expect(db.getPhysicalMaintenanceStatus().lastDecision).toMatchObject({
+      task: "record:items",
+      state: "deferred",
+      expectedRecordReadsPerRecord: 0,
+    });
+    expect(await db.getDocument("items", 1)).toEqual({ value: 10 });
+    await db.verifyIntegrity();
+  } finally {
+    await db.close();
   }
 });

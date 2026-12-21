@@ -46,6 +46,24 @@ export interface PhysicalDecision {
   readonly reorganize: boolean;
 }
 
+export function estimatePhysicalCodecCpuCost(
+  measuredMs: number | undefined,
+  encodedBytes: number,
+  cpuUnitCost: number,
+): number {
+  if (
+    (measuredMs !== undefined && (!Number.isFinite(measuredMs) || measuredMs < 0)) ||
+    !Number.isSafeInteger(encodedBytes) ||
+    encodedBytes < 0 ||
+    !Number.isFinite(cpuUnitCost) ||
+    cpuUnitCost < 0
+  )
+    throw new RangeError("Invalid physical codec cost input");
+  return (
+    (measuredMs !== undefined && measuredMs > 0 ? measuredMs : encodedBytes / 64) * cpuUnitCost
+  );
+}
+
 export function choosePhysicalDesign(
   policies: readonly IndexPagePolicy[],
   workload: PhysicalWorkload,

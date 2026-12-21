@@ -1458,11 +1458,7 @@
           "batchSize": 20,
           "warmup": 10,
           "batchWarmup": 3,
-          "sizes": [
-            256,
-            32768,
-            262144
-          ],
+          "sizes": [256, 32768, 262144],
           "memoryStorageBytes": 536870912,
           "maxStorageReadBytes": 1048576,
           "maxTransactionWorkingBytes": 268435456,
@@ -1529,11 +1525,7 @@
           "batchSize": 20,
           "warmup": 10,
           "batchWarmup": 3,
-          "sizes": [
-            256,
-            32768,
-            262144
-          ],
+          "sizes": [256, 32768, 262144],
           "memoryStorageBytes": 536870912,
           "maxStorageReadBytes": 1048576,
           "maxTransactionWorkingBytes": 268435456,
@@ -1600,11 +1592,7 @@
           "batchSize": 20,
           "warmup": 10,
           "batchWarmup": 3,
-          "sizes": [
-            256,
-            32768,
-            262144
-          ],
+          "sizes": [256, 32768, 262144],
           "memoryStorageBytes": 536870912,
           "maxStorageReadBytes": 1048576,
           "maxTransactionWorkingBytes": 268435456,
@@ -1671,11 +1659,7 @@
           "batchSize": 20,
           "warmup": 10,
           "batchWarmup": 3,
-          "sizes": [
-            256,
-            32768,
-            262144
-          ],
+          "sizes": [256, 32768, 262144],
           "memoryStorageBytes": 536870912,
           "maxStorageReadBytes": 1048576,
           "maxTransactionWorkingBytes": 268435456,
@@ -1742,11 +1726,7 @@
           "batchSize": 20,
           "warmup": 10,
           "batchWarmup": 3,
-          "sizes": [
-            256,
-            32768,
-            262144
-          ],
+          "sizes": [256, 32768, 262144],
           "memoryStorageBytes": 536870912,
           "maxStorageReadBytes": 1048576,
           "maxTransactionWorkingBytes": 268435456,
@@ -1813,11 +1793,7 @@
           "batchSize": 20,
           "warmup": 10,
           "batchWarmup": 3,
-          "sizes": [
-            256,
-            32768,
-            262144
-          ],
+          "sizes": [256, 32768, 262144],
           "memoryStorageBytes": 536870912,
           "maxStorageReadBytes": 1048576,
           "maxTransactionWorkingBytes": 268435456,
@@ -1884,11 +1860,7 @@
           "batchSize": 20,
           "warmup": 10,
           "batchWarmup": 3,
-          "sizes": [
-            256,
-            32768,
-            262144
-          ],
+          "sizes": [256, 32768, 262144],
           "memoryStorageBytes": 536870912,
           "maxStorageReadBytes": 1048576,
           "maxTransactionWorkingBytes": 268435456,
@@ -1955,11 +1927,7 @@
           "batchSize": 20,
           "warmup": 10,
           "batchWarmup": 3,
-          "sizes": [
-            256,
-            32768,
-            262144
-          ],
+          "sizes": [256, 32768, 262144],
           "memoryStorageBytes": 536870912,
           "maxStorageReadBytes": 1048576,
           "maxTransactionWorkingBytes": 268435456,
@@ -2026,11 +1994,7 @@
           "batchSize": 20,
           "warmup": 10,
           "batchWarmup": 3,
-          "sizes": [
-            256,
-            32768,
-            262144
-          ],
+          "sizes": [256, 32768, 262144],
           "memoryStorageBytes": 536870912,
           "maxStorageReadBytes": 1048576,
           "maxTransactionWorkingBytes": 268435456,
@@ -2097,11 +2061,7 @@
           "batchSize": 20,
           "warmup": 10,
           "batchWarmup": 3,
-          "sizes": [
-            256,
-            32768,
-            262144
-          ],
+          "sizes": [256, 32768, 262144],
           "memoryStorageBytes": 536870912,
           "maxStorageReadBytes": 1048576,
           "maxTransactionWorkingBytes": 268435456,
@@ -2168,11 +2128,7 @@
           "batchSize": 20,
           "warmup": 10,
           "batchWarmup": 3,
-          "sizes": [
-            256,
-            32768,
-            262144
-          ],
+          "sizes": [256, 32768, 262144],
           "memoryStorageBytes": 536870912,
           "maxStorageReadBytes": 1048576,
           "maxTransactionWorkingBytes": 268435456,
@@ -2239,11 +2195,7 @@
           "batchSize": 20,
           "warmup": 10,
           "batchWarmup": 3,
-          "sizes": [
-            256,
-            32768,
-            262144
-          ],
+          "sizes": [256, 32768, 262144],
           "memoryStorageBytes": 536870912,
           "maxStorageReadBytes": 1048576,
           "maxTransactionWorkingBytes": 268435456,
@@ -2310,11 +2262,7 @@
           "batchSize": 20,
           "warmup": 10,
           "batchWarmup": 3,
-          "sizes": [
-            256,
-            32768,
-            262144
-          ],
+          "sizes": [256, 32768, 262144],
           "memoryStorageBytes": 536870912,
           "maxStorageReadBytes": 1048576,
           "maxTransactionWorkingBytes": 268435456,
@@ -2381,11 +2329,7 @@
           "batchSize": 20,
           "warmup": 10,
           "batchWarmup": 3,
-          "sizes": [
-            256,
-            32768,
-            262144
-          ],
+          "sizes": [256, 32768, 262144],
           "memoryStorageBytes": 536870912,
           "maxStorageReadBytes": 1048576,
           "maxTransactionWorkingBytes": 268435456,
@@ -2452,11 +2396,7 @@
           "batchSize": 20,
           "warmup": 10,
           "batchWarmup": 3,
-          "sizes": [
-            256,
-            32768,
-            262144
-          ],
+          "sizes": [256, 32768, 262144],
           "memoryStorageBytes": 536870912,
           "maxStorageReadBytes": 1048576,
           "maxTransactionWorkingBytes": 268435456,

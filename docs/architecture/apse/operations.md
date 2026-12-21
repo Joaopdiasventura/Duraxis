@@ -131,6 +131,7 @@ const database = new DuraxisDatabase({
       maxBatchBytes: 4 * 1024 * 1024,
       maxWorkingBytes: 16 * 1024 * 1024,
       horizonOperations: 100_000,
+      expectedRecordReadsPerRecord: 1000,
       horizonMonths: 1,
     },
   },
@@ -164,6 +165,21 @@ performance qualification remains incomplete, so APSE and this opt-in controller
 remain experimental. Memory, Disk and the S3 SDK fixture can exercise the storage
 driver contract; fixture runs are not live AWS qualification. The maintenance
 queue is process-local, so applications must not treat it as a durable job queue.
+
+`horizonOperations` is the total modeled index workload horizon; it is not a
+per-record read forecast. Automatic record-layout rewrites require an explicit
+`expectedRecordReadsPerRecord` (default `0`, which disables them). This value means
+future reads of each record and is used to amortize rewrite/write costs. Manual
+`reorganizePhysicalRecords()` keeps its existing `expectedReads` argument with the
+same per-record meaning. Observed committed writes and codec time increase the
+write-side estimate; an uncommitted or aborted transaction does not contribute.
+
+Index eligibility first scans at most `maxBatchEntries + 1` entries with an
+explicit page-count cap and the configured working-memory scope. Oversized or
+over-budget indexes are deferred before full validation. Eligible indexes then
+receive full integrity validation under the same working-memory cap. The
+copy-on-write rebuild and its post-build validation also use the configured
+working-memory scope. Pages larger than the remaining budget cause a safe defer.
 
 ## Physical migration
 

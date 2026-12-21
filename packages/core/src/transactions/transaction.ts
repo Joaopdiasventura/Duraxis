@@ -263,6 +263,14 @@ export class Transaction {
   private readonly schemaReservations = new Map<string, ResourceReservation>();
 
   private readonly writes = new Map<string, PendingWrite>();
+  private readonly encodedWriteTimings = new WeakMap<
+    Uint8Array,
+    { collection: string; codecMs: number }
+  >();
+  private readonly physicalWriteObservations = new Map<
+    string,
+    { collection: string; bytes: number; codecMs: number }
+  >();
   private catalogObserved = false;
   private readonly observedCollections = new Set<string>();
   private readonly schemas = new Map<string, CollectionDefinition | null>();
@@ -1897,7 +1905,10 @@ export class Transaction {
       const pending = new Map<string, PendingWrite>([
         [
           recordKey(collection, id),
-          { type: "put", data: await this.encodePhysicalDocument(normalized, schema, encoding) },
+          {
+            type: "put",
+            data: await this.encodePhysicalDocument(normalized, schema, encoding, true),
+          },
         ],
       ]);
 
@@ -2122,7 +2133,21 @@ export class Transaction {
       }
       this.writes.set(key, operation);
       this.writeReservations.set(key, next);
+      const timing =
+        operation.type === "put" ? this.encodedWriteTimings.get(operation.data) : undefined;
+      if (timing && operation.type === "put")
+        this.physicalWriteObservations.set(key, {
+          collection: timing.collection,
+          bytes: operation.data.byteLength,
+          codecMs: timing.codecMs,
+        });
+      else this.physicalWriteObservations.delete(key);
     }
+  }
+
+  /** @internal Final, staged application writes only; the database reads this after commit. */
+  public committedPhysicalWriteObservations() {
+    return [...this.physicalWriteObservations.values()];
   }
 
   private observeKey(key: string): void {
@@ -2395,6 +2420,7 @@ export class Transaction {
     document: DocumentRecord,
     schema: CollectionDefinition,
     encoding?: ReturnType<typeof measureDocumentEncoding>,
+    observeCommittedWrite = false,
   ): Promise<Uint8Array> {
     const records = this.keys.physical.records;
     const started = performance.now();
@@ -2411,7 +2437,11 @@ export class Transaction {
       encoding,
       true,
     );
-    records.observeWrite?.(schema.name, bytes.length, performance.now() - started);
+    if (observeCommittedWrite)
+      this.encodedWriteTimings.set(bytes, {
+        collection: schema.name,
+        codecMs: performance.now() - started,
+      });
     return bytes;
   }
 
