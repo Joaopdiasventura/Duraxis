@@ -52,9 +52,11 @@ export function categories(files) {
     ["build", /(?:tsconfig|vite|vitest|\.node-version)/],
     ["runtime", /^packages\/[^/]+\/src\//],
   ];
+  const matches = (matcher, file) =>
+    typeof matcher === "function" ? matcher(file) : matcher.test(file);
   return [
     ...new Set(
-      files.map((file) => rules.find(([, pattern]) => pattern.test(file))?.[0] ?? "unknown"),
+      files.map((file) => rules.find(([, matcher]) => matches(matcher, file))?.[0] ?? "unknown"),
     ),
   ];
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -361,6 +361,78 @@ test("detector CLI writes full-validation evidence for pushes and docs-only evid
       assert.match(readFileSync(output, "utf8"), /classification=documentation-only/);
       assert.ok(
         readFileSync(output, "utf8").includes(`functional=${eventName !== "pull_request"}`),
+      );
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("detector CLI writes categories for docs examples and functional source changes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "duraxis-category-cli-"));
+  try {
+    const git = (...args) => {
+      const r = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+      assert.equal(r.status, 0, r.stderr);
+      return r.stdout.trim();
+    };
+    git("init");
+    git("config", "user.name", "Fixture");
+    git("config", "user.email", "fixture@example.invalid");
+    writeFileSync(join(dir, "README.md"), "# Fixture\n");
+    git("add", ".");
+    git("-c", "commit.gpgsign=false", "commit", "-m", "fixture");
+    let before = git("rev-parse", "HEAD");
+    const eventFile = join(dir, "event.json");
+    const output = join(dir, "output.txt");
+    const summary = join(dir, "summary.txt");
+    for (const scenario of [
+      {
+        path: "docs/examples/core.ts",
+        expected: [
+          "functional=false",
+          "classification=documentation-only",
+          "docs_examples=true",
+          "physical_compatibility=false",
+        ],
+        category: "documentation-examples",
+      },
+      {
+        path: "packages/core/src/repro.ts",
+        expected: [
+          "functional=true",
+          "classification=comprehensive",
+          "docs_examples=false",
+          "physical_compatibility=true",
+        ],
+        category: "runtime",
+      },
+    ]) {
+      const file = join(dir, scenario.path);
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(file, "// changed\n");
+      git("add", scenario.path);
+      git("-c", "commit.gpgsign=false", "commit", "-m", `change ${scenario.path}`);
+      writeFileSync(eventFile, JSON.stringify({ pull_request: { base: { sha: before } } }));
+      before = git("rev-parse", "HEAD");
+      writeFileSync(output, "");
+      writeFileSync(summary, "");
+      const run = spawnSync(process.execPath, [resolve("scripts/ci/detect-changes.mjs")], {
+        cwd: dir,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          GITHUB_EVENT_NAME: "pull_request",
+          GITHUB_EVENT_PATH: eventFile,
+          GITHUB_OUTPUT: output,
+          GITHUB_STEP_SUMMARY: summary,
+        },
+      });
+      assert.equal(run.status, 0, run.stderr);
+      assert.deepEqual(readFileSync(output, "utf8").trim().split("\n"), scenario.expected);
+      assert.match(
+        readFileSync(summary, "utf8"),
+        new RegExp(`categories: ${scenario.category}\\.`),
       );
     }
   } finally {
