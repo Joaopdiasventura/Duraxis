@@ -137,7 +137,7 @@ test("community documents and PR templates reject broken local links", () => {
 });
 
 test("structural publication policy rejects unsafe workflow changes", async () => {
-  const { loadPolicy, validatePolicy } = await import("../check-release-security.mjs");
+  const { loadPolicy, validatePolicy } = await import("../security/check-release-security.mjs");
   const [workflows, setup] = loadPolicy();
   validatePolicy(workflows, setup);
   for (const mutate of [

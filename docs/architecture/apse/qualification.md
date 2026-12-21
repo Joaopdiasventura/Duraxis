@@ -65,10 +65,10 @@ Run after building the checkout. These commands do not contact AWS:
 
 ```bash
 pnpm build
-node scripts/bench-apse-codecs.mjs
-node scripts/bench-apse-runtime.mjs
-node scripts/summarize-apse-profile.mjs
-pnpm exec vitest run packages/core/src/__test__/physical-codec-combinations.spec.ts --no-file-parallelism
+node benchmarks/bench-apse-codecs.mjs
+node benchmarks/bench-apse-runtime.mjs
+node benchmarks/summarize-apse-profile.mjs
+pnpm exec vitest run packages/core/src/__test__/physical/codecs/physical-codec-combinations.spec.ts --no-file-parallelism
 ```
 
 The runtime benchmark supports 1K, 10K and 100K record counts; 1M is opt-in with `APSE_RUNTIME_STRESS=1`. Preserve raw outputs and compare each workload and metric separately. Do not treat fixture transport as AWS validation or use aggregate averages to hide a regression.

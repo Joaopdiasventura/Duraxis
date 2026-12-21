@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { validationPlan } from "./detect-changes.mjs";
 import { evaluate, requiredJobs } from "./gate.mjs";
 import { trustedRun, validGate, verifyRelease } from "./release-eligibility.mjs";
-import { loadPolicy, validatePolicy } from "../check-release-security.mjs";
+import { loadPolicy, validatePolicy } from "../security/check-release-security.mjs";
 
 const repository = "Joaopdiasventura/Duraxis";
 const sha = "a".repeat(40);
@@ -86,7 +86,7 @@ test("only recognized documentation PRs skip functionality; main and release-bra
     ".github/workflows/ci.yml",
     ".github/dependabot.yml",
     ".github/CODEOWNERS",
-    "scripts/check-release-security.mjs",
+    "scripts/security/check-release-security.mjs",
     "scripts/ci/gate.mjs",
     "pnpm-lock.yaml",
     "package.json",
