@@ -4007,6 +4007,13 @@
       "validation": "pnpm validate:docs:examples"
     },
     {
+      "id": "example-excerpt-docs-architecture-apse-qualification-md-1",
+      "path": "docs/architecture/apse/qualification.md",
+      "kind": "excerpt",
+      "execution": "excerpt",
+      "validation": "pnpm validate:docs:examples"
+    },
+    {
       "id": "example-excerpt-docs-architecture-engine-specification-md-0",
       "path": "docs/architecture/engine-specification.md",
       "kind": "excerpt",

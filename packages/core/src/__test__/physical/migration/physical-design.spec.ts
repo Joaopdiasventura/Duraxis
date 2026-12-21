@@ -473,6 +473,37 @@ it("runs opt-in physical maintenance in a bounded background batch and leaves ma
   }
 });
 
+it("can suppress automatic workload observations without running controller maintenance", async () => {
+  const db = new DuraxisDatabase({
+    storage: new MemoryStorageDriver(),
+    physicalStorage: {
+      strategy: "adaptive",
+      maintenance: { mode: "automatic", observeWorkload: false, minimumSamples: 32 },
+    },
+  });
+  try {
+    await db.defineCollection({
+      name: "items",
+      fields: { id: { type: "number", primary: true }, value: { type: "number" } },
+      indexes: [],
+    });
+    await db.transaction(async (tx) => {
+      for (let id = 0; id < 64; id++) await tx.insertDocument("items", { id, value: id });
+    });
+    for (let index = 0; index < 128; index++)
+      await db.queryAll({
+        collection: "items",
+        where: { type: "comparison", field: "$id", operator: "eq", value: index % 64 },
+        projection: ["value"],
+      });
+    expect(db.getPhysicalMaintenanceStatus()).toMatchObject({ state: "idle", queuedTasks: 0 });
+    expect(await db.getDocument("items", 1)).toEqual({ value: 1 });
+    await db.verifyIntegrity();
+  } finally {
+    await db.close();
+  }
+});
+
 it.each(["pause", "cancel", "shutdown"] as const)(
   "prevents an automatic rewrite when %s wins the scheduling gap",
   async (action) => {

@@ -396,6 +396,77 @@
       "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
     },
     {
+      "path": "benchmarks/results/apse-maintenance-campaign-subset-2026-12-21.json",
+      "sha256": "ae782194c3a2d9f004f7a3d70f8fd079fc5b25e740f60a498f8d501dd9656f96",
+      "metadata": {
+        "runtime": null,
+        "commit": null,
+        "platform": null,
+        "configuration": null,
+        "sourceMetadata": null
+      },
+      "rootKeys": ["metadata", "results"],
+      "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
+    },
+    {
+      "path": "benchmarks/results/apse-maintenance-campaign-subset-2026-12-21.summary.json",
+      "sha256": "11a7158e4e419d1a58147bbe1bc93eda87fc8883ce03b084b7a5bf297f51daab",
+      "metadata": {
+        "runtime": null,
+        "commit": null,
+        "platform": null,
+        "configuration": null,
+        "sourceMetadata": null
+      },
+      "rootKeys": [
+        "schemaVersion",
+        "qualified",
+        "errors",
+        "gates",
+        "paired",
+        "modeComparisons",
+        "modeComparisonScenarios",
+        "instrumentation",
+        "instrumentationScenarios",
+        "scenarios"
+      ],
+      "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
+    },
+    {
+      "path": "benchmarks/results/apse-maintenance-runtime-smoke-64.json",
+      "sha256": "7fe82b7f8d1e3d3fcda8a8836e31ed3d31f2706eb24dd7c6f8df6144e1d6399c",
+      "metadata": {
+        "runtime": "v26.13.1",
+        "commit": null,
+        "platform": "linux/x64",
+        "configuration": null,
+        "sourceMetadata": null
+      },
+      "rootKeys": [
+        "date",
+        "runtime",
+        "platform",
+        "cpu",
+        "iterations",
+        "records",
+        "sourceCommit",
+        "workingTreeDirty",
+        "hostOS",
+        "seed",
+        "distribution",
+        "cacheCondition",
+        "cacheDefinition",
+        "repetitions",
+        "profiling",
+        "fingerprints",
+        "methodology",
+        "pricing",
+        "results",
+        "processIsolation"
+      ],
+      "interpretation": "Original recorded file; null metadata means not recorded at this level. Inspect source metadata and raw samples, never infer absent values."
+    },
+    {
       "path": "benchmarks/results/cpse-boundaries.json",
       "sha256": "519b2c6c82b4eb325d6c461fb62e12e7351b5dbab0e9dda0d4e1d9d3ee5a9771",
       "metadata": {

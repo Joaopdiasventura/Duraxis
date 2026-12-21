@@ -50,6 +50,7 @@ export function createAdaptiveEngine(
   const workloads = new PhysicalWorkloads(resources);
 
   const recordWorkloads = new RecordWorkloads(resources);
+  const observeWorkload = options.physicalStorage.maintenance?.observeWorkload !== false;
 
   const decisions = new Map<string, unknown>(),
     decisionReservation = resources.reserve({});
@@ -143,6 +144,7 @@ export function createAdaptiveEngine(
     references,
     metadata,
     maintenanceReadiness(collection, minimumSamples) {
+      if (!observeWorkload) return { records: false, indexes: false };
       const records = recordWorkloads.workload(collection);
       return {
         records: records.samples >= minimumSamples && records.confidence >= 0.7,
@@ -177,16 +179,24 @@ export function createAdaptiveEngine(
           layouts,
           policy,
           codec,
-          (entity, fields, event) => recordWorkloads.observe(entity, fields, event),
+          (entity, fields, event) => {
+            if (observeWorkload) recordWorkloads.observe(entity, fields, event);
+          },
           (entity) => recordWorkloads.workload(entity),
-          (entity, bytes, codecMs) => recordWorkloads.observeWrite(entity, bytes, codecMs),
+          (entity, bytes, codecMs) => {
+            if (observeWorkload) recordWorkloads.observeWrite(entity, bytes, codecMs);
+          },
         )
       : createAdaptivePlainRecords(
           references,
           codec,
-          (entity, fields, event) => recordWorkloads.observe(entity, fields, event),
+          (entity, fields, event) => {
+            if (observeWorkload) recordWorkloads.observe(entity, fields, event);
+          },
           (entity) => recordWorkloads.workload(entity),
-          (entity, bytes, codecMs) => recordWorkloads.observeWrite(entity, bytes, codecMs),
+          (entity, bytes, codecMs) => {
+            if (observeWorkload) recordWorkloads.observeWrite(entity, bytes, codecMs);
+          },
         ),
     indexes: createAdaptiveIndexes(
       indexOptions,
@@ -203,7 +213,9 @@ export function createAdaptiveEngine(
         decisions.set(name, decision);
       },
       "coordination",
-      (name, event) => workloads.observe(name, event),
+      (name, event) => {
+        if (observeWorkload) workloads.observe(name, event);
+      },
       (name) => workloads.get(name),
       codec.pages,
       references,

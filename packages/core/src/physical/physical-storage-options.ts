@@ -9,6 +9,8 @@ export type PhysicalStorageOptions =
 
 export interface AdaptivePhysicalMaintenanceOptions {
   readonly mode: "manual" | "automatic";
+  /** Collect workload observations for controller decisions. Defaults to true. */
+  readonly observeWorkload?: boolean;
   /** Minimum operations observed before a policy can be changed. */
   readonly minimumSamples?: number;
   /** Minimum delay between bounded background batches. */

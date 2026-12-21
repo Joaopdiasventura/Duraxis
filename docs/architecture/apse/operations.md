@@ -124,6 +124,7 @@ const database = new DuraxisDatabase({
     strategy: "adaptive",
     maintenance: {
       mode: "automatic",
+      observeWorkload: true,
       minimumSamples: 128,
       minIntervalMs: 60_000,
       maxBatchRecords: 32,
@@ -173,6 +174,10 @@ future reads of each record and is used to amortize rewrite/write costs. Manual
 `reorganizePhysicalRecords()` keeps its existing `expectedReads` argument with the
 same per-record meaning. Observed committed writes and codec time increase the
 write-side estimate; an uncommitted or aborted transaction does not contribute.
+`observeWorkload: false` disables APSE workload collection for the maintenance
+controller. It is intended for paired instrumentation measurements; it also means
+automatic maintenance has no evidence and makes no policy changes. The default is
+`true` when automatic maintenance is configured.
 
 Index eligibility first scans at most `maxBatchEntries + 1` entries with an
 explicit page-count cap and the configured working-memory scope. Oversized or

@@ -82,6 +82,99 @@ The 64-row page candidate sweep and later direct-byte page microbenchmarks show 
 
 ## Reproduce local evidence
 
+### Automatic-maintenance campaign
+
+The campaign compares CPSE JSON/Segmented, fixed APSE Compact/Grouped/Selective,
+the automatic controller, and APSE observation-on/off controls. Each process seeds
+deterministic narrow, wide/sparse or skewed data, collects controller evidence,
+waits for automatic work to reach a terminal state, verifies integrity and the
+pre/post logical hash, then times an independent evaluation phase. The evaluation
+phase is paused out of controller selection. Mode order rotates deterministically
+by process run; each process has a deterministic seed derived from scale and run
+index. `cold` means a fresh process without explicit read priming after seed writes;
+it does not clear OS or driver caches. `warm` means 128 explicit point reads after
+seeding. Report both conditions separately.
+
+The complete matrix is 1K/10K/100K records × narrow/wide-sparse/skewed data ×
+point/range/projection/JOIN/aggregate/insert/update/delete/read-heavy/write-heavy/
+balanced/mixed workloads × Memory/local Disk/S3 SDK fixture × cold/warm × eight
+comparison modes × five independent Node processes. Each workload has 30 measured
+samples per process by default. A process, not an operation, is the independent
+replicate. This is a large campaign; run on a quiet host and retain every raw cell.
+The S3 fixture is local SDK transport evidence and never represents live AWS.
+Narrow rows use 32-byte bodies; wide/sparse rows retain sparse records plus 1%
+64 KiB bodies and 1% 64-field rows; skewed rows put 99% of index keys in one hot
+group. The deterministic mix ratios are 7:1 read/write for read-heavy, 1:7 for
+write-heavy, 1:1 for balanced and 5:3 for mixed.
+
+The controller uses the latency objective. For a predicted profitable change,
+the summarizer computes net p95 gain as `(baseline p95 - (automatic p95 +
+(observation duration + measured reorganization duration) / 1000)) / baseline p95`.
+The 1,000-operation amortization horizon is recorded in each controller result.
+Physical byte/request deltas, inventory/retained bytes, index/page structure,
+accounted resource metrics, RSS/heap samples and CPU/throughput remain visible per
+workload; they are not collapsed into the latency gate. Instrumentation overhead
+is the paired p95 delta between automatic observation enabled and disabled, with
+maintenance suppressed by a 4,096-sample threshold. Profiling diagnostics are off
+for these timings.
+
+Run the full campaign after building:
+
+```bash
+pnpm build
+APSE_CAMPAIGN_REPETITIONS=5 APSE_CAMPAIGN_SAMPLES=30 \
+  node benchmarks/qualify-apse-maintenance.mjs \
+  benchmarks/results/apse-maintenance-campaign.json
+node benchmarks/summarize-apse-maintenance.mjs \
+  benchmarks/results/apse-maintenance-campaign.json
+```
+
+Select dimensions for a bounded diagnostic subset with `APSE_CAMPAIGN_SCALES`,
+`APSE_CAMPAIGN_DISTRIBUTIONS`, `APSE_CAMPAIGN_CACHES`, `APSE_CAMPAIGN_DRIVERS`,
+`APSE_CAMPAIGN_MODES`, `APSE_CAMPAIGN_REPETITIONS` and `APSE_CAMPAIGN_SAMPLES`.
+Subsets are always reported as unqualified; subsets may use one process run to
+bound local cost, but it is not a meaningful independent-run interval. A complete campaign needs all listed
+scales, distributions, cache conditions, drivers and modes with at least five
+independent runs. The summarizer validates fingerprints and metadata, records
+paired per-scenario changes and 95% t intervals, counts no-ops and harmful changes,
+and fails closed for missing/failed cells or logical-hash mismatches. The 95% t
+intervals describe the mean paired gain across independent processes (with a
+conservative small-sample critical value below 30 runs); five processes still
+give wide, low-power intervals and are a minimum qualification floor, not strong
+evidence for small effects.
+
+The summarizer’s qualification gates remain: at least 4/5 prediction-direction
+agreement on independently measured outcomes, at least 10% median net gain over
+predicted-profitable cases after amortized observation and rewrite cost, no-op
+correctness, and under 5% median p95 observation overhead. Every scenario remains
+visible, so a passing aggregate gate does not erase a workload regression.
+
+Recorded local evidence in this checkout:
+
+- [apse-maintenance-runtime-smoke-64.json](../../../benchmarks/results/apse-maintenance-runtime-smoke-64.json)
+  is one completed Linux/Memory APSE-auto smoke run at 64 records with five
+  operation samples per workload. It committed a Compact-to-Grouped record
+  reorganization in six background batches (379.4 ms measured maintenance method
+  time), and integrity plus the logical-state hash passed. It recorded Node
+  v26.13.1 on Linux x64, AMD Ryzen 5 4600G, seed `64000192`, source commit
+  `3da314ce38bd31498bf537eff6d4bb65e7e796ac`, and a dirty-worktree flag; the exact
+  core/runtime fingerprints are in the raw JSON. This is below the required 1K
+  scale and is not independent-repetition evidence.
+- [apse-maintenance-campaign-subset-2026-12-21.json](../../../benchmarks/results/apse-maintenance-campaign-subset-2026-12-21.json)
+  and its [summarizer output](../../../benchmarks/results/apse-maintenance-campaign-subset-2026-12-21.summary.json)
+  record an attempted 1K wide/sparse Memory warm subset. The automatic case was
+  still CPU-active after six minutes and was stopped locally; the runner marked
+  the whole cell failed because it only persists the combined cell after all
+  modes complete. The five earlier mode log lines were not emitted as a raw cell
+  artifact and are not treated as results. The summary is unqualified.
+
+No complete 1K campaign cell, 10K/100K run, narrow/skewed distribution, cold
+trial, Disk run or S3 SDK fixture run was completed. The requested five process
+repetitions and 30 operation samples were not met. The full qualification gate
+remains open; neither artifact establishes an APSE-versus-CPSE result.
+
+### Other APSE evidence
+
 Run after building the checkout. These commands do not contact AWS:
 
 ```bash

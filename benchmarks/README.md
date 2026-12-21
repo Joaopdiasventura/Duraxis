@@ -6,6 +6,24 @@
 
 # Benchmarks
 
+## APSE automatic-maintenance qualification
+
+After `pnpm build`, run `node benchmarks/qualify-apse-maintenance.mjs
+benchmarks/results/apse-maintenance-campaign.json` to execute the full campaign.
+Defaults are five fresh-process repetitions, 30 samples per workload, all three
+record scales, all data distributions, cold/warm cache conditions, and Memory,
+Disk and the S3 SDK test transport. Narrow subsets are available through the
+`APSE_CAMPAIGN_*` variables documented in the [APSE qualification guide](../docs/architecture/apse/qualification.md).
+Subsets are diagnostic and cannot qualify APSE.
+
+The campaign preserves each raw per-driver/scale/distribution/cache artifact and
+emits a combined JSON report. Run
+`node benchmarks/summarize-apse-maintenance.mjs <report.json>` to recompute the
+paired gate report. It includes process-level intervals, no-op and harmful-change
+rates, prediction agreement, net p95 gain after observation and maintenance cost,
+and paired instrumentation overhead. S3 fixture results remain local fixture
+evidence, not AWS qualification.
+
 ## Storage-aware optimizer
 
 After building, run `pnpm bench optimizer`. Set `BENCH_OPTIMIZER=rule-based|cost-based|shadow`,
