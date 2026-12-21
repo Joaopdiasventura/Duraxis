@@ -34,7 +34,7 @@
     "packages/core/src/concurrency/record-lock-manager.ts": "b682de18466b9b6190074db484a2de9b78cb006914bdb1a4b8677e7ac7302ff6",
     "packages/core/src/config.ts": "a0a42a92ef542414cc06e78364baff531f886bb275ab0df742b9a6f485963f5e",
     "packages/core/src/query/model/cursor.ts": "21a08ddf002e5b29d8b4a288c6609b172517ec7c394085a247141515cfee32ca",
-    "packages/core/src/physical/codecs/json/json-codec.ts": "7aacdcf4d4a4da340ffdf51be5e0b7ce9afc8ec865d7f204ee6a470d7df31427",
+    "packages/core/src/physical/codecs/json/json-codec.ts": "7dc22cd6f22871dc31cbb4cb4e667bc9c8a7bc7124cde52c38c9638721beeac4",
     "packages/core/src/generation/primary-key.ts": "77647741ed1759678d7217bc5013b9276c6750042c2158b31ad252a292919201",
     "packages/core/src/resources/resource-manager.ts": "abf3f192f6bfe8736a45306db63b8a6008308544051a9b65487097df4166c710",
     "packages/core/src/transactions/transaction.ts": "fa013f0ecfa1bf18c8195b33a6f2ac7349235f9267fdd13ccec05ff6924b4207",
