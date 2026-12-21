@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "baseline": "9b44e18bc54a190914ff7667cc400ca7a8ce3606",
   "sourceFingerprints": {
-    "packages/core/src/index.ts": "4d01e5fa376c3901253be540ebb553dece9f97141179f02232ea09a91e1e4354",
+    "packages/core/src/index.ts": "9de5a7f1fe99e85825e85ccd65335d145782ea7caf3d376a79ea6ad672c06520",
     "packages/orm/src/index.ts": "e9577a913fa662d0df699e7645e3fc93b3b60f2fd79ed2a147ba643abd8b272a",
     "packages/nestjs/src/index.ts": "19c951892b26f69b41d9d10eb5b3a2aacc8247259c0b3c687d19527bd89ba711",
     "packages/migrations/src/index.ts": "dc0aba9767572268315a0ca6c31c17b76c370669182c163a8ccee7685a27dc3e",
@@ -22,7 +22,7 @@
     "packages/core/src/indexes/bptree/bptree-node-cache.ts": "e10a24cf3bdd850a3518e0133a33fbbe9bd82d6d1af116d2c788c2e8db617f99",
     "packages/core/src/indexes/bptree/bptree-node-store.ts": "982c5bbd720fe2e946481a0afa2c6d073f866d05765dac8d0d1a12d76a713832",
     "packages/core/src/indexes/bptree/bptree-validator.ts": "7186d918d97b4352297afa4d6dd0d30d9e2ac81aa8a8468d365645b6ebc28348",
-    "packages/core/src/physical/configuration-model.ts": "51169e561fa45bed0a81b65d498838f567669b1e78dfe12d00d2420ca080a6a1",
+    "packages/core/src/physical/configuration-model.ts": "4abfded98bf9079b4b7dc4437eddc464aaf90e8fa5c07a9b66394903c2d0929e",
     "packages/core/src/query/planner/cost-based-planner.ts": "41914760949437cf47ae7f0b0c2f970cb2ee63c7a3051080f9043a7bea66ade6",
     "packages/core/src/generation/generated-value.ts": "b782758826e37549bf6ee649773d201e47403271c1b2712169e7aebbb216d020",
     "packages/core/src/catalog/collection-schema-model.ts": "f25ad98d9965b10b392ac0521602691328186e3aa1e5f1f2bb5dc5668f2785da",
@@ -666,7 +666,7 @@
       "role": "Engine/extension or supporting type",
       "sources": ["packages/core/src/physical/configuration-model.ts"],
       "signatures": [
-        "export interface EffectivePhysicalConfiguration {\n    readonly engine: PhysicalEngineName;\n    readonly codec: {\n        readonly id: string;\n        readonly formatIdentity: string;\n        readonly builtIn: boolean;\n    };\n    readonly driver: {\n        readonly kind: PhysicalDriverName;\n        readonly boundedReads: boolean;\n        readonly authenticatedRanges: boolean;\n        readonly rangeReadMode: \"available\" | \"complete-record-fallback\";\n        readonly singleRuntime: boolean;\n        readonly costProfile: \"memory\" | \"disk\" | \"s3\" | \"custom\";\n    };\n    readonly policies: {\n        readonly records: string;\n        readonly indexes: string;\n        readonly maintenance: \"manual\" | \"automatic\";\n    };\n    readonly optimizer: {\n        readonly profile: OptimizerProfile | null;\n        readonly strategy: string;\n        readonly objective: string;\n        readonly storageProfile: string;\n    };\n    readonly maturity: PhysicalCompositionMaturity;\n    readonly resolution: readonly string[];\n}"
+        "export interface EffectivePhysicalConfiguration {\n    readonly engine: PhysicalEngineName;\n    readonly codec: {\n        readonly id: string;\n        readonly formatIdentity: string;\n        readonly builtIn: boolean;\n    };\n    readonly driver: {\n        readonly kind: PhysicalDriverName;\n        readonly boundedReads: boolean;\n        readonly authenticatedRanges: boolean;\n        readonly rangeReadMode: \"available\" | \"complete-record-fallback\";\n        readonly singleRuntime: boolean;\n        readonly costProfile: \"memory\" | \"disk\" | \"s3\" | \"custom\";\n    };\n    readonly policies: {\n        readonly records: string;\n        readonly indexes: string;\n        readonly indexPages: {\n            readonly minBytes: number;\n            readonly targetBytes: number;\n            readonly maxBytes: number;\n            readonly leafBytes: number;\n            readonly internalBytes: number;\n            readonly overrides: Readonly<Record<string, Readonly<Record<string, unknown>>>>;\n        } | null;\n        readonly maintenance: \"manual\" | \"automatic\";\n    };\n    readonly optimizer: {\n        readonly profile: OptimizerProfile | null;\n        readonly strategy: string;\n        readonly objective: string;\n        readonly storageProfile: string;\n    };\n    readonly maturity: PhysicalCompositionMaturity;\n    readonly resolution: readonly string[];\n}"
       ]
     },
     {
@@ -1380,7 +1380,7 @@
       "role": "Engine/extension or supporting type",
       "sources": ["packages/core/src/physical/configuration-model.ts"],
       "signatures": [
-        "export interface PhysicalCompositionCatalogEntry {\n    readonly engine: PhysicalEngineName;\n    readonly codec: BuiltInCodecName;\n    readonly driver: Exclude<PhysicalDriverName, \"custom\">;\n    readonly maturity: ConfigurationMaturity;\n    readonly reason: string;\n    readonly recordPolicies: readonly string[];\n    readonly indexPolicies: readonly string[];\n    readonly maintenanceModes: readonly (\"manual\" | \"automatic\")[];\n}"
+        "export interface PhysicalCompositionCatalogEntry {\n    readonly engine: PhysicalEngineName;\n    readonly codec: BuiltInCodecName;\n    readonly driver: Exclude<PhysicalDriverName, \"custom\">;\n    readonly maturity: ConfigurationMaturity;\n    readonly reason: string;\n    readonly recordPolicies: readonly string[];\n    readonly indexPolicies: readonly string[];\n    readonly maintenanceModes: readonly (\"manual\" | \"automatic\")[];\n    /** Status is assigned per exact policy combination so one APSE profile can be promoted independently. */\n    readonly policyProfiles: readonly PhysicalPolicyProfile[];\n}"
       ]
     },
     {
@@ -1407,7 +1407,7 @@
       "role": "Engine/extension or supporting type",
       "sources": ["packages/core/src/physical/configuration-model.ts"],
       "signatures": [
-        "export interface PhysicalCompositionMaturityInput {\n    readonly engine: PhysicalEngineName;\n    readonly codecName: string;\n    readonly driverName: PhysicalDriverName;\n    /** Omitted or custom provenance never qualifies for a built-in catalog row. */\n    readonly codecProvenance?: BuiltInCodecName | \"custom\";\n    readonly driverProvenance?: Exclude<PhysicalDriverName, \"custom\"> | \"custom\";\n    readonly recordPolicy: string;\n    readonly indexPolicy: string;\n    readonly maintenanceMode: \"manual\" | \"automatic\";\n}"
+        "export interface PhysicalCompositionMaturityInput {\n    readonly engine: PhysicalEngineName;\n    readonly codecName: string;\n    readonly driverName: PhysicalDriverName;\n    /** Omitted or custom provenance never qualifies for a built-in catalog row. */\n    readonly codecProvenance?: BuiltInCodecName | \"custom\";\n    readonly driverProvenance?: Exclude<PhysicalDriverName, \"custom\"> | \"custom\";\n    readonly recordPolicy: string;\n    readonly indexPolicy: string;\n    readonly maintenanceMode: \"manual\" | \"automatic\";\n    readonly indexPageBytes?: {\n        readonly leafBytes: number;\n        readonly internalBytes: number;\n    };\n}"
       ]
     },
     {
@@ -1442,6 +1442,15 @@
       "sources": ["packages/core/src/query/planner/physical-plan.ts"],
       "signatures": [
         "export interface PhysicalPlan {\n    readonly optimizer?: OptimizerDiagnostics;\n    readonly distinctStrategy?: \"streaming\" | \"hash\";\n    readonly requiredFields?: readonly string[];\n    readonly indexOnly?: boolean;\n    readonly aggregationStrategy?: \"global\" | \"streaming\" | \"hash\" | \"projection\";\n    readonly boundary?: \"min\" | \"max\";\n    readonly lateMaterialization?: boolean;\n    readonly relational?: RelationalSelection;\n    readonly resultMode?: \"rows\" | \"roots\" | \"root-ids\";\n    readonly alias?: string;\n    readonly joins?: readonly PhysicalJoin[];\n    readonly drivingPredicate?: QueryPredicate;\n    readonly format: 1;\n    readonly accessPolicy?: AccessPolicy;\n    readonly collection: string;\n    readonly access: PhysicalAccess;\n    readonly appliedPredicates: readonly QueryPredicate[];\n    readonly residualPredicate?: QueryPredicate;\n    readonly producedOrdering: readonly QueryOrder[];\n    readonly requiredOrdering: readonly QueryOrder[];\n    readonly requiresSort: boolean;\n    readonly limit?: number;\n    readonly projection?: readonly string[];\n    readonly metadata: Readonly<DocumentRecord>;\n}"
+      ]
+    },
+    {
+      "package": "@duraxis/core",
+      "name": "PhysicalPolicyProfile",
+      "role": "Engine/extension or supporting type",
+      "sources": ["packages/core/src/physical/configuration-model.ts"],
+      "signatures": [
+        "export interface PhysicalPolicyProfile {\n    readonly records: string;\n    readonly indexes: string;\n    readonly maintenance: \"manual\" | \"automatic\";\n    readonly indexPages?: {\n        readonly leafBytes: number;\n        readonly internalBytes: number;\n    };\n    readonly status: ConfigurationMaturity;\n    readonly reason: string;\n}"
       ]
     },
     {

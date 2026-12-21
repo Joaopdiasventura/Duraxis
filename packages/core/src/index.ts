@@ -201,6 +201,7 @@ export type {
   PhysicalCompositionCatalogEntry,
   PhysicalCompositionMaturity,
   PhysicalCompositionMaturityInput,
+  PhysicalPolicyProfile,
   EffectivePhysicalConfiguration,
   PhysicalEngineName,
   PhysicalDriverName,

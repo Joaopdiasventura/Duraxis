@@ -12,16 +12,24 @@ export function physicalCompositionMatrix() {
   const rows = PHYSICAL_COMPOSITION_CATALOG.map((entry) => {
     const engine = entry.engine === "cpse" ? "CPSE" : "APSE",
       fixed = entry.maturity,
-      automatic = entry.engine === "apse" ? "experimental" : "unsupported";
-    return `| ${engine} | ${entry.codec} | ${entry.driver} | ${fixed} | ${automatic} | ${entry.recordPolicies.join(", ")} | ${entry.indexPolicies.join(", ")} |`;
+      automatic = entry.engine === "apse" ? "experimental" : "unsupported",
+      profiles = entry.policyProfiles
+        .map((profile) => {
+          const pages = profile.indexPages
+            ? ` @ leaf=${profile.indexPages.leafBytes}, internal=${profile.indexPages.internalBytes}`
+            : "";
+          return `${profile.records}/${profile.indexes}/${profile.maintenance}${pages}: ${profile.status}`;
+        })
+        .join("; ");
+    return `| ${engine} | ${entry.codec} | ${entry.driver} | ${fixed} | ${automatic} | ${entry.recordPolicies.join(", ")} | ${entry.indexPolicies.join(", ")} | ${profiles} |`;
   });
   return [
     "## Supported physical composition maturity",
     "",
-    "This table is generated from Core's exported `PHYSICAL_COMPOSITION_CATALOG`; the Core runtime diagnostic uses the same source. Status is specific to the listed engine, codec and driver. The policy columns enumerate valid physical policies for that row. APSE automatic maintenance has its own status column and remains experimental even when the selected fixed policy is unchanged.",
+    "This table is generated from Core's exported `PHYSICAL_COMPOSITION_CATALOG`; the Core runtime diagnostic uses the same source. Policy profile status is specific to engine, codec, driver, record policy, index policy, maintenance mode and, where listed, exact page sizes. APSE automatic maintenance remains experimental even when the selected fixed policy is unchanged.",
     "",
-    "| Engine | Codec | Driver | Fixed/manual status | Automatic maintenance | Record policies | Index policies |",
-    "| --- | --- | --- | --- | --- | --- | --- |",
+    "| Engine | Codec | Driver | Composition status | Automatic maintenance | Record policies | Index policies | Policy profile maturity |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ...rows,
   ].join("\n");
 }

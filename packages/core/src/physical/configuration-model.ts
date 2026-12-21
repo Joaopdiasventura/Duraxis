@@ -17,6 +17,49 @@ export interface PhysicalCompositionCatalogEntry {
   readonly recordPolicies: readonly string[];
   readonly indexPolicies: readonly string[];
   readonly maintenanceModes: readonly ("manual" | "automatic")[];
+  /** Status is assigned per exact policy combination so one APSE profile can be promoted independently. */
+  readonly policyProfiles: readonly PhysicalPolicyProfile[];
+}
+
+export interface PhysicalPolicyProfile {
+  readonly records: string;
+  readonly indexes: string;
+  readonly maintenance: "manual" | "automatic";
+  readonly indexPages?: { readonly leafBytes: number; readonly internalBytes: number };
+  readonly status: ConfigurationMaturity;
+  readonly reason: string;
+}
+
+function policyProfiles(
+  engine: PhysicalEngineName,
+  recordPolicies: readonly string[],
+  indexPolicies: readonly string[],
+  maintenanceModes: readonly ("manual" | "automatic")[],
+  fixedStatus: ConfigurationMaturity = "experimental",
+): readonly PhysicalPolicyProfile[] {
+  return recordPolicies.flatMap((records) =>
+    indexPolicies.flatMap((indexes) =>
+      maintenanceModes.map((maintenance) => ({
+        records,
+        indexes,
+        maintenance,
+        status:
+          engine === "apse" && maintenance === "automatic"
+            ? ("experimental" as const)
+            : engine === "apse"
+              ? ("experimental" as const)
+              : maintenance === "manual"
+                ? fixedStatus
+                : ("unsupported" as const),
+        reason:
+          engine === "apse" && maintenance === "automatic"
+            ? "APSE automatic maintenance has not passed its independent controller qualification."
+            : engine === "apse"
+              ? "This exact APSE fixed-policy profile has not completed its declared driver, compatibility, resource and performance qualification."
+              : "CPSE has no APSE maintenance policy.",
+      })),
+    ),
+  );
 }
 
 const drivers = ["memory", "disk", "s3"] as const;
@@ -36,6 +79,13 @@ const cpseEntries: PhysicalCompositionCatalogEntry[] = codecNames.flatMap((codec
       recordPolicies: ["codec-default"],
       indexPolicies: ["classic"],
       maintenanceModes: ["manual"] as const,
+      policyProfiles: policyProfiles(
+        "cpse",
+        ["codec-default"],
+        ["classic"],
+        ["manual"],
+        codec === "json" ? "stable" : "experimental",
+      ),
     })),
   ),
   apseEntries: PhysicalCompositionCatalogEntry[] = codecNames.flatMap((codec) =>
@@ -49,6 +99,23 @@ const cpseEntries: PhysicalCompositionCatalogEntry[] = codecNames.flatMap((codec
       recordPolicies: ["compact", "grouped", "selective"],
       indexPolicies: ["fixed", "adaptive"],
       maintenanceModes: ["manual", "automatic"] as const,
+      policyProfiles: [
+        ...policyProfiles(
+          "apse",
+          ["compact", "grouped", "selective"],
+          ["fixed", "adaptive"],
+          ["manual", "automatic"],
+        ),
+        {
+          records: "compact",
+          indexes: "fixed",
+          maintenance: "manual",
+          indexPages: { leafBytes: 4096, internalBytes: 4096 },
+          status: "experimental",
+          reason:
+            "The exact Compact/Fixed 4 KiB/manual APSE profile has not completed its declared driver, compatibility, resource and performance qualification.",
+        },
+      ],
     })),
   );
 
@@ -60,6 +127,9 @@ export const PHYSICAL_COMPOSITION_CATALOG: readonly PhysicalCompositionCatalogEn
         recordPolicies: Object.freeze([...entry.recordPolicies]),
         indexPolicies: Object.freeze([...entry.indexPolicies]),
         maintenanceModes: Object.freeze([...entry.maintenanceModes]),
+        policyProfiles: Object.freeze(
+          entry.policyProfiles.map((profile) => Object.freeze({ ...profile })),
+        ),
       }),
     ),
   );
@@ -74,6 +144,7 @@ export interface PhysicalCompositionMaturityInput {
   readonly recordPolicy: string;
   readonly indexPolicy: string;
   readonly maintenanceMode: "manual" | "automatic";
+  readonly indexPageBytes?: { readonly leafBytes: number; readonly internalBytes: number };
 }
 
 export interface PhysicalCompositionMaturity {
@@ -110,11 +181,19 @@ export function physicalCompositionMaturity(
       fixedPolicyStatus: "experimental",
       automaticMaintenanceStatus: "experimental",
     });
-  if (
-    !entry.recordPolicies.includes(input.recordPolicy) ||
-    !entry.indexPolicies.includes(input.indexPolicy) ||
-    !entry.maintenanceModes.includes(input.maintenanceMode)
-  )
+  const compatibleProfiles = entry.policyProfiles.filter(
+    (profile) =>
+      profile.records === input.recordPolicy &&
+      profile.indexes === input.indexPolicy &&
+      profile.maintenance === input.maintenanceMode &&
+      (!profile.indexPages ||
+        (profile.indexPages.leafBytes === input.indexPageBytes?.leafBytes &&
+          profile.indexPages.internalBytes === input.indexPageBytes?.internalBytes)),
+  );
+  const policyProfile =
+    compatibleProfiles.find((profile) => profile.indexPages) ??
+    compatibleProfiles.find((profile) => !profile.indexPages);
+  if (!policyProfile)
     return Object.freeze({
       status: "unsupported",
       reason: "The selected physical policy is not supported by this engine composition.",
@@ -123,12 +202,9 @@ export function physicalCompositionMaturity(
     });
   if (input.engine === "apse")
     return Object.freeze({
-      status: "experimental",
-      reason:
-        input.maintenanceMode === "automatic"
-          ? "APSE fixed policies and automatic maintenance are experimental; automatic-maintenance qualification gates remain open."
-          : entry.reason,
-      fixedPolicyStatus: "experimental",
+      status: policyProfile.status,
+      reason: policyProfile.reason,
+      fixedPolicyStatus: input.maintenanceMode === "manual" ? policyProfile.status : "experimental",
       automaticMaintenanceStatus: "experimental",
     });
   return Object.freeze({
@@ -157,6 +233,14 @@ export interface EffectivePhysicalConfiguration {
   readonly policies: {
     readonly records: string;
     readonly indexes: string;
+    readonly indexPages: {
+      readonly minBytes: number;
+      readonly targetBytes: number;
+      readonly maxBytes: number;
+      readonly leafBytes: number;
+      readonly internalBytes: number;
+      readonly overrides: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+    } | null;
     readonly maintenance: "manual" | "automatic";
   };
   readonly optimizer: {
@@ -200,6 +284,13 @@ export function describePhysicalConfiguration(
         ? "classic"
         : ((physicalStorage as Extract<PhysicalStorageOptions, { strategy: "adaptive" }>).indexes
             ?.policy ?? "fixed"),
+    indexOptions =
+      engine === "apse"
+        ? (physicalStorage as Extract<PhysicalStorageOptions, { strategy: "adaptive" }>).indexes
+        : undefined,
+    pageMin = indexOptions?.pageBytes?.min ?? 4096,
+    pageMax = indexOptions?.pageBytes?.max ?? 262144,
+    pageTarget = indexOptions?.pageBytes?.target ?? Math.min(pageMax, Math.max(pageMin, 16384)),
     maintenance =
       engine === "apse"
         ? ((physicalStorage as Extract<PhysicalStorageOptions, { strategy: "adaptive" }>)
@@ -214,6 +305,13 @@ export function describePhysicalConfiguration(
       recordPolicy: records,
       indexPolicy: indexes,
       maintenanceMode: maintenance,
+      indexPageBytes:
+        indexes === "fixed"
+          ? {
+              leafBytes: indexOptions?.leafBytes ?? pageTarget,
+              internalBytes: indexOptions?.internalBytes ?? pageTarget,
+            }
+          : undefined,
     });
   return Object.freeze({
     engine,
@@ -233,7 +331,22 @@ export function describePhysicalConfiguration(
       singleRuntime: capabilities?.singleRuntime === true,
       costProfile: capabilities?.costProfile ?? "custom",
     }),
-    policies: Object.freeze({ records, indexes, maintenance }),
+    policies: Object.freeze({
+      records,
+      indexes,
+      indexPages:
+        engine === "apse"
+          ? Object.freeze({
+              minBytes: pageMin,
+              targetBytes: pageTarget,
+              maxBytes: pageMax,
+              leafBytes: indexOptions?.leafBytes ?? pageTarget,
+              internalBytes: indexOptions?.internalBytes ?? pageTarget,
+              overrides: Object.freeze({ ...(indexOptions?.overrides ?? {}) }),
+            })
+          : null,
+      maintenance,
+    }),
     optimizer: Object.freeze({
       profile: optimizer.profile ?? null,
       strategy: optimizer.strategy,

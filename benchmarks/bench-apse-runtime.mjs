@@ -25,6 +25,7 @@ const iterations = Number(process.env.APSE_RUNTIME_SAMPLES ?? 30),
   cacheCondition = process.env.APSE_RUNTIME_CACHE ?? "warm",
   runIndex = Number(process.env.APSE_RUNTIME_RUN_INDEX ?? 0),
   seed = count * 1_000_003 + runIndex * 97;
+const qualificationMode = process.env.APSE_RUNTIME_REQUIRE_QUALIFICATION === "1";
 const stress = process.env.APSE_RUNTIME_STRESS === "1";
 const profileDiagnostics = process.env.APSE_RUNTIME_DIAGNOSTICS === "1";
 const progressEnabled = process.env.APSE_RUNTIME_PROGRESS === "1";
@@ -84,6 +85,10 @@ if (
   repetitions < 1
 )
   throw Error("Invalid benchmark bounds");
+if (qualificationMode && (repetitions < 20 || iterations < 100))
+  throw Error(
+    "Qualification mode requires at least 20 independent process repetitions and 100 measured operations per workload/run",
+  );
 if (!["narrow", "wide-sparse", "skewed"].includes(distribution))
   throw Error("APSE_RUNTIME_DISTRIBUTION must be narrow, wide-sparse, or skewed");
 if (!["cold", "warm"].includes(cacheCondition))
@@ -109,6 +114,17 @@ await writeFile(entry, chunks.find((chunk) => chunk.type === "chunk" && chunk.is
 const { inspectPhysical } = await import(pathToFileURL(entry).href);
 const baseModes = [
   { name: "cpse-json" },
+  { name: "cpse-binary", physicalCodec: "binary" },
+  {
+    name: "apse-compact-binary",
+    physicalCodec: "binary",
+    physicalStorage: {
+      strategy: "adaptive",
+      records: { policy: "compact" },
+      indexes: { policy: "fixed", leafBytes: 4096, internalBytes: 4096 },
+      maintenance: { mode: "manual", observeWorkload: false },
+    },
+  },
   { name: "cpse-segmented", recordFormat: "segmented" },
   ...["compact", "grouped", "selective"].map((policy) => ({
     name: `apse-${policy}`,
@@ -221,6 +237,18 @@ const modes = requestedModes
   : allModes;
 if (modes.length !== requestedModes?.length && requestedModes)
   throw Error("APSE_RUNTIME_MODES cannot contain duplicate modes");
+if (qualificationMode) {
+  const requiredModes = ["cpse-json", "cpse-binary", "apse-compact-binary"];
+  if (count !== 1_000 && count !== 10_000)
+    throw Error("Qualification mode supports only the declared 1K and 10K record datasets");
+  if (
+    modes.length !== requiredModes.length ||
+    requiredModes.some((name) => !modes.some((mode) => mode.name === name))
+  )
+    throw Error("Qualification mode requires CPSE JSON, CPSE Binary and APSE Compact Binary modes");
+  if (backends.includes("s3-test-transport"))
+    throw Error("The S3 SDK test transport is not live AWS qualification evidence; use s3-live");
+}
 const isolatedParent = process.env.APSE_RUNTIME_ISOLATED_CHILD !== "1";
 if (isolatedParent) {
   const directory = await mkdtemp(join(tmpdir(), "duraxis-apse-isolated-"));
@@ -444,6 +472,7 @@ if (isolatedParent) {
             storage: tracked.storage,
             recordFormat: mode.recordFormat,
             physicalStorage: mode.physicalStorage,
+            physicalCodec: mode.physicalCodec,
             optimizer: {
               strategy: "cost-based",
               objective: "latency",
@@ -519,6 +548,57 @@ if (isolatedParent) {
             recordFormat: mode.recordFormat ?? "json",
           },
           seed,
+          runIndex,
+          engine: mode.physicalStorage ? "apse" : "cpse",
+          codecSelection: mode.physicalCodec ?? "json",
+          driver: backend,
+          provenance: {
+            datasetRecords: count,
+            datasetDistribution: distribution,
+            workloadNames: [
+              "point",
+              "projection",
+              "range",
+              "join",
+              "aggregate",
+              "insert",
+              "update-index",
+              "delete",
+              "read-heavy",
+              "write-heavy",
+              "balanced",
+              "mixed",
+            ],
+            cacheCondition,
+            runtime: process.version,
+            platform: `${process.platform}/${process.arch}`,
+            sourceCommit: spawnSync("git", ["rev-parse", "HEAD"], {
+              encoding: "utf8",
+            }).stdout.trim(),
+            repetitions,
+            measuredOperationsPerWorkload: iterations,
+          },
+          policies: mode.physicalStorage ?? {
+            records: "codec-default",
+            indexes: "classic",
+            maintenance: "manual",
+          },
+          failures: [],
+          failed: false,
+          resourceLimits: {
+            nodeMaxOldSpaceSizeMiB:
+              process.execArgv
+                .find((arg) => arg.startsWith("--max-old-space-size="))
+                ?.split("=")[1] ?? null,
+            database: db.resourceLimits,
+          },
+          resolvedConfiguration: db.explainConfiguration(),
+          codec: {
+            name: db.explainConfiguration().codec.builtIn
+              ? (mode.physicalCodec ?? "json")
+              : "custom",
+            formatIdentity: db.explainConfiguration().codec.formatIdentity,
+          },
           workloads: [],
           ...(backend === "s3-live"
             ? {
@@ -965,7 +1045,7 @@ if (isolatedParent) {
                 for (let n = 0; n < 4; n++)
                   await tx.upsertDocument("rows", document(count + iterations + i * 4 + n));
               }),
-            Math.min(10, iterations),
+            iterations,
             (i) =>
               [0, 1, 2, 3].reduce(
                 (sum, n) =>
@@ -1212,6 +1292,7 @@ if (isolatedParent) {
           result.failed = true;
           result.failure = error instanceof Error ? error.message : String(error);
           result.failureCode = error?.code ?? "BENCHMARK_ERROR";
+          result.failures.push({ message: result.failure, code: result.failureCode });
           result.integrity = "failed";
           await persistReport();
           throw error;

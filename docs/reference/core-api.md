@@ -1093,6 +1093,14 @@ export interface EffectivePhysicalConfiguration {
   readonly policies: {
     readonly records: string;
     readonly indexes: string;
+    readonly indexPages: {
+      readonly minBytes: number;
+      readonly targetBytes: number;
+      readonly maxBytes: number;
+      readonly leafBytes: number;
+      readonly internalBytes: number;
+      readonly overrides: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+    } | null;
     readonly maintenance: "manual" | "automatic";
   };
   readonly optimizer: {
@@ -2222,6 +2230,8 @@ export interface PhysicalCompositionCatalogEntry {
   readonly recordPolicies: readonly string[];
   readonly indexPolicies: readonly string[];
   readonly maintenanceModes: readonly ("manual" | "automatic")[];
+  /** Status is assigned per exact policy combination so one APSE profile can be promoted independently. */
+  readonly policyProfiles: readonly PhysicalPolicyProfile[];
 }
 ```
 
@@ -2263,6 +2273,10 @@ export interface PhysicalCompositionMaturityInput {
   readonly recordPolicy: string;
   readonly indexPolicy: string;
   readonly maintenanceMode: "manual" | "automatic";
+  readonly indexPageBytes?: {
+    readonly leafBytes: number;
+    readonly internalBytes: number;
+  };
 }
 ```
 
@@ -2329,6 +2343,24 @@ export interface PhysicalPlan {
   readonly limit?: number;
   readonly projection?: readonly string[];
   readonly metadata: Readonly<DocumentRecord>;
+}
+```
+
+## PhysicalPolicyProfile
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/physical/configuration-model.ts).
+
+```ts
+export interface PhysicalPolicyProfile {
+  readonly records: string;
+  readonly indexes: string;
+  readonly maintenance: "manual" | "automatic";
+  readonly indexPages?: {
+    readonly leafBytes: number;
+    readonly internalBytes: number;
+  };
+  readonly status: ConfigurationMaturity;
+  readonly reason: string;
 }
 ```
 

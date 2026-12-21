@@ -5,7 +5,10 @@ import { builtInStorageDriverName } from "@duraxis/storage/internal/driver-prove
 import { JSONCodec } from "../../../physical/codecs/json/json-codec.js";
 import { SegmentedCodec } from "../../../physical/codecs/segmented/segmented-codec.js";
 import { BinaryCodec } from "../../../physical/codecs/binary/binary-codec.js";
-import { PHYSICAL_COMPOSITION_CATALOG } from "../../../physical/configuration-model.js";
+import {
+  PHYSICAL_COMPOSITION_CATALOG,
+  physicalCompositionMaturity,
+} from "../../../physical/configuration-model.js";
 import { STORAGE_COST_PROFILES } from "../../../query/planner/optimizer-options.js";
 
 describe("effective physical configuration", () => {
@@ -141,6 +144,111 @@ describe("effective physical configuration", () => {
       fixedPolicyStatus: "experimental",
       automaticMaintenanceStatus: "experimental",
     });
+  });
+
+  it("reports the resolved built-in Binary identity and exact fixed manual APSE policies", () => {
+    const report = new DuraxisDatabase({
+      storage: new MemoryStorageDriver(),
+      physicalCodec: "binary",
+      physicalStorage: {
+        strategy: "adaptive",
+        records: { policy: "compact" },
+        indexes: { policy: "fixed", leafBytes: 4096, internalBytes: 4096 },
+        maintenance: { mode: "manual" },
+      },
+    }).explainConfiguration();
+    expect(report).toMatchObject({
+      engine: "apse",
+      codec: { id: "binary-v1", formatIdentity: "binary-v1", builtIn: true },
+      driver: { kind: "memory" },
+      policies: {
+        records: "compact",
+        indexes: "fixed",
+        indexPages: {
+          minBytes: 4096,
+          targetBytes: 16384,
+          maxBytes: 262144,
+          leafBytes: 4096,
+          internalBytes: 4096,
+        },
+        maintenance: "manual",
+      },
+      maturity: { status: "experimental", fixedPolicyStatus: "experimental" },
+    });
+  });
+
+  it("tracks APSE maturity per exact policy profile and leaves other policies experimental", () => {
+    const candidate = PHYSICAL_COMPOSITION_CATALOG.find(
+      (entry) => entry.engine === "apse" && entry.codec === "binary" && entry.driver === "memory",
+    );
+    expect(candidate?.policyProfiles).toContainEqual(
+      expect.objectContaining({
+        records: "compact",
+        indexes: "fixed",
+        maintenance: "manual",
+        indexPages: { leafBytes: 4096, internalBytes: 4096 },
+        status: "experimental",
+      }),
+    );
+    const exact = physicalCompositionMaturity({
+        engine: "apse",
+        codecName: "binary",
+        codecProvenance: "binary",
+        driverName: "memory",
+        driverProvenance: "memory",
+        recordPolicy: "compact",
+        indexPolicy: "fixed",
+        maintenanceMode: "manual",
+        indexPageBytes: { leafBytes: 4096, internalBytes: 4096 },
+      }),
+      otherPageSize = physicalCompositionMaturity({
+        engine: "apse",
+        codecName: "binary",
+        codecProvenance: "binary",
+        driverName: "memory",
+        driverProvenance: "memory",
+        recordPolicy: "compact",
+        indexPolicy: "fixed",
+        maintenanceMode: "manual",
+        indexPageBytes: { leafBytes: 16384, internalBytes: 16384 },
+      });
+    expect(exact.reason).toContain("exact Compact/Fixed 4 KiB/manual");
+    expect(otherPageSize.reason).not.toContain("exact Compact/Fixed 4 KiB/manual");
+    expect(candidate?.policyProfiles).toContainEqual(
+      expect.objectContaining({
+        records: "grouped",
+        indexes: "adaptive",
+        maintenance: "manual",
+        status: "experimental",
+      }),
+    );
+    const unsupported = physicalCompositionMaturity({
+      engine: "apse",
+      codecName: "binary",
+      codecProvenance: "binary",
+      driverName: "memory",
+      driverProvenance: "memory",
+      recordPolicy: "compact",
+      indexPolicy: "adaptive",
+      maintenanceMode: "automatic",
+    });
+    expect(unsupported).toMatchObject({
+      status: "experimental",
+      fixedPolicyStatus: "experimental",
+      automaticMaintenanceStatus: "experimental",
+    });
+    expect(
+      physicalCompositionMaturity({
+        engine: "apse",
+        codecName: "binary",
+        codecProvenance: "binary",
+        driverName: "memory",
+        driverProvenance: "memory",
+        recordPolicy: "unknown",
+        indexPolicy: "fixed",
+        maintenanceMode: "manual",
+      }).status,
+    ).toBe("unsupported");
   });
 
   it("reports a safe complete-record fallback when authenticated ranges are unavailable", () => {
