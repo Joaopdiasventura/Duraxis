@@ -13,7 +13,10 @@ import {
   planStorageRead,
   MAX_RECORD_DIRECTORY_BYTES,
 } from "./segmented-format.js";
-import { encodeOwnedDocument } from "../../../catalog/collection-schema-model.js";
+import {
+  encodeOwnedDocument,
+  serializeDocumentJson,
+} from "../../../catalog/collection-schema-model.js";
 import { JSONCodec } from "../json/json-codec.js";
 import { assertDigest, sha256 } from "../../../integrity/integrity.js";
 import { ResourceExhaustedError } from "../../../resources/resource-manager.js";
@@ -61,7 +64,7 @@ export class SegmentedCodec implements PhysicalCodec {
     encode(value, _schema, _layout, limits, encoding) {
       return limits
         ? encodeOwnedDocument(value, limits, encoding)
-        : new TextEncoder().encode(JSON.stringify(value));
+        : new TextEncoder().encode(serializeDocumentJson(value, Number.MAX_SAFE_INTEGER));
     },
     finalize(bytes) {
       return encodeSegmentedRecord(bytes);
@@ -76,7 +79,7 @@ export class SegmentedCodec implements PhysicalCodec {
         persistedBytes: bytes,
         preparedSize: prepared.byteLength,
         serializedSize: bytes.byteLength,
-        logicalSize: this.logicalSize(value, schema, layout),
+        logicalSize: prepared.byteLength,
         integrity: { algorithm: "sha-256", digest: sha256(bytes) },
         representation: {
           kind: "self-describing",
@@ -123,7 +126,7 @@ export class SegmentedCodec implements PhysicalCodec {
       return this.encodeDetailed(value).serializedSize;
     },
     logicalSize(value) {
-      return new TextEncoder().encode(JSON.stringify(value)).byteLength;
+      return Buffer.byteLength(serializeDocumentJson(value, Number.MAX_SAFE_INTEGER));
     },
     planStorageRead(reference) {
       const plan = planStorageRead(reference);

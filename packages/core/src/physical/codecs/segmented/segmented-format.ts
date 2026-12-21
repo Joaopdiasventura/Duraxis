@@ -1,5 +1,6 @@
 import { sha256, assertDigest } from "../../../integrity/integrity.js";
 import type { DocumentRecord } from "../../../catalog/collection-schema-model.js";
+import { serializeDocumentJson } from "../../../catalog/collection-schema-model.js";
 import { ResourceExhaustedError } from "../../../resources/resource-manager.js";
 import { estimateBytes } from "../../../resources/resource-manager.js";
 import type { StorageRangeObject } from "@duraxis/storage";
@@ -185,7 +186,7 @@ export function encodeSegmentedRecord(json: Uint8Array): Uint8Array {
   for (const field of Object.keys(value).sort()) {
     if (field === "__proto__") throw new Error("Unsafe record field");
 
-    const segment = Buffer.from(JSON.stringify(value[field]));
+    const segment = Buffer.from(serializeDocumentJson(value[field], Number.MAX_SAFE_INTEGER));
 
     fields.push({ field, offset, length: segment.byteLength, digest: sha256(segment) });
     segments.push(segment);
@@ -331,7 +332,10 @@ export function decodeSegmentedRecord(
     });
   }
 
-  if (Buffer.byteLength(JSON.stringify(document)) !== directory.logicalBytes)
+  if (
+    Buffer.byteLength(serializeDocumentJson(document, Number.MAX_SAFE_INTEGER)) !==
+    directory.logicalBytes
+  )
     throw new Error("Segmented logical document size mismatch");
 
   return document;

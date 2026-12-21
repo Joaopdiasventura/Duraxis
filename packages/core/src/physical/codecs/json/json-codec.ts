@@ -2,7 +2,10 @@ import type {
   DocumentRecord,
   CollectionDefinition,
 } from "../../../catalog/collection-schema-model.js";
-import { encodeOwnedDocument } from "../../../catalog/collection-schema-model.js";
+import {
+  encodeOwnedDocument,
+  serializeDocumentJson,
+} from "../../../catalog/collection-schema-model.js";
 import type { ResourceLimits } from "../../../resources/resource-manager.js";
 import type {
   PhysicalCodec,
@@ -85,7 +88,7 @@ export class JSONCodec implements PhysicalCodec {
     },
     encode(value, _schema, _layout, limits, encoding) {
       if (limits) return encodeOwnedDocument(value, limits, encoding);
-      return encoder.encode(JSON.stringify(value));
+      return encoder.encode(serializeDocumentJson(value, Number.MAX_SAFE_INTEGER));
     },
     finalize(bytes) {
       return bytes;
@@ -100,7 +103,7 @@ export class JSONCodec implements PhysicalCodec {
         persistedBytes: bytes,
         preparedSize: bytes.byteLength,
         serializedSize: bytes.byteLength,
-        logicalSize: this.logicalSize(value, schema, layout),
+        logicalSize: bytes.byteLength,
         integrity: { algorithm: "sha-256", digest: sha256(bytes) },
         representation: { kind: "self-describing", formatIdentity: "cpse-json-segmented-v1" },
       };
@@ -125,7 +128,7 @@ export class JSONCodec implements PhysicalCodec {
       return this.encode(value, schema, layout).byteLength;
     },
     logicalSize(value) {
-      return encoder.encode(JSON.stringify(value)).byteLength;
+      return Buffer.byteLength(serializeDocumentJson(value, Number.MAX_SAFE_INTEGER));
     },
     planStorageRead(reference) {
       const plan = planStorageRead(reference);
