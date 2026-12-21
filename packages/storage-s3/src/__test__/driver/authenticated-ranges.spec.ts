@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { Readable } from "node:stream";
-import { S3StorageDriver } from "../index.js";
+import { S3StorageDriver } from "../../index.js";
 import { FakeS3, testOptions, serviceError } from "./fake-s3.js";
 afterEach(() => vi.restoreAllMocks());
 it.each(["complete", "range"])(

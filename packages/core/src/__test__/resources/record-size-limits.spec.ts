@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { JSONCodec } from "../physical/codecs/json/json-codec.js";
-import { SegmentedCodec } from "../physical/codecs/segmented/segmented-codec.js";
-import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
-import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
-import { DEFAULT_RESOURCE_LIMITS, ResourceScope } from "../resources/resource-manager.js";
-import { compileLayout } from "../physical/codecs/binary/layout-format.js";
-import type { PhysicalCodec } from "../physical/contracts/physical-codec.js";
-import type { CollectionDefinition } from "../catalog/collection-schema-model.js";
-import { sha256 } from "../integrity/integrity.js";
+import { JSONCodec } from "../../physical/codecs/json/json-codec.js";
+import { SegmentedCodec } from "../../physical/codecs/segmented/segmented-codec.js";
+import { BinaryCodec } from "../../physical/codecs/binary/binary-codec.js";
+import { createPhysicalStorage } from "../../physical/composition/physical-storage-factory.js";
+import { DEFAULT_RESOURCE_LIMITS, ResourceScope } from "../../resources/resource-manager.js";
+import { compileLayout } from "../../physical/codecs/binary/layout-format.js";
+import type { PhysicalCodec } from "../../physical/contracts/physical-codec.js";
+import type { CollectionDefinition } from "../../catalog/collection-schema-model.js";
+import { sha256 } from "../../integrity/integrity.js";
 
 const schema: CollectionDefinition = {
   name: "bounded_records",

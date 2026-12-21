@@ -15,16 +15,16 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import ts from "typescript";
-import { runCLI } from "../cli.js";
-import { loadConfig, importFile } from "../config.js";
-import { detectProject, selectManager } from "../init/project-detector.js";
-import { commands, helpText } from "../registry/command-registry.js";
-import { parseCommand } from "../registry/argument-parser.js";
-import { compare, satisfies } from "../dependencies/version-compatibility.js";
-import { RegistryClient } from "../dependencies/registry-client.js";
-import { resolveDependencies } from "../dependencies/dependency-resolver.js";
-import { addFile, executeFiles, type FilePlan } from "../filesystem/file-plan.js";
-import type { ProcessRequest } from "../dependencies/package-manager.js";
+import { runCLI } from "../../cli.js";
+import { loadConfig, importFile } from "../../config.js";
+import { detectProject, selectManager } from "../../init/project-detector.js";
+import { commands, helpText } from "../../registry/command-registry.js";
+import { parseCommand } from "../../registry/argument-parser.js";
+import { compare, satisfies } from "../../dependencies/version-compatibility.js";
+import { RegistryClient } from "../../dependencies/registry-client.js";
+import { resolveDependencies } from "../../dependencies/dependency-resolver.js";
+import { addFile, executeFiles, type FilePlan } from "../../filesystem/file-plan.js";
+import type { ProcessRequest } from "../../dependencies/package-manager.js";
 const roots: string[] = [];
 beforeEach(() => {
   for (const key of Object.keys(process.env))
@@ -77,7 +77,7 @@ async function linkPackages(root: string) {
     );
   await mkdir(join(root, "node_modules/@types"), { recursive: true });
   await symlink(
-    resolve(import.meta.dirname, "../../../../node_modules/@types/node"),
+    resolve(import.meta.dirname, "../../../../../node_modules/@types/node"),
     join(root, "node_modules/@types/node"),
     process.platform === "win32" ? "junction" : "dir",
   );
@@ -88,7 +88,9 @@ async function linkPackages(root: string) {
     join(root, "node_modules/reflect-metadata"),
     process.platform === "win32" ? "junction" : "dir",
   );
-  const nestRequire = createRequire(resolve(import.meta.dirname, "../../../../nestjs/package.json"));
+  const nestRequire = createRequire(
+    resolve(import.meta.dirname, "../../../../nestjs/package.json"),
+  );
   await mkdir(join(root, "node_modules/@nestjs"), { recursive: true });
   for (const name of ["common", "core"])
     await symlink(

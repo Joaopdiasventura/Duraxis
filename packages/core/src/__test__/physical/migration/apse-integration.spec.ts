@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import { join, dirname, basename } from "node:path";
 import { createRequire } from "node:module";
 
-import { DuraxisDatabase } from "../database/duraxis-database.js";
-import { verifyOfflineRecovery } from "../recovery/offline-recovery.js";
-import { TransactionConflictError } from "../errors/transaction-conflict.error.js";
+import { DuraxisDatabase } from "../../../database/duraxis-database.js";
+import { verifyOfflineRecovery } from "../../../recovery/offline-recovery.js";
+import { TransactionConflictError } from "../../../errors/transaction-conflict.error.js";
 import type { StorageDriver } from "@duraxis/storage";
 
 const parent = {
@@ -42,20 +42,23 @@ it.for(["memory", "disk", "s3-test"] as const)(
   { timeout: 30000 },
   async (backend) => {
     const { AsyncDiskStorageDriver } = await import(
-      new URL("../../../storage-disk/dist/index.js", import.meta.url).href
+      new URL("../../../../../storage-disk/dist/index.js", import.meta.url).href
     );
     const { S3StorageDriver } = await import(
-      new URL("../../../storage-s3/dist/index.js", import.meta.url).href
+      new URL("../../../../../storage-s3/dist/index.js", import.meta.url).href
     );
     const { FakeS3Transport, testOptions } = await import(
-      new URL("../../../../../storage-s3/src/__test__/fake-s3.transport.ts", import.meta.url).href
+      new URL("../../../../../storage-s3/src/__test__/driver/fake-s3.transport.ts", import.meta.url)
+        .href
     );
     const directory = await mkdtemp(join(tmpdir(), "duraxis-apse-"));
     let storage: StorageDriver,
       restore = () => {};
     if (backend === "disk") storage = await AsyncDiskStorageDriver.open({ directory });
     else if (backend === "s3-test") {
-      const require = createRequire(new URL("../../../../../storage-s3/package.json", import.meta.url)),
+      const require = createRequire(
+          new URL("../../../../../storage-s3/package.json", import.meta.url),
+        ),
         { S3Client } = require("@aws-sdk/client-s3");
       const transport = new FakeS3Transport(),
         spy = vi

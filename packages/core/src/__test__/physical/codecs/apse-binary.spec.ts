@@ -5,18 +5,18 @@ import {
   digest,
   frame,
   unframe,
-} from "../physical/codecs/binary/binary-format.js";
-import { encodeValue, decodeValue } from "../physical/codecs/binary/value-format.js";
+} from "../../../physical/codecs/binary/binary-format.js";
+import { encodeValue, decodeValue } from "../../../physical/codecs/binary/value-format.js";
 import {
   compileLayout,
   decodeLayout,
   encodeLayout,
   LayoutSnapshot,
   layoutIdentity,
-} from "../physical/codecs/binary/layout-format.js";
-import { adaptivePages } from "../physical/codecs/binary/page-format.js";
-import type { CollectionDefinition } from "../catalog/collection-schema-model.js";
-import type { BPlusTreeNode } from "../indexes/bptree/bptree-node.js";
+} from "../../../physical/codecs/binary/layout-format.js";
+import { adaptivePages } from "../../../physical/codecs/binary/page-format.js";
+import type { CollectionDefinition } from "../../../catalog/collection-schema-model.js";
+import type { BPlusTreeNode } from "../../../indexes/bptree/bptree-node.js";
 
 const schema: CollectionDefinition = {
   name: "items",

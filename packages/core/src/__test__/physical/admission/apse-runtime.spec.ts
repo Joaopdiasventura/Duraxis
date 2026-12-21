@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { DuraxisDatabase } from "../database/duraxis-database.js";
-import { verifyOfflineRecovery } from "../recovery/offline-recovery.js";
-import type { DuraxisDatabaseOptions } from "../database/duraxis-database.js";
+import { DuraxisDatabase } from "../../../database/duraxis-database.js";
+import { verifyOfflineRecovery } from "../../../recovery/offline-recovery.js";
+import type { DuraxisDatabaseOptions } from "../../../database/duraxis-database.js";
 
 const schema = {
   name: "items",

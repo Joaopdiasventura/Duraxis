@@ -1,11 +1,11 @@
-import { stableHttpAdmission } from "./stable-http-admission.js";
+import { stableHttpAdmission } from "../../conformance/stable-http-admission.js";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { afterEach, expect, it, vi } from "vitest";
 import { DuraxisDatabase, RecordLockManager, TransactionConcurrency } from "@duraxis/core";
-import { S3StorageDriver } from "../index.js";
+import { S3StorageDriver } from "../../../index.js";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -105,8 +105,8 @@ async function setup(shared = true) {
     done: Promise<{ stage: string; error?: string; calls: number }>;
   } {
     const script = `
-      import { DuraxisDatabase, TransactionConcurrency } from ${JSON.stringify(new URL("../../../core/dist/index.js", import.meta.url).href)};
-      import { S3StorageDriver } from ${JSON.stringify(new URL("../../dist/index.js", import.meta.url).href)};
+      import { DuraxisDatabase, TransactionConcurrency } from ${JSON.stringify(new URL("../../../../../core/dist/index.js", import.meta.url).href)};
+      import { S3StorageDriver } from ${JSON.stringify(new URL("../../../../dist/index.js", import.meta.url).href)};
       const database = new DuraxisDatabase({ storage: new S3StorageDriver(${JSON.stringify(options)}) });
       let calls = 0;
       try {
@@ -271,8 +271,8 @@ it("retains acknowledged outcomes and denies takeover after a real stable-owner 
   const { database, options } = await setup(false);
   await database.close({ closeStorage: true });
   const script = `
-    import { DuraxisDatabase } from ${JSON.stringify(new URL("../../../core/dist/index.js", import.meta.url).href)};
-    import { S3StorageDriver } from ${JSON.stringify(new URL("../../dist/index.js", import.meta.url).href)};
+    import { DuraxisDatabase } from ${JSON.stringify(new URL("../../../../../core/dist/index.js", import.meta.url).href)};
+    import { S3StorageDriver } from ${JSON.stringify(new URL("../../../../dist/index.js", import.meta.url).href)};
     const db = new DuraxisDatabase({ storage: new S3StorageDriver(${JSON.stringify(options)}) });
     let id;
     await db.transaction(async tx => { id = tx.id; await tx.updateDocument("accounts", 1, { balance: 77 }); });

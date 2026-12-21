@@ -1,7 +1,7 @@
-import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
+import { createPhysicalStorage } from "../../physical/composition/physical-storage-factory.js";
 import { it, expect } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { OwnershipTables } from "../concurrency/ownership-tables.js";
+import { OwnershipTables } from "../../concurrency/ownership-tables.js";
 it("shares immutable lock and lease roots across independent table instances", async () => {
   const storage = new MemoryStorageDriver();
   const first = new OwnershipTables(storage, createPhysicalStorage({})),

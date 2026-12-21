@@ -3,9 +3,9 @@ import { readFile } from "node:fs/promises";
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { DuraxisDatabase, verifyOfflineRecovery } from "@duraxis/core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { S3OwnershipRecovery, S3StorageDriver } from "../index.js";
-import { encodeObject, HEADER_BYTES } from "../s3-object.codec.js";
-import { FakeS3, serviceError, testOptions } from "./fake-s3.js";
+import { S3OwnershipRecovery, S3StorageDriver } from "../../index.js";
+import { encodeObject, HEADER_BYTES } from "../../s3-object.codec.js";
+import { FakeS3, serviceError, testOptions } from "../driver/fake-s3.js";
 
 let service: FakeS3;
 const options = { ...testOptions, prefix: "recover", ownership: "exclusive" as const };

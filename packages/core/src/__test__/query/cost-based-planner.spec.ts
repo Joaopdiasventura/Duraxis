@@ -16,7 +16,7 @@ import {
   type QueryPredicate,
   type OptimizerOptions,
   type AggregateQuery,
-} from "../index.js";
+} from "../../index.js";
 
 const schema = {
   name: "items",

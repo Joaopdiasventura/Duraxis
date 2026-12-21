@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { DuraxisDatabase } from "@duraxis/core";
 import { cp } from "node:fs/promises";
-import { AsyncDiskStorageDriver } from "../async-disk-storage.driver.js";
+import { AsyncDiskStorageDriver } from "../../async-disk-storage.driver.js";
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {

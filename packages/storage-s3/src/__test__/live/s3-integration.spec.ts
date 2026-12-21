@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { DeleteObjectCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
 import { defineStorageConformanceSuite } from "@duraxis/storage-testkit";
 import { afterAll, describe, expect, it } from "vitest";
-import { S3StorageDriver, type S3StorageDriverOptions } from "../index.js";
-import { defineDatabaseScenarios } from "./database-scenarios.js";
+import { S3StorageDriver, type S3StorageDriverOptions } from "../../index.js";
+import { defineDatabaseScenarios } from "../conformance/database-scenarios.js";
 import { DuraxisDatabase, verifyOfflineRecovery } from "@duraxis/core";
 
 const enabled = process.env.DURAXIS_S3_INTEGRATION == "1";

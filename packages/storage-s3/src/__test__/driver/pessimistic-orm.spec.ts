@@ -1,4 +1,4 @@
-import { decodeObject } from "../s3-object.codec.js";
+import { decodeObject } from "../../s3-object.codec.js";
 import "reflect-metadata";
 import { afterEach, expect, it, vi } from "vitest";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
@@ -9,7 +9,7 @@ import {
   RecordLockManager,
 } from "@duraxis/core";
 import { Column, Entity, PrimaryGeneratedColumn, DuraxisORM } from "@duraxis/orm";
-import { S3StorageDriver } from "../index.js";
+import { S3StorageDriver } from "../../index.js";
 import { FakeS3, testOptions } from "./fake-s3.js";
 
 @Entity("locked_orm_accounts")

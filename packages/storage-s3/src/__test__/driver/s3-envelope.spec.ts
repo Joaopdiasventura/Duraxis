@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { encodeObject, decodeObject } from "../s3-object.codec.js";
-import { S3StorageDriver } from "../index.js";
+import { encodeObject, decodeObject } from "../../s3-object.codec.js";
+import { S3StorageDriver } from "../../index.js";
 import { FakeS3, testOptions } from "./fake-s3.js";
 
 afterEach(() => vi.restoreAllMocks());

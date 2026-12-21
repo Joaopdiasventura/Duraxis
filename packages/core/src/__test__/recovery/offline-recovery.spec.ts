@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import { expect, it, vi } from "vitest";
-import { DuraxisDatabase, verifyOfflineRecovery } from "../index.js";
-import { decodeControlHead, encodeControlHead } from "../__test__/physical-fixtures.js";
-import { StorageKeyManager } from "../security/storage-key-manager.js";
-import { BPlusTree } from "../indexes/bptree/bptree.js";
-import { BPlusTreeNodeStore } from "../indexes/bptree/bptree-node-store.js";
-import { BPlusTreeNodeCache } from "../indexes/bptree/bptree-node-cache.js";
-import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
-import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
+import { DuraxisDatabase, verifyOfflineRecovery } from "../../index.js";
+import { decodeControlHead, encodeControlHead } from "../physical-fixtures.js";
+import { StorageKeyManager } from "../../security/storage-key-manager.js";
+import { BPlusTree } from "../../indexes/bptree/bptree.js";
+import { BPlusTreeNodeStore } from "../../indexes/bptree/bptree-node-store.js";
+import { BPlusTreeNodeCache } from "../../indexes/bptree/bptree-node-cache.js";
+import { BinaryCodec } from "../../physical/codecs/binary/binary-codec.js";
+import { createPhysicalStorage } from "../../physical/composition/physical-storage-factory.js";
 
 it.each(["json", "segmented"] as const)(
   "verifies every namespace and transaction evidence without mutating %s data",

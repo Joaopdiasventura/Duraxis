@@ -2,16 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 
-import { DuraxisDatabase } from "../database/duraxis-database.js";
+import { DuraxisDatabase } from "../../database/duraxis-database.js";
 
-import { decodeManifest, MANIFEST_KEY } from "../__test__/physical-fixtures.js";
+import { decodeManifest, MANIFEST_KEY } from "../physical-fixtures.js";
 
-import { ManifestSnapshotReader } from "../snapshots/snapshot-reader.js";
+import { ManifestSnapshotReader } from "../../snapshots/snapshot-reader.js";
 
-import { ManifestReachabilityScanner } from "../gc/reachability-scanner.js";
+import { ManifestReachabilityScanner } from "../../gc/reachability-scanner.js";
 
-import { StorageKeyManager } from "../security/storage-key-manager.js";
-import { PrimaryIndex } from "../indexes/primary/primary-index.js";
+import { StorageKeyManager } from "../../security/storage-key-manager.js";
+import { PrimaryIndex } from "../../indexes/primary/primary-index.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

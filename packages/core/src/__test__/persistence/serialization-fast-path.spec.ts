@@ -3,9 +3,9 @@ import {
   encodeDocument,
   validateDocument,
   normalizeCollection,
-} from "../catalog/collection-schema-model.js";
-import { serializeJson } from "../resources/json-serialization.js";
-import { resourceLimits, ResourceExhaustedError } from "../resources/resource-manager.js";
+} from "../../catalog/collection-schema-model.js";
+import { serializeJson } from "../../resources/json-serialization.js";
+import { resourceLimits, ResourceExhaustedError } from "../../resources/resource-manager.js";
 
 describe("validated native document encoding", () => {
   it("keeps Date and undefined normalization specific to declared columns", () => {

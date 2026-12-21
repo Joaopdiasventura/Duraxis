@@ -3,10 +3,13 @@ import {
   normalizeColumnValue,
   validateGenerationRule,
   generateDocumentValues,
-} from "../generation/generated-value.js";
-import { normalizeCollection, type FieldDefinition } from "../catalog/collection-schema-model.js";
-import { SCHEMA_TRANSFORMATION } from "../transactions/transaction.js";
-import { DuraxisDatabase } from "../database/duraxis-database.js";
+} from "../../generation/generated-value.js";
+import {
+  normalizeCollection,
+  type FieldDefinition,
+} from "../../catalog/collection-schema-model.js";
+import { SCHEMA_TRANSFORMATION } from "../../transactions/transaction.js";
+import { DuraxisDatabase } from "../../database/duraxis-database.js";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 
 const schema = {
@@ -218,7 +221,7 @@ describe("JSON and declarative constraints", () => {
     ).toThrow();
     const db = new DuraxisDatabase({ storage: new MemoryStorageDriver() });
     await db.defineCollection(schema);
-    const { validateQuery } = await import("../query/validation/query-validator.js");
+    const { validateQuery } = await import("../../query/validation/query-validator.js");
     const catalog = new Map([[schema.name, normalizeCollection(schema)]]);
     for (const where of [
       { type: "comparison", field: "data", operator: "eq", value: null },

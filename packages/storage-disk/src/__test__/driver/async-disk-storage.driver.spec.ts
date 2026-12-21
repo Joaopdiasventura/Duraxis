@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { defineStorageConformanceSuite } from "@duraxis/storage-testkit";
-import { AsyncDiskStorageDriver, type DiskFaultPoint } from "../async-disk-storage.driver.js";
+import { AsyncDiskStorageDriver, type DiskFaultPoint } from "../../async-disk-storage.driver.js";
 import { DuraxisDatabase } from "@duraxis/core";
 
 const directories: string[] = [];
@@ -151,11 +151,11 @@ async function linuxProcessIdentity(): Promise<string> {
 }
 
 function builtModuleUrl(): string {
-  return pathToFileURL(resolve(import.meta.dirname, "../../dist/index.js")).href;
+  return pathToFileURL(resolve(import.meta.dirname, "../../../dist/index.js")).href;
 }
 
 function coreBuiltModuleUrl(): string {
-  return pathToFileURL(resolve(import.meta.dirname, "../../../core/dist/index.js")).href;
+  return pathToFileURL(resolve(import.meta.dirname, "../../../../core/dist/index.js")).href;
 }
 
 describe("AsyncDiskStorageDriver persistence", () => {

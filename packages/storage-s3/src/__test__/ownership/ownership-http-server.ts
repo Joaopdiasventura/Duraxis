@@ -5,7 +5,7 @@ import {
   ListObjectsV2Command,
   PutObjectCommand,
 } from "@aws-sdk/client-s3";
-import { FakeS3Transport } from "./fake-s3.transport.js";
+import { FakeS3Transport } from "../driver/fake-s3.transport.js";
 
 /** Real SDK transport for ownership/crash tests; shares the conditional fake service protocol. */
 export async function ownershipHttpServer() {

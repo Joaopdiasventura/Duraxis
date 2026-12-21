@@ -13,8 +13,8 @@ import {
   type QueryRow,
   type SortSpillStore,
   type LogicalQuery,
-} from "../index.js";
-import type { PrimaryKeyValue } from "../generation/primary-key.js";
+} from "../../index.js";
+import type { PrimaryKeyValue } from "../../generation/primary-key.js";
 
 const PEOPLE = {
   name: "people",

@@ -1,7 +1,7 @@
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import { describe, expect, it } from "vitest";
-import { JSONCodec } from "../physical/codecs/json/json-codec.js";
-import type { PhysicalCodec } from "../physical/contracts/physical-codec.js";
+import { JSONCodec } from "../../physical/codecs/json/json-codec.js";
+import type { PhysicalCodec } from "../../physical/contracts/physical-codec.js";
 import {
   DuraxisDatabase,
   InvalidForeignKeyDefinitionError,
@@ -10,7 +10,7 @@ import {
   TransactionConflictError,
   type CollectionDefinition,
   type ReferentialAction,
-} from "../index.js";
+} from "../../index.js";
 
 function schemas(
   onDelete: ReferentialAction = "RESTRICT",

@@ -10,7 +10,7 @@ import {
   TransactionConflictError,
   type LogicalQuery,
   type QueryPredicate,
-} from "../index.js";
+} from "../../index.js";
 
 async function fixture(storage = new MemoryStorageDriver()) {
   const db = new DuraxisDatabase({ storage });

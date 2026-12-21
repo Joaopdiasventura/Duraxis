@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { DuraxisDatabase, type AggregateQuery } from "../index.js";
-import { aggregateKernel } from "../query/aggregation/kernels.js";
+import { DuraxisDatabase, type AggregateQuery } from "../../index.js";
+import { aggregateKernel } from "../../query/aggregation/kernels.js";
 
 export const schema = {
   name: "sales",
@@ -273,7 +273,7 @@ it("aggregates joined relational rows, including LEFT null bindings and to-many 
     await db.transaction(async (tx) => {
       const context = tx.createQueryContext();
       try {
-        const { ReferenceQueryExecutor } = await import("../index.js");
+        const { ReferenceQueryExecutor } = await import("../../index.js");
         const rows = [];
         for await (const row of new ReferenceQueryExecutor().aggregate(context, query))
           rows.push(row);
@@ -339,7 +339,7 @@ it("matches SQLite and a full-scan reference for randomized groups and Top-K", a
     await db.transaction(async (tx) => {
       const context = tx.createQueryContext();
       try {
-        const { ReferenceQueryExecutor } = await import("../index.js");
+        const { ReferenceQueryExecutor } = await import("../../index.js");
         const reference = [];
         for await (const row of new ReferenceQueryExecutor().aggregate(context, query))
           reference.push(row);
@@ -430,7 +430,7 @@ it("preserves predicate dependencies and snapshot isolation for index-only aggre
     await ready;
     await second.transaction((tx) => tx.upsertDocument("sales", { id: "external", category: "b" }));
     release();
-    const { TransactionConflictError } = await import("../index.js");
+    const { TransactionConflictError } = await import("../../index.js");
     expect(await settled).toBeInstanceOf(TransactionConflictError);
     expect(await first.getDocument("sales", "local")).toBeNull();
   } finally {
@@ -462,11 +462,11 @@ it("releases reservations on exhaustion, cancellation, early return and transact
     },
   };
   try {
-    const { ResourceExhaustedError } = await import("../index.js");
+    const { ResourceExhaustedError } = await import("../../index.js");
     await db.transaction(async (tx) => {
       const base = tx.createQueryContext();
-      const { QueryContext, QueryExecutor, CollectionScan } = await import("../index.js");
-      const { StorageKeyManager } = await import("../security/storage-key-manager.js");
+      const { QueryContext, QueryExecutor, CollectionScan } = await import("../../index.js");
+      const { StorageKeyManager } = await import("../../security/storage-key-manager.js");
       const limited = new QueryContext(storage, base.snapshot, new StorageKeyManager(), {
         resources: base.resources,
         limits: { ...db.resourceLimits, maxQueryWorkingBytes: 12000 },
@@ -520,7 +520,7 @@ it("releases reservations on exhaustion, cancellation, early return and transact
       await prepared.return?.();
       expect(completions).toBe(1);
     });
-    let escaped!: AsyncIterable<import("../index.js").RelationalRow>;
+    let escaped!: AsyncIterable<import("../../index.js").RelationalRow>;
     await db.transaction(async (tx) => {
       escaped = tx.aggregate(projected);
     });
@@ -641,7 +641,7 @@ it("differentiates streaming index groups from reference hash groups across rand
     await db.transaction(async (tx) => {
       const context = tx.createQueryContext();
       try {
-        const { ReferenceQueryExecutor } = await import("../index.js");
+        const { ReferenceQueryExecutor } = await import("../../index.js");
         const reference = [];
         for await (const row of new ReferenceQueryExecutor().aggregate(context, query))
           reference.push(row);
@@ -911,7 +911,7 @@ it("uses covered join predicates before retrieving surviving target documents", 
     await db.transaction(async (tx) => {
       const context = tx.createQueryContext();
       try {
-        const { ReferenceQueryExecutor } = await import("../index.js");
+        const { ReferenceQueryExecutor } = await import("../../index.js");
         const rows = [];
         for await (const row of new ReferenceQueryExecutor().aggregate(context, query))
           rows.push(row);

@@ -1,14 +1,14 @@
 import { expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { DuraxisDatabase } from "../database/duraxis-database.js";
-import { CommitOutcomeUnknownError } from "../errors/commit-outcome-unknown.error.js";
-import { createAdaptiveReferences } from "../physical/strategies/adaptive/references.js";
-import { createAdaptiveMetadata } from "../physical/strategies/adaptive/metadata.js";
-import { rootPolicy } from "../physical/codecs/binary/policy-format.js";
-import { TransactionConcurrency } from "../concurrency/record-lock-manager.js";
-import { verifyOfflineRecovery } from "../recovery/offline-recovery.js";
-import { ResourceExhaustedError } from "../resources/resource-manager.js";
-import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
+import { DuraxisDatabase } from "../../../database/duraxis-database.js";
+import { CommitOutcomeUnknownError } from "../../../errors/commit-outcome-unknown.error.js";
+import { createAdaptiveReferences } from "../../../physical/strategies/adaptive/references.js";
+import { createAdaptiveMetadata } from "../../../physical/strategies/adaptive/metadata.js";
+import { rootPolicy } from "../../../physical/codecs/binary/policy-format.js";
+import { TransactionConcurrency } from "../../../concurrency/record-lock-manager.js";
+import { verifyOfflineRecovery } from "../../../recovery/offline-recovery.js";
+import { ResourceExhaustedError } from "../../../resources/resource-manager.js";
+import { BinaryCodec } from "../../../physical/codecs/binary/binary-codec.js";
 
 const metadataCodec = new BinaryCodec().metadata;
 

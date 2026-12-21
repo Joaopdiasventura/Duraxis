@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { DuraxisDatabase } from "@duraxis/core";
-import { AsyncDiskStorageDriver } from "../index.js";
+import { AsyncDiskStorageDriver } from "../../index.js";
 
 it("retains indexed join semantics after reopening disk storage", async () => {
   const directory = await mkdtemp(join(tmpdir(), "duraxis-join-"));

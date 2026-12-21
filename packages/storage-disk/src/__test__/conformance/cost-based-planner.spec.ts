@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { DuraxisDatabase } from "@duraxis/core";
-import { AsyncDiskStorageDriver } from "../index.js";
+import { AsyncDiskStorageDriver } from "../../index.js";
 
 it("uses CBO statistics after V1 reopen without persisting estimates or changing record integrity", async () => {
   const directory = await mkdtemp(join(tmpdir(), "duraxis-cbo-"));

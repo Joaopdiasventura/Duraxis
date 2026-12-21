@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { DuraxisDatabase } from "../database/duraxis-database.js";
-import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
-import { createAdaptiveMetadata } from "../physical/strategies/adaptive/metadata.js";
-import { createAdaptiveReferences } from "../physical/strategies/adaptive/references.js";
-import { verifyOfflineRecovery } from "../recovery/offline-recovery.js";
+import { DuraxisDatabase } from "../../../database/duraxis-database.js";
+import { BinaryCodec } from "../../../physical/codecs/binary/binary-codec.js";
+import { createAdaptiveMetadata } from "../../../physical/strategies/adaptive/metadata.js";
+import { createAdaptiveReferences } from "../../../physical/strategies/adaptive/references.js";
+import { verifyOfflineRecovery } from "../../../recovery/offline-recovery.js";
 
 const schemaV1 = {
   name: "layout_items",

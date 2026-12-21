@@ -4,7 +4,7 @@ import { DuraxisDatabase } from "@duraxis/core";
 import { createORM, Entity, PrimaryColumn } from "@duraxis/orm";
 import { DuraxisModule, getDuraxisDatabaseToken, withDuraxisBootstrap } from "@duraxis/nestjs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { S3StorageDriver } from "../index.js";
+import { S3StorageDriver } from "../../index.js";
 import { FakeS3, testOptions } from "./fake-s3.js";
 
 @Entity("missing")

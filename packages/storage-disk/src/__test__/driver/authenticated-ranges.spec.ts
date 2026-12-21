@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { AsyncDiskStorageDriver } from "../index.js";
+import { AsyncDiskStorageDriver } from "../../index.js";
 it("uses bounded positioned Disk reads with physical metadata and selected-byte verification", async () => {
   const directory = await mkdtemp(join(tmpdir(), "duraxis-ranges-"));
   const storage = await AsyncDiskStorageDriver.open({ directory });

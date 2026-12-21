@@ -1,9 +1,9 @@
-import { stableHttpAdmission } from "./stable-http-admission.js";
-import { encodeObject } from "../s3-object.codec.js";
+import { stableHttpAdmission } from "../conformance/stable-http-admission.js";
+import { encodeObject } from "../../s3-object.codec.js";
 import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { afterEach, expect, it } from "vitest";
-import { S3StorageDriver } from "../index.js";
+import { S3StorageDriver } from "../../index.js";
 
 // Exercises the actual SDK middleware/HTTP stack against loopback, never AWS.
 const cleanups: (() => Promise<void>)[] = [];

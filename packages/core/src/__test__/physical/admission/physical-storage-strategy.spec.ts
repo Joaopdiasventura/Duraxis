@@ -1,16 +1,16 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { DuraxisDatabase, verifyOfflineRecovery } from "../index.js";
-import { StorageKeyManager } from "../security/storage-key-manager.js";
-import { emptyManifest } from "../__test__/physical-fixtures.js";
-import { BPlusTree } from "../indexes/bptree/bptree.js";
-import { BPlusTreeNodeStore } from "../indexes/bptree/bptree-node-store.js";
-import { BPlusTreeNodeCache } from "../indexes/bptree/bptree-node-cache.js";
-import { BPlusTreeBatchStore } from "../indexes/bptree/bptree-batch-store.js";
-import { BPlusTreeValidator } from "../indexes/bptree/bptree-validator.js";
-import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
-import type { BPlusTreeNode } from "../indexes/bptree/bptree-node.js";
+import { DuraxisDatabase, verifyOfflineRecovery } from "../../../index.js";
+import { StorageKeyManager } from "../../../security/storage-key-manager.js";
+import { emptyManifest } from "../../physical-fixtures.js";
+import { BPlusTree } from "../../../indexes/bptree/bptree.js";
+import { BPlusTreeNodeStore } from "../../../indexes/bptree/bptree-node-store.js";
+import { BPlusTreeNodeCache } from "../../../indexes/bptree/bptree-node-cache.js";
+import { BPlusTreeBatchStore } from "../../../indexes/bptree/bptree-batch-store.js";
+import { BPlusTreeValidator } from "../../../indexes/bptree/bptree-validator.js";
+import { createPhysicalStorage } from "../../../physical/composition/physical-storage-factory.js";
+import type { BPlusTreeNode } from "../../../indexes/bptree/bptree-node.js";
 
 const golden = JSON.parse(
   readFileSync(new URL("../../fixtures/cpse/codecs.json", import.meta.url), "utf8"),

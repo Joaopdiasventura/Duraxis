@@ -1,19 +1,19 @@
 import { expect, it, vi } from "vitest";
-import { createAdaptiveReferences } from "../physical/strategies/adaptive/references.js";
-import { createAdaptiveMetadata } from "../physical/strategies/adaptive/metadata.js";
-import { emptyManifest } from "../commit/metadata-models.js";
-import { frame, unframe, digest } from "../physical/codecs/binary/binary-format.js";
-import { decodeValue, encodeValue } from "../physical/codecs/binary/value-format.js";
-import { createClassicEngine } from "../physical/strategies/classic/classic-engine.js";
-import { JSONCodec } from "../physical/codecs/json/json-codec.js";
-import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
+import { createAdaptiveReferences } from "../../../physical/strategies/adaptive/references.js";
+import { createAdaptiveMetadata } from "../../../physical/strategies/adaptive/metadata.js";
+import { emptyManifest } from "../../../commit/metadata-models.js";
+import { frame, unframe, digest } from "../../../physical/codecs/binary/binary-format.js";
+import { decodeValue, encodeValue } from "../../../physical/codecs/binary/value-format.js";
+import { createClassicEngine } from "../../../physical/strategies/classic/classic-engine.js";
+import { JSONCodec } from "../../../physical/codecs/json/json-codec.js";
+import { BinaryCodec } from "../../../physical/codecs/binary/binary-codec.js";
 import {
   collectionSchemaSignature,
   normalizeCollection,
-} from "../catalog/collection-schema-model.js";
-import type { PersistedStatistics } from "../query/statistics/statistics.types.js";
-import { compileLayout, layoutIdentity } from "../physical/codecs/binary/layout-format.js";
-import { encodePagePolicy } from "../physical/codecs/binary/policy-format.js";
+} from "../../../catalog/collection-schema-model.js";
+import type { PersistedStatistics } from "../../../query/statistics/statistics.types.js";
+import { compileLayout, layoutIdentity } from "../../../physical/codecs/binary/layout-format.js";
+import { encodePagePolicy } from "../../../physical/codecs/binary/policy-format.js";
 
 const id = "00000000-0000-4000-8000-000000000001";
 const refs = createAdaptiveReferences(

@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { AdaptiveLayoutStore } from "../physical/strategies/adaptive/layout-store.js";
-import { createAdaptiveReferences } from "../physical/strategies/adaptive/references.js";
-import { ResourceScope } from "../resources/resource-manager.js";
-import { layoutIdentity } from "../physical/codecs/binary/layout-format.js";
-import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
-import type { EntityLayout } from "../physical/codecs/binary/layout-format.js";
+import { AdaptiveLayoutStore } from "../../../physical/strategies/adaptive/layout-store.js";
+import { createAdaptiveReferences } from "../../../physical/strategies/adaptive/references.js";
+import { ResourceScope } from "../../../resources/resource-manager.js";
+import { layoutIdentity } from "../../../physical/codecs/binary/layout-format.js";
+import { BinaryCodec } from "../../../physical/codecs/binary/binary-codec.js";
+import type { EntityLayout } from "../../../physical/codecs/binary/layout-format.js";
 
 const schema = {
   name: "items",

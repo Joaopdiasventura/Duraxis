@@ -9,8 +9,8 @@ import {
   DuplicateMutationTargetError,
   TransactionConcurrency,
   type QueryPredicate,
-} from "../index.js";
-import { QueryContext } from "../query/context/query-context.js";
+} from "../../index.js";
+import { QueryContext } from "../../query/context/query-context.js";
 const eq = (field: string, value: string | number): QueryPredicate => ({
   type: "comparison",
   field,

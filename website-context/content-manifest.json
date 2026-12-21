@@ -4168,6 +4168,13 @@
       "validation": "pnpm validate:docs:examples"
     },
     {
+      "id": "example-excerpt-docs-contributing-ci-cd-md-0",
+      "path": "docs/contributing/ci-cd.md",
+      "kind": "excerpt",
+      "execution": "excerpt",
+      "validation": "pnpm validate:docs:examples"
+    },
+    {
       "id": "example-excerpt-docs-engineering-reports-security-hardening-1-0-0-md-0",
       "path": "docs/engineering-reports/security-hardening-1.0.0.md",
       "kind": "excerpt",

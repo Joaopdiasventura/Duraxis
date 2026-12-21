@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { DuraxisDatabase } from "@duraxis/core";
 import { expect, it } from "vitest";
-import { S3StorageDriver } from "../index.js";
+import { S3StorageDriver } from "../../index.js";
 import { ownershipHttpServer } from "./ownership-http-server.js";
 
 it.each(["initialization", "preparation", "immutable", "head-before", "head-after", "shutdown"])(
@@ -64,8 +64,8 @@ it.each(["initialization", "preparation", "immutable", "head-before", "head-afte
       if (stage === "head-before") server.service.before = block;
       else if (stage !== "preparation") server.service.after = block;
       const script = `
-        import {DuraxisDatabase} from ${JSON.stringify(new URL("../../../core/dist/index.js", import.meta.url).href)};
-        import {S3StorageDriver} from ${JSON.stringify(new URL("../../dist/index.js", import.meta.url).href)};
+        import {DuraxisDatabase} from ${JSON.stringify(new URL("../../../../core/dist/index.js", import.meta.url).href)};
+        import {S3StorageDriver} from ${JSON.stringify(new URL("../../../dist/index.js", import.meta.url).href)};
         const db=new DuraxisDatabase({storage:new S3StorageDriver(${JSON.stringify(options)})});
         setInterval(()=>{},1000);
         process.on('message',message=>{if(message==='close'){process.send({closing:true});void db.close({closeStorage:true}).catch(()=>{});}});

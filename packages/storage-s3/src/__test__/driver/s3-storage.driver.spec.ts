@@ -8,7 +8,7 @@ import {
 import { defineStorageConformanceSuite } from "@duraxis/storage-testkit";
 import { StorageError } from "@duraxis/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { S3StorageDriver } from "../index.js";
+import { S3StorageDriver } from "../../index.js";
 import { FakeS3, serviceError, testOptions } from "./fake-s3.js";
 
 let service: FakeS3;

@@ -7,7 +7,7 @@ import {
   RuleBasedPlanner,
   type LogicalQuery,
   type QueryRow,
-} from "../index.js";
+} from "../../index.js";
 
 const ITEMS = {
   name: "items",

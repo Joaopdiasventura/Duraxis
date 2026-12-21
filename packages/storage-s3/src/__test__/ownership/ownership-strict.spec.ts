@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { expect, it } from "vitest";
-import { S3StorageDriver } from "../index.js";
+import { S3StorageDriver } from "../../index.js";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { ownershipHttpServer } from "./ownership-http-server.js";
 
@@ -28,7 +28,7 @@ it("handles administrative rejections without secondary rejections in a strict c
   const script = `
     import assert from 'node:assert/strict';
     import {once} from 'node:events';
-    import {S3OwnershipRecovery} from ${JSON.stringify(new URL("../../dist/index.js", import.meta.url).href)};
+    import {S3OwnershipRecovery} from ${JSON.stringify(new URL("../../../dist/index.js", import.meta.url).href)};
     const options=${JSON.stringify(options)};
     const missing=new S3OwnershipRecovery({...options,prefix:'missing'});
     await assert.rejects(missing.inspect()); await missing.close(); await missing.close();

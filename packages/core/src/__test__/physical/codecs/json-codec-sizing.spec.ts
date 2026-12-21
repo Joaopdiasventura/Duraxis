@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { serializeDocumentJson } from "../catalog/collection-schema-model.js";
-import { JSONCodec } from "../physical/codecs/json/json-codec.js";
-import { SegmentedCodec } from "../physical/codecs/segmented/segmented-codec.js";
-import { decodeSegmentedRecord } from "../physical/codecs/segmented/segmented-format.js";
+import { serializeDocumentJson } from "../../../catalog/collection-schema-model.js";
+import { JSONCodec } from "../../../physical/codecs/json/json-codec.js";
+import { SegmentedCodec } from "../../../physical/codecs/segmented/segmented-codec.js";
+import { decodeSegmentedRecord } from "../../../physical/codecs/segmented/segmented-format.js";
 
 const maximum = Number.MAX_SAFE_INTEGER;
 

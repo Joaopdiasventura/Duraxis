@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 
-import { DuraxisDatabase } from "../database/duraxis-database.js";
-import { TransactionConflictError } from "../errors/transaction-conflict.error.js";
-import { UniqueIndexViolationError } from "../indexes/secondary/secondary-index-manager.js";
+import { DuraxisDatabase } from "../../database/duraxis-database.js";
+import { TransactionConflictError } from "../../errors/transaction-conflict.error.js";
+import { UniqueIndexViolationError } from "../../indexes/secondary/secondary-index-manager.js";
 
 const USERS = {
   fields: { id: { type: "string", primary: true } },

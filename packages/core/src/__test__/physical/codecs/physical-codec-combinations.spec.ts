@@ -1,29 +1,29 @@
 import { expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { DuraxisDatabase } from "../database/duraxis-database.js";
-import { JSONCodec } from "../physical/codecs/json/json-codec.js";
-import { SegmentedCodec } from "../physical/codecs/segmented/segmented-codec.js";
-import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
-import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
-import { createClassicEngine } from "../physical/strategies/classic/classic-engine.js";
-import type { CollectionDefinition } from "../catalog/collection-schema-model.js";
+import { DuraxisDatabase } from "../../../database/duraxis-database.js";
+import { JSONCodec } from "../../../physical/codecs/json/json-codec.js";
+import { SegmentedCodec } from "../../../physical/codecs/segmented/segmented-codec.js";
+import { BinaryCodec } from "../../../physical/codecs/binary/binary-codec.js";
+import { createPhysicalStorage } from "../../../physical/composition/physical-storage-factory.js";
+import { createClassicEngine } from "../../../physical/strategies/classic/classic-engine.js";
+import type { CollectionDefinition } from "../../../catalog/collection-schema-model.js";
 import type {
   PhysicalCodec,
   ObjectReferenceDescriptor,
   RecordEncodingRepresentation,
   IndexPageCodec,
-} from "../physical/contracts/physical-codec.js";
-import type { BPlusTreeNode } from "../indexes/bptree/bptree-node.js";
-import type { MetadataContext } from "../physical/contracts/physical-codec.js";
-import type { Manifest } from "../commit/metadata-models.js";
-import { compileLayout } from "../physical/codecs/binary/layout-format.js";
-import { encodePagePolicy } from "../physical/codecs/binary/policy-format.js";
-import { STORAGE_COST_PROFILES } from "../query/planner/optimizer-options.js";
-import { DEFAULT_RESOURCE_LIMITS } from "../resources/resource-manager.js";
-import { ResourceScope } from "../resources/resource-manager.js";
-import { sha256 } from "../integrity/integrity.js";
-import { definePhysicalCodecDriverSuite } from "./physical-codec-driver-conformance.js";
-import type { Snapshot } from "../commit/metadata-models.js";
+} from "../../../physical/contracts/physical-codec.js";
+import type { BPlusTreeNode } from "../../../indexes/bptree/bptree-node.js";
+import type { MetadataContext } from "../../../physical/contracts/physical-codec.js";
+import type { Manifest } from "../../../commit/metadata-models.js";
+import { compileLayout } from "../../../physical/codecs/binary/layout-format.js";
+import { encodePagePolicy } from "../../../physical/codecs/binary/policy-format.js";
+import { STORAGE_COST_PROFILES } from "../../../query/planner/optimizer-options.js";
+import { DEFAULT_RESOURCE_LIMITS } from "../../../resources/resource-manager.js";
+import { ResourceScope } from "../../../resources/resource-manager.js";
+import { sha256 } from "../../../integrity/integrity.js";
+import { definePhysicalCodecDriverSuite } from "../../physical-codec-driver-conformance.js";
+import type { Snapshot } from "../../../commit/metadata-models.js";
 
 definePhysicalCodecDriverSuite("Memory", () => new MemoryStorageDriver());
 

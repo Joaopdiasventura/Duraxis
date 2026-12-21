@@ -1,9 +1,9 @@
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { DuraxisDatabase, TransactionConcurrency } from "@duraxis/core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { S3StorageDriver } from "../index.js";
-import { OWNED_PREFIX } from "../runtime-ownership.js";
-import { FakeS3, testOptions } from "./fake-s3.js";
+import { S3StorageDriver } from "../../index.js";
+import { OWNED_PREFIX } from "../../runtime-ownership.js";
+import { FakeS3, testOptions } from "../driver/fake-s3.js";
 
 let service: FakeS3;
 const drivers: S3StorageDriver[] = [];

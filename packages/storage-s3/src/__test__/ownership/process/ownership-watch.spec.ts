@@ -8,8 +8,8 @@ import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, it } from "vitest";
 import { DuraxisDatabase } from "@duraxis/core";
-import { S3OwnershipRecovery, S3StorageDriver } from "../index.js";
-import { ownershipHttpServer } from "./ownership-http-server.js";
+import { S3OwnershipRecovery, S3StorageDriver } from "../../../index.js";
+import { ownershipHttpServer } from "../ownership-http-server.js";
 
 it.skipIf(!process.env.DURAXIS_NEST_CLI).each(["exclusive", "shared"] as const)(
   "qualifies %s cooperative and forced restarts with the actual Nest CLI watch runner",
@@ -185,7 +185,7 @@ try {
         }
       }
       await stopRunner(); // Disable restart policy before claiming offline isolation.
-      const bin = resolve(import.meta.dirname, "../../../cli/dist/bin.js");
+      const bin = resolve(import.meta.dirname, "../../../../../cli/dist/bin.js");
       const execute = promisify(execFile);
       const status = JSON.parse(
         (await execute(process.execPath, [bin, "ownership:status", "--json"], { cwd: root }))

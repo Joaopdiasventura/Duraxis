@@ -1,7 +1,7 @@
 import { DuraxisDatabase, TransactionConflictError, TransactionConcurrency } from "@duraxis/core";
 import { Column, DuraxisORM, Entity, Index, PrimaryColumn } from "@duraxis/orm";
 import { expect, it } from "vitest";
-import type { S3StorageDriver } from "../index.js";
+import type { S3StorageDriver } from "../../index.js";
 
 @Entity("s3_users")
 class User {

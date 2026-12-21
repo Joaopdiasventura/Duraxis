@@ -9,8 +9,8 @@ import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
 import { DuraxisDatabase } from "@duraxis/core";
 import { MigrationRunner, defineMigration, checksum, createSnapshot } from "@duraxis/migrations";
-import { S3StorageDriver } from "../index.js";
-import { ownershipHttpServer } from "./ownership-http-server.js";
+import { S3StorageDriver } from "../../../index.js";
+import { ownershipHttpServer } from "../ownership-http-server.js";
 
 const execute = promisify(execFile);
 it.each(["exclusive", "shared"] as const)(
@@ -29,12 +29,12 @@ it.each(["exclusive", "shared"] as const)(
         credentials: { accessKeyId: "local", secretAccessKey: "local" },
       },
     };
-    const core = new URL("../../../core/dist/index.js", import.meta.url).href;
-    const s3 = new URL("../../dist/index.js", import.meta.url).href;
-    const nest = new URL("../../../nestjs/dist/index.js", import.meta.url).href;
+    const core = new URL("../../../../../core/dist/index.js", import.meta.url).href;
+    const s3 = new URL("../../../../dist/index.js", import.meta.url).href;
+    const nest = new URL("../../../../../nestjs/dist/index.js", import.meta.url).href;
     const require = createRequire(import.meta.url);
     const nodeModule = (name: string) => pathToFileURL(require.resolve(name)).href;
-    const bin = resolve(import.meta.dirname, "../../../cli/dist/bin.js");
+    const bin = resolve(import.meta.dirname, "../../../../../cli/dist/bin.js");
     const schema = {
       name: "records",
       fields: {

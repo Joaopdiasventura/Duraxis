@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { DuraxisDatabase, TransactionConcurrency, TransactionConflictError } from "@duraxis/core";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
-import { S3StorageDriver } from "../index.js";
+import { S3StorageDriver } from "../../index.js";
 import { FakeS3, testOptions } from "./fake-s3.js";
 const drivers: S3StorageDriver[] = [];
 afterEach(async () => {

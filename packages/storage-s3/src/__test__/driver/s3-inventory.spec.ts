@@ -7,7 +7,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { afterEach, expect, it, vi } from "vitest";
 import { DuraxisDatabase } from "@duraxis/core";
-import { S3StorageDriver } from "../index.js";
+import { S3StorageDriver } from "../../index.js";
 import { FakeS3, testOptions } from "./fake-s3.js";
 afterEach(() => vi.restoreAllMocks());
 

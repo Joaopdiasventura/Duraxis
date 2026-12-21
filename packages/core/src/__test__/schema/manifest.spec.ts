@@ -6,11 +6,11 @@ import {
   encodeManifest,
   decodeManifest,
   MANIFEST_KEY,
-} from "../__test__/physical-fixtures.js";
+} from "../physical-fixtures.js";
 
-import { sha256 } from "../integrity/integrity.js";
+import { sha256 } from "../../integrity/integrity.js";
 
-import { DuraxisDatabase } from "../database/duraxis-database.js";
+import { DuraxisDatabase } from "../../database/duraxis-database.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

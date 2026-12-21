@@ -1,25 +1,25 @@
 import { expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { createClassicEngine } from "../physical/strategies/classic/classic-engine.js";
-import { createAdaptiveReferences } from "../physical/strategies/adaptive/references.js";
-import { compileLayout, LayoutSnapshot } from "../physical/codecs/binary/layout-format.js";
+import { createClassicEngine } from "../../../physical/strategies/classic/classic-engine.js";
+import { createAdaptiveReferences } from "../../../physical/strategies/adaptive/references.js";
+import { compileLayout, LayoutSnapshot } from "../../../physical/codecs/binary/layout-format.js";
 import {
   encodeBinaryRecord,
   decodeBinaryRecord,
   binaryRecordProjection,
   type BinaryRecordReference,
-} from "../physical/codecs/binary/record-format.js";
-import type { RecordReadRepresentation } from "../physical/contracts/physical-codec.js";
-import { adaptivePages } from "../physical/codecs/binary/page-format.js";
-import { BPlusTreeCapacityError } from "../indexes/bptree/bptree-node.js";
-import type { BPlusTreeNode } from "../indexes/bptree/bptree-node.js";
-import { RecordMaterializer } from "../query/context/record-materializer.js";
-import { QueryContext } from "../query/context/query-context.js";
-import { emptyManifest } from "../commit/metadata-models.js";
-import { resolveOptimizerOptions } from "../query/planner/optimizer-options.js";
-import { ImmutableSnapshotCache } from "../snapshots/snapshot-reader.js";
-import { ResourceScope } from "../resources/resource-manager.js";
-import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
+} from "../../../physical/codecs/binary/record-format.js";
+import type { RecordReadRepresentation } from "../../../physical/contracts/physical-codec.js";
+import { adaptivePages } from "../../../physical/codecs/binary/page-format.js";
+import { BPlusTreeCapacityError } from "../../../indexes/bptree/bptree-node.js";
+import type { BPlusTreeNode } from "../../../indexes/bptree/bptree-node.js";
+import { RecordMaterializer } from "../../../query/context/record-materializer.js";
+import { QueryContext } from "../../../query/context/query-context.js";
+import { emptyManifest } from "../../../commit/metadata-models.js";
+import { resolveOptimizerOptions } from "../../../query/planner/optimizer-options.js";
+import { ImmutableSnapshotCache } from "../../../snapshots/snapshot-reader.js";
+import { ResourceScope } from "../../../resources/resource-manager.js";
+import { BinaryCodec } from "../../../physical/codecs/binary/binary-codec.js";
 
 function readReference(reference: BinaryRecordReference): RecordReadRepresentation {
   return {

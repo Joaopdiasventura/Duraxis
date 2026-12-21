@@ -4,7 +4,7 @@ import {
   decodeJournal,
   replayJournal,
   MAX_JOURNAL_FRAME_BYTES,
-} from "../disk-format.js";
+} from "../../disk-format.js";
 
 function reader(bytes: Uint8Array, chunkSize: number) {
   let reads = 0;

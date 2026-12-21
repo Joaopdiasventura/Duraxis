@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { PrimaryKeyCodec } from "../generation/primary-key.js";
+import { PrimaryKeyCodec } from "../../generation/primary-key.js";
 import {
   generateDocumentValues,
   uuidV7,
   validateGenerationRule,
-} from "../generation/generated-value.js";
+} from "../../generation/generated-value.js";
 const now = new Date("2026-01-01T00:00:00.000Z");
 const sequence = async () => 1;
 describe("typed primary key codec", () => {

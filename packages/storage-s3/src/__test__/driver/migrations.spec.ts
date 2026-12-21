@@ -3,7 +3,7 @@ import type { CollectionDefinition } from "@duraxis/core";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { DuraxisDatabase } from "@duraxis/core";
 import { MigrationRunner, defineMigration, checksum, createSnapshot } from "@duraxis/migrations";
-import { S3StorageDriver } from "../index.js";
+import { S3StorageDriver } from "../../index.js";
 import { FakeS3 } from "./fake-s3.js";
 const id = "20261127110000000_initial";
 const schema: CollectionDefinition = {

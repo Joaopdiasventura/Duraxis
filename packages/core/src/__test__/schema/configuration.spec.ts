@@ -1,13 +1,13 @@
-import { decodeQueryCursor } from "../query/model/cursor.js";
+import { decodeQueryCursor } from "../../query/model/cursor.js";
 import { describe, it, expect, vi } from "vitest";
 import {
   createDatabase,
   defineDuraxisConfig,
   normalizeDuraxisConnection,
   selectDuraxisConnection,
-} from "../config.js";
+} from "../../config.js";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { JSONCodec } from "../physical/codecs/json/json-codec.js";
+import { JSONCodec } from "../../physical/codecs/json/json-codec.js";
 
 describe("shared configuration lifecycle", () => {
   it("preserves built-in and constructor codec selections through named connection normalization", async () => {

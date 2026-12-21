@@ -1,4 +1,4 @@
-import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
+import { createPhysicalStorage } from "../../physical/composition/physical-storage-factory.js";
 import { expect, it } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import {
@@ -6,14 +6,14 @@ import {
   ResourceScope,
   type CollectionStatistics,
   type QueryMetrics,
-} from "../index.js";
-import { QueryPlanningService } from "../query/planner/query-planning-service.js";
+} from "../../index.js";
+import { QueryPlanningService } from "../../query/planner/query-planning-service.js";
 import {
   decodeStatistics,
   encodeStatistics,
-} from "../physical/codecs/json/metadata/statistics-format.js";
-import { collectionSchemaSignature, recordKey } from "../catalog/collection-schema-model.js";
-import { StorageKeyManager } from "../security/storage-key-manager.js";
+} from "../../physical/codecs/json/metadata/statistics-format.js";
+import { collectionSchemaSignature, recordKey } from "../../catalog/collection-schema-model.js";
+import { StorageKeyManager } from "../../security/storage-key-manager.js";
 
 const schema = {
   name: "items",
@@ -301,7 +301,7 @@ it.each(["fragmented", "contiguous", "coalesced", "economic"] as const)(
   async (placement) => {
     const storage = new MemoryStorageDriver();
     // Zero request prices prevent economically justified merging of the large fragmented gap.
-    const { STORAGE_COST_PROFILES } = await import("../query/planner/optimizer-options.js");
+    const { STORAGE_COST_PROFILES } = await import("../../query/planner/optimizer-options.js");
     const db = new DuraxisDatabase({
       storage,
       recordFormat: "segmented",
@@ -374,9 +374,9 @@ it.each(["fragmented", "contiguous", "coalesced", "economic"] as const)(
 );
 
 it("rejects segmented documents under JSON references without restricting raw binary objects", async () => {
-  const { PrimaryIndex } = await import("../indexes/primary/primary-index.js");
+  const { PrimaryIndex } = await import("../../indexes/primary/primary-index.js");
   const { encodeSegmentedRecord } =
-    await import("../physical/codecs/segmented/segmented-format.js");
+    await import("../../physical/codecs/segmented/segmented-format.js");
   const storage = new MemoryStorageDriver();
   const keys = new StorageKeyManager();
   const bytes = encodeSegmentedRecord(Buffer.from('{"name":"value"}'));
@@ -455,7 +455,7 @@ it("rejects incomplete advisory statistics and regenerates current statistics", 
   try {
     service.setStatistics(base);
     const current = JSON.parse(Buffer.from(service.serialize()).toString());
-    const { sha256 } = await import("../integrity/integrity.js");
+    const { sha256 } = await import("../../integrity/integrity.js");
     for (const field of [
       "lifecycle",
       "analyzedGeneration",
@@ -483,7 +483,7 @@ it("rejects incomplete advisory statistics and regenerates current statistics", 
 });
 
 it("removes statistics and their reservations, including nonexistent entries", async () => {
-  const { StatisticsCatalog } = await import("../query/statistics/statistics-catalog.js");
+  const { StatisticsCatalog } = await import("../../query/statistics/statistics-catalog.js");
   const scope = new ResourceScope({ workingBytes: 1000000 });
   const entries = new StatisticsCatalog(scope);
   entries.set(base);
@@ -534,11 +534,11 @@ it("persists only surviving collections after removal and never reuses recreated
 it.each(["bytes", "requests", "duration"])(
   "discards a %s-interrupted sample before changing weighted distributions",
   async (budget) => {
-    const { collectStatistics } = await import("../query/statistics/statistics-collector.js");
+    const { collectStatistics } = await import("../../query/statistics/statistics-collector.js");
     const resources = new ResourceScope({ workingBytes: 1000000 });
     const metrics = { physicalBytesRead: 0, physicalStorageRequests: 0 };
     let expired = false;
-    const { ResourceExhaustedError } = await import("../resources/resource-manager.js");
+    const { ResourceExhaustedError } = await import("../../resources/resource-manager.js");
     const context = {
       catalog,
       resources,
@@ -577,8 +577,8 @@ it.each(["bytes", "requests", "duration"])(
 );
 
 it("uses heuristics for incompatible self/multiple JOIN statistics and accepts tracked drift", async () => {
-  const { estimateJoinWork } = await import("../query/planner/join-cost.js");
-  const { resolveOptimizerOptions } = await import("../query/planner/optimizer-options.js");
+  const { estimateJoinWork } = await import("../../query/planner/join-cost.js");
+  const { resolveOptimizerOptions } = await import("../../query/planner/optimizer-options.js");
   const joins = ["one", "two"].map((alias) => ({
     collection: "items",
     alias,
@@ -676,8 +676,8 @@ it("keeps lifecycle keys synchronized through statistics eviction", () => {
 it.each(["cancel", "memory", "integrity", "no-samples", "empty-draw"])(
   "preserves sampled analysis contracts for %s",
   async (fault) => {
-    const { collectStatistics } = await import("../query/statistics/statistics-collector.js");
-    const { ResourceExhaustedError } = await import("../resources/resource-manager.js");
+    const { collectStatistics } = await import("../../query/statistics/statistics-collector.js");
+    const { ResourceExhaustedError } = await import("../../resources/resource-manager.js");
     const resources = new ResourceScope({ workingBytes: 1000000 });
     const controller = new AbortController();
     const context = {

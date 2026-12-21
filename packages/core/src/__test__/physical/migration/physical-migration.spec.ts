@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { DuraxisDatabase } from "../database/duraxis-database.js";
+import { DuraxisDatabase } from "../../../database/duraxis-database.js";
 it("migrates bounded cyclic foreign keys atomically and rejects undersized batches before publishing a partial graph", async () => {
   const storage = new MemoryStorageDriver(),
     source = new DuraxisDatabase({ storage, namespace: "cyclic-source" }),

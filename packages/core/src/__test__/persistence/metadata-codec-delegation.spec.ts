@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { emptyManifest } from "../commit/metadata-models.js";
+import { emptyManifest } from "../../commit/metadata-models.js";
 import type {
   AtomicControlHead,
   CommitRecord,
@@ -10,27 +10,27 @@ import type {
   OwnershipLease,
   OwnershipLock,
   PhysicalMigrationProgress,
-} from "../commit/metadata-models.js";
-import type { IndexPagePolicy } from "../physical/contracts/index-storage-strategy.js";
+} from "../../commit/metadata-models.js";
+import type { IndexPagePolicy } from "../../physical/contracts/index-storage-strategy.js";
 import type {
   PersistedStatistics,
   StatisticsMetadata,
-} from "../query/statistics/statistics.types.js";
-import { compactStatistics } from "../physical/codecs/shared/statistics.js";
-import { JSONCodec } from "../physical/codecs/json/json-codec.js";
-import { SegmentedCodec } from "../physical/codecs/segmented/segmented-codec.js";
-import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
-import { unframe } from "../physical/codecs/binary/binary-format.js";
-import { decodeValue } from "../physical/codecs/binary/value-format.js";
+} from "../../query/statistics/statistics.types.js";
+import { compactStatistics } from "../../physical/codecs/shared/statistics.js";
+import { JSONCodec } from "../../physical/codecs/json/json-codec.js";
+import { SegmentedCodec } from "../../physical/codecs/segmented/segmented-codec.js";
+import { BinaryCodec } from "../../physical/codecs/binary/binary-codec.js";
+import { unframe } from "../../physical/codecs/binary/binary-format.js";
+import { decodeValue } from "../../physical/codecs/binary/value-format.js";
 import type {
   MetadataCodec,
   MetadataContext,
   MetadataFamily,
   OutcomeMetadata,
-} from "../physical/contracts/physical-codec.js";
-import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
-import { createAdaptiveMetadata } from "../physical/strategies/adaptive/metadata.js";
-import type { PhysicalCodecConstructor } from "../physical/contracts/physical-codec.js";
+} from "../../physical/contracts/physical-codec.js";
+import { createPhysicalStorage } from "../../physical/composition/physical-storage-factory.js";
+import { createAdaptiveMetadata } from "../../physical/strategies/adaptive/metadata.js";
+import type { PhysicalCodecConstructor } from "../../physical/contracts/physical-codec.js";
 
 it.each([JSONCodec, SegmentedCodec, BinaryCodec] satisfies readonly PhysicalCodecConstructor[])(
   "%s round-trips transactional physical manifest bindings",

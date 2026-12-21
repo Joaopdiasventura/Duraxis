@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
-import { ResourceScope, OperationCancelledError } from "../resources/resource-manager.js";
-import { TraversalBudget } from "../resources/traversal-budget.js";
-import { OperationOwner } from "../resources/operation-owner.js";
+import { ResourceScope, OperationCancelledError } from "../../resources/resource-manager.js";
+import { TraversalBudget } from "../../resources/traversal-budget.js";
+import { OperationOwner } from "../../resources/operation-owner.js";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 
 it("cancels promptly while retaining admission until ignored I/O cancellation drains", async () => {

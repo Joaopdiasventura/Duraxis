@@ -1,23 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { TransactionConcurrency } from "../concurrency/record-lock-manager.js";
+import { TransactionConcurrency } from "../../concurrency/record-lock-manager.js";
 
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 
 import type { WriteOptions, WriteResult } from "@duraxis/storage";
 
-import { DuraxisDatabase } from "../database/duraxis-database.js";
+import { DuraxisDatabase } from "../../database/duraxis-database.js";
 
-import { CommitOutcomeUnknownError } from "../errors/commit-outcome-unknown.error.js";
+import { CommitOutcomeUnknownError } from "../../errors/commit-outcome-unknown.error.js";
 
-import { TransactionStateError } from "../errors/transaction-state.error.js";
+import { TransactionStateError } from "../../errors/transaction-state.error.js";
 
-import { decodeManifest, MANIFEST_KEY } from "../__test__/physical-fixtures.js";
+import { decodeManifest, MANIFEST_KEY } from "../physical-fixtures.js";
 
-import { encodeManifest, emptyManifest } from "../__test__/physical-fixtures.js";
+import { encodeManifest, emptyManifest } from "../physical-fixtures.js";
 
-import { PrimaryIndex } from "../indexes/primary/primary-index.js";
+import { PrimaryIndex } from "../../indexes/primary/primary-index.js";
 
-import { StorageKeyManager } from "../security/storage-key-manager.js";
+import { StorageKeyManager } from "../../security/storage-key-manager.js";
 
 const encode = (value: string): Uint8Array => new TextEncoder().encode(value);
 

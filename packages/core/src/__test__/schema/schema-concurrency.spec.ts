@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { DuraxisDatabase, TransactionConflictError, type CollectionDefinition } from "../index.js";
+import {
+  DuraxisDatabase,
+  TransactionConflictError,
+  type CollectionDefinition,
+} from "../../index.js";
 
 const schema: CollectionDefinition = {
   name: "items",

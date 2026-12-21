@@ -6,12 +6,12 @@ import { createRequire } from "node:module";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import ts from "typescript";
-import { runCLI } from "../cli.js";
-import { loadConfig } from "../config.js";
-import { integrateNestModule } from "../init/nest-integration.js";
-import { detectProject } from "../init/project-detector.js";
-import { inspectStaticConfig } from "../init/static-config.js";
-import { addFile, executeFiles, type FilePlan } from "../filesystem/file-plan.js";
+import { runCLI } from "../../cli.js";
+import { loadConfig } from "../../config.js";
+import { integrateNestModule } from "../../init/nest-integration.js";
+import { detectProject } from "../../init/project-detector.js";
+import { inspectStaticConfig } from "../../init/static-config.js";
+import { addFile, executeFiles, type FilePlan } from "../../filesystem/file-plan.js";
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));

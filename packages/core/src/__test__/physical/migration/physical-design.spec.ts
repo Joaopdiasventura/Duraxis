@@ -1,12 +1,12 @@
 import { expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { DuraxisDatabase } from "../database/duraxis-database.js";
-import { choosePhysicalDesign } from "../physical/strategies/adaptive/physical-design-optimizer.js";
-import { STORAGE_COST_PROFILES } from "../query/planner/optimizer-options.js";
-import { createAdaptiveMetadata } from "../physical/strategies/adaptive/metadata.js";
-import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
-import { createAdaptiveReferences } from "../physical/strategies/adaptive/references.js";
-import { rootPolicy } from "../physical/codecs/binary/policy-format.js";
+import { DuraxisDatabase } from "../../../database/duraxis-database.js";
+import { choosePhysicalDesign } from "../../../physical/strategies/adaptive/physical-design-optimizer.js";
+import { STORAGE_COST_PROFILES } from "../../../query/planner/optimizer-options.js";
+import { createAdaptiveMetadata } from "../../../physical/strategies/adaptive/metadata.js";
+import { BinaryCodec } from "../../../physical/codecs/binary/binary-codec.js";
+import { createAdaptiveReferences } from "../../../physical/strategies/adaptive/references.js";
+import { rootPolicy } from "../../../physical/codecs/binary/policy-format.js";
 
 it("ranks physical policies deterministically, handles evidence and pricing, and separates objectives", () => {
   const policies = [4096, 65536].map((size) => ({ maxKeys: 4096, maxNodeBytes: size }));
@@ -290,7 +290,7 @@ it("converts records in bounded CoW batches using measured authenticated ranges 
     const before = await db.queryAll({ collection: "wide" });
     await db.transaction(async (snapshot) => {
       expect(await snapshot.getDocument("wide", 0)).toEqual(before[0]!.document);
-      let after: import("../generation/primary-key.js").PrimaryKeyValue | undefined,
+      let after: import("../../../generation/primary-key.js").PrimaryKeyValue | undefined,
         total = 0;
       do {
         const result = await db.reorganizePhysicalRecords("wide", {

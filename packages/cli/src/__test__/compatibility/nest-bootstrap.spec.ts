@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
-import { nestBootstrapSource } from "../templates/project.js";
+import { nestBootstrapSource } from "../../templates/project.js";
 
 it.each(["esm", "cjs"] as const)(
   "executes the generated %s bootstrap and propagates failures through scoped cleanup",

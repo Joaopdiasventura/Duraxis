@@ -1,8 +1,8 @@
 import { Readable } from "node:stream";
 import { GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
-import { S3StorageDriver, S3OwnershipRecovery } from "../index.js";
-import { FakeS3, serviceError, testOptions } from "./fake-s3.js";
+import { S3StorageDriver, S3OwnershipRecovery } from "../../index.js";
+import { FakeS3, serviceError, testOptions } from "../driver/fake-s3.js";
 
 const limits = vi.hoisted(() => ({
   maxInventoryObjects: 8,
@@ -10,8 +10,8 @@ const limits = vi.hoisted(() => ({
   maxConcurrentReads: 4,
   maxVerificationMs: 1000,
 }));
-vi.mock("../s3-storage.options.js", async (original) => ({
-  ...(await original<typeof import("../s3-storage.options.js")>()),
+vi.mock("../../s3-storage.options.js", async (original) => ({
+  ...(await original<typeof import("../../s3-storage.options.js")>()),
   RECOVERY_LIMITS: limits,
   MAX_BUFFER_BYTES: 65536,
 }));

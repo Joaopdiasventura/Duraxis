@@ -5,8 +5,8 @@ import {
   TransactionConflictError,
   CommitOutcomeUnknownError,
 } from "@duraxis/core";
-import { S3StorageDriver, S3OwnershipRecovery, type S3StorageDriverOptions } from "../index.js";
-import { FakeS3, testOptions } from "./fake-s3.js";
+import { S3StorageDriver, S3OwnershipRecovery, type S3StorageDriverOptions } from "../../index.js";
+import { FakeS3, testOptions } from "../driver/fake-s3.js";
 
 let service: FakeS3;
 const drivers: S3StorageDriver[] = [];

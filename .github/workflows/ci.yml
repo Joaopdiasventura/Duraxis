@@ -18,6 +18,7 @@ jobs:
       functional: ${{ steps.detect.outputs.functional }}
       classification: ${{ steps.detect.outputs.classification }}
       docs_examples: ${{ steps.detect.outputs.docs_examples }}
+      physical_compatibility: ${{ steps.detect.outputs.physical_compatibility }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -35,7 +36,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
-      - run: node --test scripts/ci/*.test.mjs
       - run: node scripts/ci/run.mjs pnpm build
       - run: node scripts/ci/run.mjs pnpm typecheck:only
       - run: node scripts/ci/run.mjs pnpm validate:docs:examples
@@ -69,7 +69,36 @@ jobs:
       # Keep all Core and CLI cases: process/path behavior crosses subsystem boundaries.
       - run: node scripts/ci/run.mjs node scripts/ci/windows-tests.mjs
       - run: node scripts/ci/run.mjs node scripts/qualification/qualify-nest-watch.mjs
-      - run: node scripts/ci/run.mjs pnpm validate:artifacts
+  physical-compatibility:
+    needs: changes
+    if: needs.changes.outputs.physical_compatibility == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+        with:
+          cache: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: 4f0e72b5f4c444f49ed4f89122e5a50cf7dc8195
+          path: .cache/cpse-baseline-src
+      - run: pnpm --dir .cache/cpse-baseline-src install --frozen-lockfile
+      - run: pnpm --dir .cache/cpse-baseline-src build
+      - run: node scripts/ci/run.mjs pnpm build
+      - run: node scripts/qualification/provision-apse-historical-core.mjs
+      - env:
+          CPSE_BASELINE_CORE_PATH: ${{ github.workspace }}/.cache/cpse-baseline-src/packages/core/dist/index.js
+        run: node scripts/qualification/check-cpse-public-api.mjs
+      - env:
+          CPSE_BASELINE_CORE_PATH: ${{ github.workspace }}/.cache/cpse-baseline-src/packages/core/dist/index.js
+        run: node --experimental-strip-types scripts/qualification/qualify-cpse-compatibility.mjs
+      - env:
+          APSE_HISTORICAL_CORE_PATH: ${{ github.workspace }}/.cache/compatibility/core-1.1.2/package/dist/index.js
+        run: node scripts/qualification/qualify-apse-admission.mjs
   quality-security:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -96,7 +125,8 @@ jobs:
         run: node scripts/ci/run.mjs node scripts/security/scan-secrets.mjs "$RUNNER_TEMP/gitleaks"
   ci-gate:
     if: always()
-    needs: [changes, validate, docs-examples, compatibility, quality-security]
+    needs:
+      [changes, validate, docs-examples, compatibility, physical-compatibility, quality-security]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

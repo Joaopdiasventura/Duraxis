@@ -6,14 +6,14 @@ import {
   type LogicalQuery,
   type QueryRow,
   type QueryMetrics,
-} from "../index.js";
-import { decodeManifest } from "../__test__/physical-fixtures.js";
-import { StorageKeyManager } from "../security/storage-key-manager.js";
+} from "../../../index.js";
+import { decodeManifest } from "../../physical-fixtures.js";
+import { StorageKeyManager } from "../../../security/storage-key-manager.js";
 import {
   encodeSegmentedRecord,
   decodeSegmentedRecord,
   decodeRecordDirectory,
-} from "../physical/codecs/segmented/segmented-format.js";
+} from "../../../physical/codecs/segmented/segmented-format.js";
 
 const schema = {
   name: "items",

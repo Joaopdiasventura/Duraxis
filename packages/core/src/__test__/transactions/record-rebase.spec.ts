@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { DuraxisDatabase, TransactionConflictError } from "../index.js";
-import { decodeManifest, encodeManifest, MANIFEST_KEY } from "../__test__/physical-fixtures.js";
-import { ResourceExhaustedError } from "../resources/resource-manager.js";
+import { DuraxisDatabase, TransactionConflictError } from "../../index.js";
+import { decodeManifest, encodeManifest, MANIFEST_KEY } from "../physical-fixtures.js";
+import { ResourceExhaustedError } from "../../resources/resource-manager.js";
 
 describe("record dependency validation", () => {
   it.each([false, true])(

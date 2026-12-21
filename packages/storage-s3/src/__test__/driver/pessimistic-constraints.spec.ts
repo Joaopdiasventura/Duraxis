@@ -6,7 +6,7 @@ import {
   UniqueIndexViolationError,
   recordKey,
 } from "@duraxis/core";
-import { S3StorageDriver } from "../index.js";
+import { S3StorageDriver } from "../../index.js";
 import { FakeS3, testOptions } from "./fake-s3.js";
 const drivers: S3StorageDriver[] = [];
 afterEach(async () => {

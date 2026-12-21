@@ -4,7 +4,7 @@ import { CommitOutcomeUnknownError } from "@duraxis/core";
 import { RecordLockManager } from "@duraxis/core";
 import { it, expect, afterEach, vi } from "vitest";
 import { DuraxisDatabase, TransactionConcurrency, TransactionConflictError } from "@duraxis/core";
-import { S3StorageDriver } from "../index.js";
+import { S3StorageDriver } from "../../index.js";
 import { FakeS3, testOptions } from "./fake-s3.js";
 const drivers: S3StorageDriver[] = [];
 afterEach(async () => {

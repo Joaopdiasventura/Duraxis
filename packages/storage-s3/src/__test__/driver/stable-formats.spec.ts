@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { S3StorageDriver } from "../index.js";
-import { decodeObject, encodeObject } from "../s3-object.codec.js";
+import { S3StorageDriver } from "../../index.js";
+import { decodeObject, encodeObject } from "../../s3-object.codec.js";
 import { FakeS3, testOptions } from "./fake-s3.js";
 let service: FakeS3;
 const drivers: S3StorageDriver[] = [];

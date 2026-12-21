@@ -16,14 +16,14 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 import type { SchemaSnapshot } from "@duraxis/migrations";
-import { artifactChecksum, migrationId, writePair } from "../artifacts.js";
+import { artifactChecksum, migrationId, writePair } from "../../artifacts.js";
 import { createSnapshot } from "@duraxis/migrations";
 const exec = promisify(execFile);
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
-const bin = resolve(import.meta.dirname, "../../dist/bin.js");
+const bin = resolve(import.meta.dirname, "../../../dist/bin.js");
 async function cli(root: string, ...args: string[]) {
   return exec(process.execPath, [bin, ...args], { cwd: root });
 }

@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { afterEach } from "vitest";
 import { DuraxisDatabase } from "@duraxis/core";
 import { BinaryCodec, JSONCodec, SegmentedCodec } from "@duraxis/core/codecs";
-import { S3StorageDriver } from "../s3-storage.driver.js";
-import { FakeS3, testOptions } from "./fake-s3.js";
+import { S3StorageDriver } from "../../s3-storage.driver.js";
+import { FakeS3, testOptions } from "../driver/fake-s3.js";
 import {
   createPhysicalCodecDatabaseAdapter,
   createPrefixJSONCodec,

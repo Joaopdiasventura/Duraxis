@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { requiredJobs } from "./ci/gate.mjs";
+import { requiredJobs } from "../ci/gate.mjs";
 import { createRequire } from "node:module";
 // Reuse the YAML parser installed by the locked Vite toolchain.
 const { parse } = createRequire(import.meta.resolve("vite"))("yaml");
@@ -117,6 +117,89 @@ export function validatePolicy(workflows, setup) {
   for (const name of ["validate", "compatibility"])
     assert.equal(ci.jobs[name].if, "needs.changes.outputs.functional == 'true'");
   assert.equal(
+    ci.jobs["physical-compatibility"].if,
+    "needs.changes.outputs.physical_compatibility == 'true'",
+  );
+  assert.equal(
+    ci.jobs.changes.outputs.physical_compatibility,
+    "${{ steps.detect.outputs.physical_compatibility }}",
+  );
+  assert.equal(
+    ci.jobs["ci-gate"].needs.includes("physical-compatibility"),
+    true,
+    "Gate must wait for physical/API compatibility evidence",
+  );
+  assert.equal(
+    ci.jobs.validate.steps.filter((step) => step.run === "node --test scripts/ci/*.test.mjs")
+      .length,
+    0,
+    "CI orchestration self-tests must not run in validate",
+  );
+  assert.equal(
+    ci.jobs["quality-security"].steps.filter(
+      (step) => step.run === "node --test scripts/ci/*.test.mjs",
+    ).length,
+    1,
+    "CI orchestration self-tests run once in quality-security",
+  );
+  for (const script of [
+    "node scripts/qualification/check-cpse-public-api.mjs",
+    "node --experimental-strip-types scripts/qualification/qualify-cpse-compatibility.mjs",
+    "node scripts/qualification/qualify-apse-admission.mjs",
+  ])
+    assert.ok(
+      ci.jobs["physical-compatibility"].steps.some((step) => step.run === script),
+      `Physical compatibility job must run ${script}`,
+    );
+  assert.equal(
+    ci.jobs["physical-compatibility"].steps.find(
+      (step) => step.uses === "./.github/actions/setup-workspace",
+    ).with.cache,
+    false,
+    "Historical compatibility builds use fresh dependencies",
+  );
+  assert.equal(
+    ci.jobs["physical-compatibility"].steps.find((step) =>
+      step.uses?.startsWith("actions/checkout@"),
+    ).with.ref ?? "${{ github.sha }}",
+    "${{ github.sha }}",
+    "Reviewed code checkout must stay pinned to the workflow SHA",
+  );
+  assert.ok(
+    ci.jobs["physical-compatibility"].steps.some(
+      (step) =>
+        step.uses?.startsWith("actions/checkout@") &&
+        step.with?.ref === "4f0e72b5f4c444f49ed4f89122e5a50cf7dc8195" &&
+        step.with?.path === ".cache/cpse-baseline-src",
+    ),
+    "CPSE comparison must build the pinned main baseline separately",
+  );
+  assert.equal(
+    ci.jobs.validate.steps.filter((step) => step.run?.includes("pnpm test:run")).length,
+    1,
+    "A functional Linux validation run executes one full Vitest suite",
+  );
+  assert.equal(
+    ci.jobs.validate.steps.filter((step) => step.run?.includes("validate:docs:examples")).length,
+    1,
+  );
+  assert.equal(
+    ci.jobs["docs-examples"].steps.filter((step) => step.run?.includes("validate:docs:examples"))
+      .length,
+    1,
+  );
+  assert.ok(
+    ci.jobs.compatibility.steps.some(
+      (step) =>
+        step.run === "node scripts/ci/run.mjs node scripts/qualification/qualify-nest-watch.mjs",
+    ),
+    "Nest watch lifecycle remains checked on Windows",
+  );
+  assert.ok(
+    !ci.jobs.compatibility.steps.some((step) => step.run?.includes("validate:artifacts")),
+    "Platform neutral artifact checks run once on Linux",
+  );
+  assert.equal(
     ci.jobs["docs-examples"].if,
     "needs.changes.outputs.docs_examples == 'true' && needs.changes.outputs.functional != 'true'",
   );
@@ -178,6 +261,7 @@ export function validatePolicy(workflows, setup) {
     "validate",
     "docs-examples",
     "compatibility",
+    "physical-compatibility",
     "quality-security",
   ]);
   assert.ok(workflows["extended.yml"].on.workflow_call, "Awaitable prepublication checks required");

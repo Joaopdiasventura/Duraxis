@@ -6,8 +6,8 @@ import { join, resolve } from "node:path";
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { expect, it } from "vitest";
 import { DuraxisDatabase } from "@duraxis/core";
-import { S3OwnershipRecovery, S3StorageDriver } from "../index.js";
-import { ownershipHttpServer } from "./ownership-http-server.js";
+import { S3OwnershipRecovery, S3StorageDriver } from "../../../index.js";
+import { ownershipHttpServer } from "../ownership-http-server.js";
 
 it.each(["SIGINT", "SIGTERM"] as const)(
   "preserves real conditional publication outcomes across %s",
@@ -81,7 +81,7 @@ it.each(["SIGINT", "SIGTERM"] as const)(
           "--yes",
           "--json",
         ];
-        const script = `import {runCLI} from ${JSON.stringify(new URL("../../../cli/dist/index.js", import.meta.url).href)};
+        const script = `import {runCLI} from ${JSON.stringify(new URL("../../../../../cli/dist/index.js", import.meta.url).href)};
         process.once(${JSON.stringify(signal)},()=>process.send('cancelled'));
         process.on('message',signal=>process.emit(signal));
         process.exitCode=await runCLI(${JSON.stringify(args)},{cwd:${JSON.stringify(root)}});

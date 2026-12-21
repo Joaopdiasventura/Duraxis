@@ -13,7 +13,7 @@ import { Column, Entity, PrimaryColumn, type Repository } from "@duraxis/orm";
 import { DuraxisModule, InjectDuraxisRepository, Transactional } from "@duraxis/nestjs";
 import { Injectable } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { S3StorageDriver } from "../index.js";
+import { S3StorageDriver } from "../../index.js";
 import { FakeS3, testOptions } from "./fake-s3.js";
 const drivers: S3StorageDriver[] = [];
 afterEach(async () => {

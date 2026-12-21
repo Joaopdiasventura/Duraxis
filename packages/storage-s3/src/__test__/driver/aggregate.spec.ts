@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
 import { DuraxisDatabase } from "@duraxis/core";
-import { S3StorageDriver } from "../index.js";
+import { S3StorageDriver } from "../../index.js";
 import { FakeS3, testOptions } from "./fake-s3.js";
 beforeEach(() => new FakeS3().install());
 afterEach(() => vi.restoreAllMocks());

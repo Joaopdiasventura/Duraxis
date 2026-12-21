@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import type { StorageDriver, WriteOptions, WriteResult } from "@duraxis/storage";
 
-import { DuraxisDatabase } from "../database/duraxis-database.js";
-import { TransactionConflictError } from "../errors/transaction-conflict.error.js";
-import { MANIFEST_KEY } from "../__test__/physical-fixtures.js";
-import { CommitOutcomeUnknownError } from "../errors/commit-outcome-unknown.error.js";
+import { DuraxisDatabase } from "../../database/duraxis-database.js";
+import { TransactionConflictError } from "../../errors/transaction-conflict.error.js";
+import { MANIFEST_KEY } from "../physical-fixtures.js";
+import { CommitOutcomeUnknownError } from "../../errors/commit-outcome-unknown.error.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

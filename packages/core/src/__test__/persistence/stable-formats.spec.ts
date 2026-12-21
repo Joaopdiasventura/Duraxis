@@ -1,13 +1,13 @@
-import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
+import { createPhysicalStorage } from "../../physical/composition/physical-storage-factory.js";
 import { expect, it } from "vitest";
 import {
   encodeManifest,
   decodeManifest,
   decodeControlHead,
   emptyManifest,
-} from "../__test__/physical-fixtures.js";
-import { encodeNode, decodeNode } from "../physical/codecs/json/page-format.js";
-import { encodeQueryCursor, decodeQueryCursor } from "../query/model/cursor.js";
+} from "../physical-fixtures.js";
+import { encodeNode, decodeNode } from "../../physical/codecs/json/page-format.js";
+import { encodeQueryCursor, decodeQueryCursor } from "../../query/model/cursor.js";
 
 it("uses distinct stable V1 control, data manifest and B+Tree identities", () => {
   const bytes = encodeManifest(emptyManifest());
@@ -68,7 +68,7 @@ it("uses authenticated stable cursor V1 and rejects colliding beta V1 and higher
 });
 
 it("rejects the removed beta cursor configuration instead of silently ignoring it", async () => {
-  const { DuraxisDatabase } = await import("../database/duraxis-database.js");
+  const { DuraxisDatabase } = await import("../../database/duraxis-database.js");
   const { MemoryStorageDriver } = await import("@duraxis/storage-memory");
   expect(
     () =>
@@ -81,11 +81,11 @@ it("rejects the removed beta cursor configuration instead of silently ignoring i
 
 it("tags stable V1 lock, lease and terminal outcome values and rejects beta representations", async () => {
   const { MemoryStorageDriver } = await import("@duraxis/storage-memory");
-  const { OwnershipTables } = await import("../concurrency/ownership-tables.js");
-  const { OutcomeTable } = await import("../recovery/outcome-table.js");
-  const { StorageKeyManager } = await import("../security/storage-key-manager.js");
-  const { BPlusTree } = await import("../indexes/bptree/bptree.js");
-  const { BPlusTreeNodeStore } = await import("../indexes/bptree/bptree-node-store.js");
+  const { OwnershipTables } = await import("../../concurrency/ownership-tables.js");
+  const { OutcomeTable } = await import("../../recovery/outcome-table.js");
+  const { StorageKeyManager } = await import("../../security/storage-key-manager.js");
+  const { BPlusTree } = await import("../../indexes/bptree/bptree.js");
+  const { BPlusTreeNodeStore } = await import("../../indexes/bptree/bptree-node-store.js");
   const storage = new MemoryStorageDriver(),
     keys = new StorageKeyManager();
   const tables = new OwnershipTables(storage, createPhysicalStorage({})),

@@ -5,8 +5,8 @@ import {
   decodeManifest,
   encodeManifest,
   emptyManifest,
-} from "../__test__/physical-fixtures.js";
-import { StorageKeyManager } from "../security/storage-key-manager.js";
+} from "../physical-fixtures.js";
+import { StorageKeyManager } from "../../security/storage-key-manager.js";
 const root = "__duraxis/v1/indexes/nodes/00000000-0000-4000-8000-000000000001-" + "a".repeat(64);
 describe("lossless authoritative control codec", () => {
   it("preserves ownership roots and fencing independently of the data view", () => {

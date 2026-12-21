@@ -5,17 +5,17 @@ import {
   normalizeCollection,
   validateQuery,
   type CollectionDefinition,
-} from "../index.js";
-import { serializeDocumentJson } from "../catalog/collection-schema-model.js";
-import { sha256 } from "../integrity/integrity.js";
-import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
-import { JSONCodec } from "../physical/codecs/json/json-codec.js";
+} from "../../index.js";
+import { serializeDocumentJson } from "../../catalog/collection-schema-model.js";
+import { sha256 } from "../../integrity/integrity.js";
+import { createPhysicalStorage } from "../../physical/composition/physical-storage-factory.js";
+import { JSONCodec } from "../../physical/codecs/json/json-codec.js";
 import {
   decodeManifest,
   encodeManifest,
   MAX_MANIFEST_BYTES,
-} from "../physical/codecs/json/metadata/manifest-format.js";
-import { emptyManifest } from "../commit/metadata-models.js";
+} from "../../physical/codecs/json/metadata/manifest-format.js";
+import { emptyManifest } from "../../commit/metadata-models.js";
 
 const users = {
   name: "users",

@@ -3,21 +3,21 @@ import {
   encodeBinaryRecord,
   decodeBinaryRecord,
   binaryRecordProjection,
-} from "../physical/codecs/binary/record-format.js";
+} from "../../../physical/codecs/binary/record-format.js";
 import {
   compileLayout,
   decodeLayout,
   encodeLayout,
   LayoutSnapshot,
-} from "../physical/codecs/binary/layout-format.js";
-import { logicalValueBytes } from "../physical/codecs/binary/value-format.js";
-import { createAdaptiveIndexStrategy } from "../physical/strategies/adaptive/indexes.js";
-import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
-import { digest } from "../physical/codecs/binary/binary-format.js";
-import { BPlusTree } from "../indexes/bptree/bptree.js";
-import { BPlusTreeValidator } from "../indexes/bptree/bptree-validator.js";
-import type { BPlusTreeNode } from "../indexes/bptree/bptree-node.js";
-import type { CollectionDefinition } from "../catalog/collection-schema-model.js";
+} from "../../../physical/codecs/binary/layout-format.js";
+import { logicalValueBytes } from "../../../physical/codecs/binary/value-format.js";
+import { createAdaptiveIndexStrategy } from "../../../physical/strategies/adaptive/indexes.js";
+import { BinaryCodec } from "../../../physical/codecs/binary/binary-codec.js";
+import { digest } from "../../../physical/codecs/binary/binary-format.js";
+import { BPlusTree } from "../../../indexes/bptree/bptree.js";
+import { BPlusTreeValidator } from "../../../indexes/bptree/bptree-validator.js";
+import type { BPlusTreeNode } from "../../../indexes/bptree/bptree-node.js";
+import type { CollectionDefinition } from "../../../catalog/collection-schema-model.js";
 
 const schema: CollectionDefinition = {
   name: "items",

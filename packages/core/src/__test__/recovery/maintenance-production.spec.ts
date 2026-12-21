@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { DuraxisDatabase } from "../database/duraxis-database.js";
+import { DuraxisDatabase } from "../../database/duraxis-database.js";
 
 describe("production maintenance contracts", () => {
   it("checkpoints commit history and collects unreachable commit records", async () => {

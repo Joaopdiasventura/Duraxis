@@ -1,30 +1,30 @@
-import { BPlusTree } from "../indexes/bptree/bptree.js";
-import { BPlusTreeNodeCache } from "../indexes/bptree/bptree-node-cache.js";
-import { BPlusTreeValidator } from "../indexes/bptree/bptree-validator.js";
-import { CommitCoordinator } from "../commit/commit-coordinator.js";
-import { OwnershipTables } from "../concurrency/ownership-tables.js";
-import { QueryPlanningService } from "../query/planner/query-planning-service.js";
-import { normalizePhysicalStorage } from "../physical/public-boundary.js";
-import { BPlusTreeBatchStore } from "../indexes/bptree/bptree-batch-store.js";
-import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
+import { BPlusTree } from "../../../indexes/bptree/bptree.js";
+import { BPlusTreeNodeCache } from "../../../indexes/bptree/bptree-node-cache.js";
+import { BPlusTreeValidator } from "../../../indexes/bptree/bptree-validator.js";
+import { CommitCoordinator } from "../../../commit/commit-coordinator.js";
+import { OwnershipTables } from "../../../concurrency/ownership-tables.js";
+import { QueryPlanningService } from "../../../query/planner/query-planning-service.js";
+import { normalizePhysicalStorage } from "../../../physical/public-boundary.js";
+import { BPlusTreeBatchStore } from "../../../indexes/bptree/bptree-batch-store.js";
+import { createPhysicalStorage } from "../../../physical/composition/physical-storage-factory.js";
 import { expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { DuraxisDatabase, verifyOfflineRecovery } from "../index.js";
-import * as composition from "../physical/composition/physical-storage-factory.js";
-import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
+import { DuraxisDatabase, verifyOfflineRecovery } from "../../../index.js";
+import * as composition from "../../../physical/composition/physical-storage-factory.js";
+import type { PhysicalStorageContext } from "../../../physical/contracts/physical-storage-context.js";
 import type {
   RecordStorageStrategy,
   RecordProjectionRead,
-} from "../physical/contracts/record-storage-strategy.js";
-import { RecordMaterializer } from "../query/context/record-materializer.js";
-import { QueryContext } from "../query/context/query-context.js";
-import { ResourceScope } from "../resources/resource-manager.js";
-import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
+} from "../../../physical/contracts/record-storage-strategy.js";
+import { RecordMaterializer } from "../../../query/context/record-materializer.js";
+import { QueryContext } from "../../../query/context/query-context.js";
+import { ResourceScope } from "../../../resources/resource-manager.js";
+import { BinaryCodec } from "../../../physical/codecs/binary/binary-codec.js";
 import {
   resolveOptimizerOptions,
   STORAGE_COST_PROFILES,
-} from "../query/planner/optimizer-options.js";
-import { emptyManifest } from "../__test__/physical-fixtures.js";
+} from "../../../query/planner/optimizer-options.js";
+import { emptyManifest } from "../../physical-fixtures.js";
 
 it("propagates one instrumented runtime strategy through foreground, coordination, verification, maintenance and recovery", async () => {
   const create = composition.createPhysicalStorage;

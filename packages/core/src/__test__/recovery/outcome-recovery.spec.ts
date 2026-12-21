@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import type { StorageDriver } from "@duraxis/storage";
-import { DuraxisDatabase } from "../database/duraxis-database.js";
-import { ResourceExhaustedError } from "../resources/resource-manager.js";
-import { CommitOutcomeUnknownError } from "../errors/commit-outcome-unknown.error.js";
+import { DuraxisDatabase } from "../../database/duraxis-database.js";
+import { ResourceExhaustedError } from "../../resources/resource-manager.js";
+import { CommitOutcomeUnknownError } from "../../errors/commit-outcome-unknown.error.js";
 
 it("retains indexed outcomes across checkpoints, physical GC and independent instances", async () => {
   const storage = new MemoryStorageDriver();
@@ -115,8 +115,8 @@ it("verifies history incrementally without retaining the entire chain", async ()
 });
 
 it("retains conclusive aborted evidence when expired ownership receipts are removed", async () => {
-  const { RecordLockManager } = await import("../concurrency/record-lock-manager.js");
-  const { StorageKeyManager } = await import("../security/storage-key-manager.js");
+  const { RecordLockManager } = await import("../../concurrency/record-lock-manager.js");
+  const { StorageKeyManager } = await import("../../security/storage-key-manager.js");
   const storage = new MemoryStorageDriver();
   const manager = new RecordLockManager(storage, new StorageKeyManager());
   const id = randomUUID();

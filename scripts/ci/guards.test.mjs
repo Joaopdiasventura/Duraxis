@@ -66,6 +66,7 @@ test("release trust and gate fail closed", () => {
     "validate",
     "docs-examples",
     "compatibility",
+    "physical-compatibility",
     "quality-security",
     "ci-gate",
   ].map((name) => ({ name, status: "completed", conclusion: "success" }));
@@ -158,11 +159,19 @@ test("structural publication policy rejects unsafe workflow changes", async () =
 test("CI gate permits only intentional documentation skips", async () => {
   const { evaluate } = await import("./gate.mjs");
   const jobs = Object.fromEntries(
-    ["changes", "validate", "docs-examples", "compatibility", "quality-security"].map((name) => [
-      name,
-      { result: "success" },
-    ]),
+    [
+      "changes",
+      "validate",
+      "docs-examples",
+      "compatibility",
+      "physical-compatibility",
+      "quality-security",
+    ].map((name) => [name, { result: "success" }]),
   );
+  jobs.changes = {
+    result: "success",
+    outputs: { physical_compatibility: "true", docs_examples: "false" },
+  };
   assert.equal(evaluate(jobs), true);
   assert.equal(evaluate({ ...jobs, "docs-examples": { result: "skipped" } }), true);
   const docs = {
@@ -173,11 +182,13 @@ test("CI gate permits only intentional documentation skips", async () => {
         functional: "false",
         classification: "documentation-only",
         docs_examples: "false",
+        physical_compatibility: "false",
       },
     },
     validate: { result: "skipped" },
     "docs-examples": { result: "skipped" },
     compatibility: { result: "skipped" },
+    "physical-compatibility": { result: "skipped" },
   };
   assert.equal(evaluate(docs, { eventName: "pull_request" }), true);
   assert.equal(evaluate(docs), false);

@@ -18,9 +18,9 @@ import {
 import { Injectable, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { S3StorageDriver } from "../index.js";
-import { FakeS3, testOptions } from "./fake-s3.js";
-import { defineDatabaseScenarios } from "./database-scenarios.js";
+import { S3StorageDriver } from "../../../index.js";
+import { FakeS3, testOptions } from "../../driver/fake-s3.js";
+import { defineDatabaseScenarios } from "../../conformance/database-scenarios.js";
 
 let service: FakeS3;
 const drivers: S3StorageDriver[] = [];

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, expect, it } from "vitest";
-import { runCLI } from "../cli.js";
+import { runCLI } from "../../cli.js";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -29,7 +29,7 @@ async function invoke(root: string, ...args: string[]) {
   return { code, out: out.join("\n"), errors: errors.join("\n") };
 }
 const memory = pathToFileURL(
-  resolve(import.meta.dirname, "../../../storage-memory/dist/index.js"),
+  resolve(import.meta.dirname, "../../../../storage-memory/dist/index.js"),
 ).href;
 
 it("rejects Memory without loading an S3 dependency and rejects invalid options before configuration", async () => {

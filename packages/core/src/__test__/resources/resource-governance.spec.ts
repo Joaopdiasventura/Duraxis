@@ -1,15 +1,15 @@
-import { OperationOwner } from "../resources/operation-owner.js";
+import { OperationOwner } from "../../resources/operation-owner.js";
 import { describe, expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { DuraxisDatabase } from "../database/duraxis-database.js";
-import { ResourceScope, ResourceExhaustedError } from "../resources/resource-manager.js";
-import { createPhysicalStorage } from "../physical/composition/physical-storage-factory.js";
-import { JSONCodec } from "../physical/codecs/json/json-codec.js";
-import { SegmentedCodec } from "../physical/codecs/segmented/segmented-codec.js";
-import { BinaryCodec } from "../physical/codecs/binary/binary-codec.js";
-import { DEFAULT_RESOURCE_LIMITS } from "../resources/resource-manager.js";
-import { sha256 } from "../integrity/integrity.js";
-import { RecordLifecycle } from "../physical/shared/records/record-lifecycle.js";
+import { DuraxisDatabase } from "../../database/duraxis-database.js";
+import { ResourceScope, ResourceExhaustedError } from "../../resources/resource-manager.js";
+import { createPhysicalStorage } from "../../physical/composition/physical-storage-factory.js";
+import { JSONCodec } from "../../physical/codecs/json/json-codec.js";
+import { SegmentedCodec } from "../../physical/codecs/segmented/segmented-codec.js";
+import { BinaryCodec } from "../../physical/codecs/binary/binary-codec.js";
+import { DEFAULT_RESOURCE_LIMITS } from "../../resources/resource-manager.js";
+import { sha256 } from "../../integrity/integrity.js";
+import { RecordLifecycle } from "../../physical/shared/records/record-lifecycle.js";
 
 describe("hierarchical resource governance", () => {
   it("moves temporary preparation leases into the transaction scope before closure", () => {

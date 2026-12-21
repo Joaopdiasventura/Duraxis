@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { DuraxisDatabase, type LogicalQuery } from "../index.js";
-import { StorageKeyManager } from "../security/storage-key-manager.js";
+import { DuraxisDatabase, type LogicalQuery } from "../../index.js";
+import { StorageKeyManager } from "../../security/storage-key-manager.js";
 
 const schema = {
   name: "items",

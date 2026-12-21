@@ -3,13 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { verifyOfflineRecovery } from "@duraxis/core";
-import { loadConfig } from "../config.js";
-import { runCLI } from "../cli.js";
-import { administerOwnership } from "../commands/ownership.command.js";
-import { parseCommand } from "../registry/argument-parser.js";
-import { ownershipFailure } from "../commands/ownership-error.js";
+import { loadConfig } from "../../config.js";
+import { runCLI } from "../../cli.js";
+import { administerOwnership } from "../../commands/ownership.command.js";
+import { parseCommand } from "../../registry/argument-parser.js";
+import { ownershipFailure } from "../../commands/ownership-error.js";
 
-vi.mock("../config.js", () => ({ loadConfig: vi.fn() }));
+vi.mock("../../config.js", () => ({ loadConfig: vi.fn() }));
 vi.mock("@duraxis/core", async (original) => ({
   ...(await original<typeof import("@duraxis/core")>()),
   verifyOfflineRecovery: vi.fn(async () => {}),

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { installedPackage } from "../dependencies/installed-package.js";
+import { installedPackage } from "../../dependencies/installed-package.js";
 
 const roots: string[] = [];
 afterEach(async () => {

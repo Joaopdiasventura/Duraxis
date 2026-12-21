@@ -64,6 +64,20 @@ export const embeddedExamples = [
   },
   { id: "nestjs", document: "docs/getting-started/nestjs.md", source: "docs/examples/nestjs.ts" },
 ];
+export const registeredExampleSources = [
+  ...runnableCatalog.map(({ source }) => source),
+  ...auxiliaryCatalog.filter(({ kind }) => kind === "compile-only").map(({ source }) => source),
+  "docs/examples/workspace-model.ts",
+  ...[
+    "user.ts",
+    "duraxis.config.ts",
+    "users.service.ts",
+    "users.controller.ts",
+    "app.module.ts",
+  ].map((name) => `docs/examples/nestjs-http-app/${name}`),
+  "scripts/fixtures/migration-smoke.mjs",
+  "scripts/fixtures/typescript-loader-smoke.mjs",
+];
 export const readmeFiles = [
   "README.md",
   ...[

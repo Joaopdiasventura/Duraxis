@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
-import { DuraxisDatabase } from "../database/duraxis-database.js";
+import { DuraxisDatabase } from "../../../database/duraxis-database.js";
 const schema = {
   name: "items",
   fields: { id: { type: "string", primary: true } },

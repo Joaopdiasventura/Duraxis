@@ -1,4 +1,4 @@
-import { SCHEMA_TRANSFORMATION } from "../transactions/transaction.js";
+import { SCHEMA_TRANSFORMATION } from "../../transactions/transaction.js";
 import { describe, expect, it, vi } from "vitest";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
 import {
@@ -6,9 +6,9 @@ import {
   TransactionConcurrency,
   ResourceExhaustedError,
   type CollectionDefinition,
-} from "../index.js";
-import { estimateBytes, resourceLimits } from "../resources/resource-manager.js";
-import { validateJsonValue } from "../generation/generated-value.js";
+} from "../../index.js";
+import { estimateBytes, resourceLimits } from "../../resources/resource-manager.js";
+import { validateJsonValue } from "../../generation/generated-value.js";
 
 const schema: CollectionDefinition = {
   name: "safe",
