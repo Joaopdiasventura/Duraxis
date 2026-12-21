@@ -12,6 +12,13 @@ import {
 import { STORAGE_COST_PROFILES } from "../../../query/planner/optimizer-options.js";
 
 describe("effective physical configuration", () => {
+  const supportedApseProfiles = (["json", "segmented", "binary"] as const).flatMap((codec) =>
+    (["memory", "disk", "s3"] as const).flatMap((driver) =>
+      (["compact", "grouped", "selective"] as const).flatMap((records) =>
+        (["fixed", "adaptive"] as const).map((indexes) => ({ codec, driver, records, indexes })),
+      ),
+    ),
+  );
   it("reports the compatible CPSE JSON default as stable without changing policy", () => {
     const storage = new MemoryStorageDriver();
     const report = new DuraxisDatabase({
@@ -110,7 +117,7 @@ describe("effective physical configuration", () => {
     });
   });
 
-  it("keeps every APSE policy and automatic mode experimental in the shared catalog", () => {
+  it("keeps fixed/manual APSE stable while automatic maintenance remains experimental", () => {
     const database = new DuraxisDatabase({
       storage: new MemoryStorageDriver(),
       physicalStorage: {
@@ -125,7 +132,7 @@ describe("effective physical configuration", () => {
       policies: { records: "selective", indexes: "adaptive", maintenance: "automatic" },
       maturity: {
         status: "experimental",
-        fixedPolicyStatus: "experimental",
+        fixedPolicyStatus: "stable",
         automaticMaintenanceStatus: "experimental",
       },
     });
@@ -133,15 +140,19 @@ describe("effective physical configuration", () => {
       PHYSICAL_COMPOSITION_CATALOG.filter(
         ({ engine, maintenanceModes }) =>
           engine === "apse" && maintenanceModes.includes("automatic"),
-      ).every(({ maturity }) => maturity === "experimental"),
+      ).every(({ policyProfiles }) =>
+        policyProfiles
+          .filter(({ maintenance }) => maintenance === "automatic")
+          .every(({ status }) => status === "experimental"),
+      ),
     ).toBe(true);
     const fixed = new DuraxisDatabase({
       storage: new MemoryStorageDriver(),
       physicalStorage: { strategy: "adaptive" },
     }).explainConfiguration();
     expect(fixed.maturity).toMatchObject({
-      status: "experimental",
-      fixedPolicyStatus: "experimental",
+      status: "stable",
+      fixedPolicyStatus: "stable",
       automaticMaintenanceStatus: "experimental",
     });
   });
@@ -173,11 +184,15 @@ describe("effective physical configuration", () => {
         },
         maintenance: "manual",
       },
-      maturity: { status: "experimental", fixedPolicyStatus: "experimental" },
+      maturity: {
+        status: "stable",
+        fixedPolicyStatus: "stable",
+        automaticMaintenanceStatus: "experimental",
+      },
     });
   });
 
-  it("tracks APSE maturity per exact policy profile and leaves other policies experimental", () => {
+  it("reports all supported APSE fixed/manual built-in policy profiles as stable", () => {
     const candidate = PHYSICAL_COMPOSITION_CATALOG.find(
       (entry) => entry.engine === "apse" && entry.codec === "binary" && entry.driver === "memory",
     );
@@ -186,8 +201,7 @@ describe("effective physical configuration", () => {
         records: "compact",
         indexes: "fixed",
         maintenance: "manual",
-        indexPages: { leafBytes: 4096, internalBytes: 4096 },
-        status: "experimental",
+        status: "stable",
       }),
     );
     const exact = physicalCompositionMaturity({
@@ -199,7 +213,6 @@ describe("effective physical configuration", () => {
         recordPolicy: "compact",
         indexPolicy: "fixed",
         maintenanceMode: "manual",
-        indexPageBytes: { leafBytes: 4096, internalBytes: 4096 },
       }),
       otherPageSize = physicalCompositionMaturity({
         engine: "apse",
@@ -210,16 +223,15 @@ describe("effective physical configuration", () => {
         recordPolicy: "compact",
         indexPolicy: "fixed",
         maintenanceMode: "manual",
-        indexPageBytes: { leafBytes: 16384, internalBytes: 16384 },
       });
-    expect(exact.reason).toContain("exact Compact/Fixed 4 KiB/manual");
-    expect(otherPageSize.reason).not.toContain("exact Compact/Fixed 4 KiB/manual");
+    expect(exact.status).toBe("stable");
+    expect(otherPageSize.status).toBe("stable");
     expect(candidate?.policyProfiles).toContainEqual(
       expect.objectContaining({
         records: "grouped",
         indexes: "adaptive",
         maintenance: "manual",
-        status: "experimental",
+        status: "stable",
       }),
     );
     const unsupported = physicalCompositionMaturity({
@@ -234,7 +246,7 @@ describe("effective physical configuration", () => {
     });
     expect(unsupported).toMatchObject({
       status: "experimental",
-      fixedPolicyStatus: "experimental",
+      fixedPolicyStatus: "stable",
       automaticMaintenanceStatus: "experimental",
     });
     expect(
@@ -249,6 +261,50 @@ describe("effective physical configuration", () => {
         maintenanceMode: "manual",
       }).status,
     ).toBe("unsupported");
+  });
+
+  it.each(supportedApseProfiles)(
+    "marks APSE $codec/$driver/$records/$indexes manual stable and automatic independently experimental",
+    ({ codec, driver, records, indexes }) => {
+      const base = {
+        engine: "apse" as const,
+        codecName: codec,
+        codecProvenance: codec,
+        driverName: driver,
+        driverProvenance: driver,
+        recordPolicy: records,
+        indexPolicy: indexes,
+      };
+      expect(physicalCompositionMaturity({ ...base, maintenanceMode: "manual" })).toMatchObject({
+        status: "stable",
+        fixedPolicyStatus: "stable",
+        automaticMaintenanceStatus: "experimental",
+      });
+      expect(physicalCompositionMaturity({ ...base, maintenanceMode: "automatic" })).toMatchObject({
+        status: "experimental",
+        fixedPolicyStatus: "stable",
+        automaticMaintenanceStatus: "experimental",
+      });
+    },
+  );
+
+  it("keeps custom codecs and drivers experimental for APSE", () => {
+    const official = new MemoryStorageDriver(),
+      customDriver = Object.create(official) as MemoryStorageDriver;
+    expect(
+      new DuraxisDatabase({
+        storage: official,
+        physicalCodec: BinaryCodec,
+        physicalStorage: { strategy: "adaptive" },
+      }).explainConfiguration().maturity.status,
+    ).toBe("experimental");
+    expect(
+      new DuraxisDatabase({
+        storage: customDriver,
+        physicalCodec: "binary",
+        physicalStorage: { strategy: "adaptive" },
+      }).explainConfiguration().maturity.status,
+    ).toBe("experimental");
   });
 
   it("reports a safe complete-record fallback when authenticated ranges are unavailable", () => {

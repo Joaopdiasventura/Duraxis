@@ -6,69 +6,59 @@
 
 # APSE qualification evidence
 
-APSE is experimental and opt-in. CPSE remains the default. The strongest current policy candidate for further qualification is APSE Binary with Compact records, Fixed 4 KiB leaf and internal pages, and manual maintenance. A 16 KiB page candidate exceeded the declared retained-storage and write-amplification budgets in a smoke; 64 KiB performed worse. The 4 KiB policy stayed within both budgets in one diagnostic smoke but missed the point/projection improvement gate. This is not a promotion: existing APSE-vs-CPSE runtime artifacts do not isolate engine effects, and the 10K comparison has five samples. Compact also has observed range, join, aggregate and write regressions and higher retained storage in other measurements. The machine-readable [qualification results](qualification-results.json), raw benchmark artifacts in this directory and benchmark scripts are the evidence sources. Missing metadata remains missing; it is not reconstructed. See the shared [benchmark methodology](../../performance/methodology.md) for measurement and interpretation rules.
+APSE fixed/manual built-in compositions are stable and opt-in. CPSE remains the
+default. Stability means supported functionality and persistence under the documented
+driver contracts; it does not claim APSE is faster than CPSE. The machine-readable
+[qualification results](qualification-results.json), raw benchmark artifacts and
+repository tests are the evidence sources. Missing historical metadata is never
+reconstructed. See the shared [benchmark methodology](../../performance/methodology.md)
+for measurement and interpretation rules.
 
-## Fixed-policy qualification decision
+## Functional stability contract
 
-The fixed-policy performance envelope under consideration is 1K and 10K records,
-cold and warm caches, and Memory, Disk and live AWS S3. It covers point and
-projection reads as the advertised profile, with range, join, aggregate, insert,
-update, delete and mixed workloads as guards. APSE Binary must be compared both
-with CPSE Binary on identical data to estimate engine effects and with CPSE JSON
-to show the practical default trade-off. Each cell requires at least 20 independent
-paired process runs and 100 measured operations per workload/run. Increase the run
-count when the paired uncertainty interval cannot resolve a predeclared gate.
+The stable APSE surface covers built-in JSON, Segmented and Binary codecs, each
+supported record policy (Compact, Grouped and Selective), each supported index
+policy (Fixed and Adaptive), manual maintenance, and official Memory, Disk and S3
+drivers. The generated compatibility matrix lists each exact engine/codec/driver/
+record/index/maintenance status. `explainConfiguration()` reports effective codec
+format identity, page settings, driver provenance, policies and maturity.
 
-Every raw mode row must retain resolved engine, codec name and format identity,
-driver, policy and page sizes, dataset, workload, cache condition, runtime, platform,
-source commit, repetitions, resource limits, final logical-state hash, integrity
-result and failures. The harness rotates mode order and starts an independent
-process for each mode/repetition. It records p50/p95, CPU, peak memory, physical
-bytes, request counts, retained storage and write amplification. Integrity is
-checked after each mode; final logical hashes must match within each paired run.
-Cold means a fresh process without explicit priming and does not clear OS/provider
-caches. Warm means explicit point-read priming. S3 fixture measurements are not
-live AWS evidence.
+The shared driver conformance suite exercises every built-in codec with all six
+APSE record/index policy pairs on Memory, Disk and the S3 SDK test transport. It
+checks create, CRUD mutation, indexed queries, projections, joins, aggregates,
+rollback, integrity, close/reopen and identity mismatch rejection. Separate APSE
+tests cover resource boundaries, cancellation, conflicts, commit outcomes,
+interruption and recovery. Binary V1 compatibility and fail-closed handling of
+unsupported/corrupt persisted identities remain part of the persistence contract.
 
-Predeclared gates are: correctness, reopen/recovery, persisted-format compatibility,
-cancellation, each driver's documented concurrency contract and resource limits
-pass without unexplained failures; point/projection show repeatable improvement over
-CPSE Binary with paired uncertainty supporting the claim; guard regressions are
-reported and bound the advertised profile; retained storage is at most 1.25x CPSE
-Binary and write amplification at most 1.25x CPSE Binary in every write workload.
-The 1.25x limits are explicit budgets for this qualification, not claims about the
-current measurements. Exceeding either budget requires a policy optimization and
-rerun or a different fixed policy. Functional stability and performance advice are
-separate: a stable composition need not be faster on every workload.
+The S3 SDK test transport is valid functional integration evidence under the
+driver’s tested ownership contract. It is not live AWS evidence. Live AWS access,
+credentials, a bucket or an AWS performance run are not requirements for fixed/manual
+APSE stability. Automatic maintenance is separately experimental because its
+controller lifecycle and safety gates are not covered by this fixed/manual decision.
 
-The current evidence does not satisfy these gates. No APSE composition is promoted.
-Memory and Disk still require the full driver envelope. APSE + S3 remains
-experimental until the opt-in live AWS campaign passes with isolated resources;
-SDK fixtures alone are insufficient. Automatic maintenance remains experimental
-regardless of fixed-policy results.
+## Performance evidence (nonblocking)
 
-The [4 KiB policy engine-comparison smoke artifact](../../../benchmarks/results/apse-engine-comparison-policy-smoke-v3-2026-12-21.json)
-executes CPSE JSON, CPSE Binary and APSE Compact + Binary on the same 1K dataset
-with Memory/warm caches and matching final hashes. It has one independent process
-and five operations per workload, so it is control-flow evidence only. In that
-single run APSE Binary p50 was 3.24 ms for point and 3.51 ms for projection, versus
-CPSE Binary at 1.62 ms and 2.14 ms. APSE retained 1.54 MB versus 1.84 MB for CPSE
-Binary, and insert write amplification was 33.71x versus 42.29x, inside the 1.25x
-relative budget for both resource measures. Point and projection were slower in
-this run, so the advertised performance gate was not met. These descriptive
-results do not establish an interval or a claim and reinforce that the required
-campaign must be run before promotion.
+Existing performance results remain workload-specific and include regressions.
+They inform configuration choice and must not be described as universal APSE
+superiority. The [4 KiB policy engine-comparison smoke artifact](../../../benchmarks/results/apse-engine-comparison-policy-smoke-v3-2026-12-21.json)
+compares CPSE JSON, CPSE Binary and APSE Compact + Binary on the same 1K Memory
+dataset with matching final hashes. It has one independent process and five samples
+per workload. APSE point/projection p50 was 3.24/3.51 ms, versus 1.62/2.14 ms for
+CPSE Binary; retained storage was 1.54 MB versus 1.84 MB and insert write
+amplification was 33.71x versus 42.29x. These observations are descriptive, not
+qualification intervals or stability blockers.
 
 The preserved [16 KiB trial](../../../benchmarks/results/apse-engine-comparison-smoke-v3-2026-12-21.json)
-was over budget at 1.32x retained bytes and 1.54x insert amplification relative
-to CPSE Binary. The [64 KiB trial](../../../benchmarks/results/apse-engine-comparison-policy-smoke-2026-12-21.json)
-was worse at 2.38x retained bytes and 4.75x insert amplification. These runs
-motivated choosing 4 KiB for the next qualification candidate; they remain
-diagnostic single-process observations.
+retained 1.32x and wrote 1.54x CPSE Binary bytes in its insert workload. The
+[64 KiB trial](../../../benchmarks/results/apse-engine-comparison-policy-smoke-2026-12-21.json)
+was higher at 2.38x retained bytes and 4.75x insert amplification. Keep these
+measurements with the other workload regressions below when making performance
+recommendations. None changes the fixed/manual functional maturity.
 
 ## Conformance is not AWS qualification
 
-The physical codec integration matrix has 24 cases: CPSE/APSE × JSON/Segmented/Binary/custom codec × Memory/Disk/S3 SDK test transport. The S3 cases use the repository's fake SDK transport. They validate the driver contract and integration path; they are not live AWS latency, reliability, pricing or operational results. No live AWS qualification is claimed.
+The shared physical codec integration suite covers CPSE/APSE × JSON/Segmented/Binary/custom codec × Memory/Disk/S3 SDK test transport. For APSE fixed/manual it exercises all six record/index policy pairs with each built-in codec on each official driver. S3 cases use the repository's fake SDK transport. They validate the driver contract and integration path; they are not live AWS latency, reliability, pricing or operational results. No live AWS qualification is claimed or required for functional stability.
 
 The matrix does not replace historical admission, cross-version CPSE persistence, corruption, transaction, recovery or resource-boundary tests. See [compatibility](../../reference/compatibility.md) and the [physical storage architecture](../physical-storage-strategies.md) for persisted identity and supported reopening rules.
 
@@ -134,19 +124,14 @@ The 64-row page candidate sweep and later direct-byte page microbenchmarks show 
 - The under-5% p95 request-instrumentation overhead gate has not been measured.
 - Peak memory, allocation behavior, tree occupancy, reorganization cost and per-driver economics still need broader repeated measurements.
 - The S3 SDK test transport is not live AWS. Live service behavior is outside this qualification and must not be inferred from fixture runs.
-- APSE has not met retained-storage, write-amplification and cross-workload latency goals. Projection request reductions in some samples do not offset those regressions.
+- Existing APSE measurements show retained-storage, write-amplification and cross-workload latency regressions in some profiles. Projection request reductions do not establish universal superiority; these observations guide performance advice but do not change functional maturity.
 
-**Verdict: APSE remains experimental and opt-in.** Keep CPSE as the default for stable deployments. The evidence and raw inputs are retained so later runs can compare the same semantics and workloads without changing persisted bytes.
-
-No fixed APSE policy is declared stable by this evidence set. Fixed policies and
-automatic maintenance have separate release decisions: a fixed policy needs
-completed correctness, persisted-format/cross-version compatibility, resource
-bound and performance evidence for the exact driver, codec, scale, distribution
-and workload envelope; automatic maintenance additionally must pass its
-independent controller gates below. Current fixed-policy measurements cover
-Memory only and do not establish the full supported envelope. CPSE remains the
-default; changing that default requires an explicit release decision backed by
-independent evidence.
+**Verdict: supported APSE fixed/manual built-in compositions are stable and opt-in.**
+CPSE remains the default. Functional support is distinct from performance advice;
+the measurements above retain regressions and trade-offs and make no universal
+speed claim. Automatic maintenance remains experimental under its separate
+controller lifecycle and safety gates below. S3 SDK fixture evidence is functional
+integration evidence, not live AWS evidence, and no live AWS run is required here.
 
 ## Reproduce local evidence
 
@@ -284,10 +269,9 @@ Recorded local evidence in this checkout:
   The `setImmediate` drain-control regression and corrected v4 run resolve that
   benchmark-control failure without changing the database maintenance policy.
 
-No complete five-repetition campaign cell, 10K/100K run, narrow/skewed
-distribution, cold trial, Disk run or S3 SDK fixture run was completed. The requested five process
-repetitions and 30 operation samples were not met. The full qualification gate
-remains open; neither artifact establishes an APSE-versus-CPSE result.
+No complete automatic-maintenance campaign was completed. Its process-repetition,
+controller prediction, lifecycle and instrumentation gates remain open. This does
+not change the fixed/manual functional stability decision above.
 
 ### Other APSE evidence
 

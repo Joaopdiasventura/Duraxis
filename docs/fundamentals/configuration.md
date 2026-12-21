@@ -47,7 +47,8 @@ executing a factory.
 
 The generated [physical composition matrix](../reference/compatibility.md#supported-physical-composition-maturity)
 is sourced from Core's public composition catalog. CPSE JSON remains the stable
-default. Other CPSE codecs and all APSE fixed policies are experimental;
-automatic APSE maintenance is classified separately and remains experimental.
+default. Supported APSE fixed/manual built-in codecs and policies are stable and
+opt-in; automatic APSE maintenance and custom APSE codecs/drivers remain
+experimental.
 
 Prefer a driver factory: it receives a `DuraxisDriverContext` with root, directory, environment overrides and `resolvePath`. Factory-created drivers are owned by the resulting runtime by default. Supplied instances stay externally owned unless `closeStorage` is explicit. `.env` files are not implicitly loaded; provision environment variables or use Node's environment-file support. Full flags and environment naming remain in the [configuration specification](../cli/setup-reference.md).

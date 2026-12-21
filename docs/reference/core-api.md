@@ -2230,7 +2230,7 @@ export interface PhysicalCompositionCatalogEntry {
   readonly recordPolicies: readonly string[];
   readonly indexPolicies: readonly string[];
   readonly maintenanceModes: readonly ("manual" | "automatic")[];
-  /** Status is assigned per exact policy combination so one APSE profile can be promoted independently. */
+  /** Status is assigned per exact policy combination; maintenance mode is independent of fixed-policy stability. */
   readonly policyProfiles: readonly PhysicalPolicyProfile[];
 }
 ```
@@ -2273,10 +2273,6 @@ export interface PhysicalCompositionMaturityInput {
   readonly recordPolicy: string;
   readonly indexPolicy: string;
   readonly maintenanceMode: "manual" | "automatic";
-  readonly indexPageBytes?: {
-    readonly leafBytes: number;
-    readonly internalBytes: number;
-  };
 }
 ```
 
@@ -2355,10 +2351,6 @@ export interface PhysicalPolicyProfile {
   readonly records: string;
   readonly indexes: string;
   readonly maintenance: "manual" | "automatic";
-  readonly indexPages?: {
-    readonly leafBytes: number;
-    readonly internalBytes: number;
-  };
   readonly status: ConfigurationMaturity;
   readonly reason: string;
 }

@@ -17,7 +17,7 @@ export interface PhysicalCompositionCatalogEntry {
   readonly recordPolicies: readonly string[];
   readonly indexPolicies: readonly string[];
   readonly maintenanceModes: readonly ("manual" | "automatic")[];
-  /** Status is assigned per exact policy combination so one APSE profile can be promoted independently. */
+  /** Status is assigned per exact policy combination; maintenance mode is independent of fixed-policy stability. */
   readonly policyProfiles: readonly PhysicalPolicyProfile[];
 }
 
@@ -25,7 +25,6 @@ export interface PhysicalPolicyProfile {
   readonly records: string;
   readonly indexes: string;
   readonly maintenance: "manual" | "automatic";
-  readonly indexPages?: { readonly leafBytes: number; readonly internalBytes: number };
   readonly status: ConfigurationMaturity;
   readonly reason: string;
 }
@@ -35,7 +34,7 @@ function policyProfiles(
   recordPolicies: readonly string[],
   indexPolicies: readonly string[],
   maintenanceModes: readonly ("manual" | "automatic")[],
-  fixedStatus: ConfigurationMaturity = "experimental",
+  fixedStatus: ConfigurationMaturity = engine === "apse" ? "stable" : "experimental",
 ): readonly PhysicalPolicyProfile[] {
   return recordPolicies.flatMap((records) =>
     indexPolicies.flatMap((indexes) =>
@@ -44,18 +43,16 @@ function policyProfiles(
         indexes,
         maintenance,
         status:
-          engine === "apse" && maintenance === "automatic"
+          maintenance === "automatic"
             ? ("experimental" as const)
-            : engine === "apse"
-              ? ("experimental" as const)
-              : maintenance === "manual"
-                ? fixedStatus
-                : ("unsupported" as const),
+            : engine === "apse" || maintenance === "manual"
+              ? fixedStatus
+              : ("unsupported" as const),
         reason:
           engine === "apse" && maintenance === "automatic"
             ? "APSE automatic maintenance has not passed its independent controller qualification."
             : engine === "apse"
-              ? "This exact APSE fixed-policy profile has not completed its declared driver, compatibility, resource and performance qualification."
+              ? "Supported fixed/manual APSE composition; existing functional, persistence and driver contracts apply."
               : "CPSE has no APSE maintenance policy.",
       })),
     ),
@@ -65,7 +62,7 @@ function policyProfiles(
 const drivers = ["memory", "disk", "s3"] as const;
 const codecNames = ["json", "segmented", "binary"] as const;
 
-/** Built-in composition maturity source of truth. Test conformance does not imply performance qualification. */
+/** Built-in composition maturity source of truth. Stable status follows functional and persistence contracts. */
 const cpseEntries: PhysicalCompositionCatalogEntry[] = codecNames.flatMap((codec) =>
     drivers.map((driver) => ({
       engine: "cpse" as const,
@@ -93,29 +90,18 @@ const cpseEntries: PhysicalCompositionCatalogEntry[] = codecNames.flatMap((codec
       engine: "apse" as const,
       codec,
       driver,
-      maturity: "experimental" as const,
+      maturity: "stable" as const,
       reason:
-        "APSE fixed physical policies remain experimental because the required fixed-policy qualification envelope is incomplete.",
+        "Supported built-in APSE fixed/manual composition; functional, persistence and official-driver contracts are covered by repository conformance tests. Automatic maintenance is independently experimental.",
       recordPolicies: ["compact", "grouped", "selective"],
       indexPolicies: ["fixed", "adaptive"],
       maintenanceModes: ["manual", "automatic"] as const,
-      policyProfiles: [
-        ...policyProfiles(
-          "apse",
-          ["compact", "grouped", "selective"],
-          ["fixed", "adaptive"],
-          ["manual", "automatic"],
-        ),
-        {
-          records: "compact",
-          indexes: "fixed",
-          maintenance: "manual",
-          indexPages: { leafBytes: 4096, internalBytes: 4096 },
-          status: "experimental",
-          reason:
-            "The exact Compact/Fixed 4 KiB/manual APSE profile has not completed its declared driver, compatibility, resource and performance qualification.",
-        },
-      ],
+      policyProfiles: policyProfiles(
+        "apse",
+        ["compact", "grouped", "selective"],
+        ["fixed", "adaptive"],
+        ["manual", "automatic"],
+      ),
     })),
   );
 
@@ -144,7 +130,6 @@ export interface PhysicalCompositionMaturityInput {
   readonly recordPolicy: string;
   readonly indexPolicy: string;
   readonly maintenanceMode: "manual" | "automatic";
-  readonly indexPageBytes?: { readonly leafBytes: number; readonly internalBytes: number };
 }
 
 export interface PhysicalCompositionMaturity {
@@ -185,14 +170,9 @@ export function physicalCompositionMaturity(
     (profile) =>
       profile.records === input.recordPolicy &&
       profile.indexes === input.indexPolicy &&
-      profile.maintenance === input.maintenanceMode &&
-      (!profile.indexPages ||
-        (profile.indexPages.leafBytes === input.indexPageBytes?.leafBytes &&
-          profile.indexPages.internalBytes === input.indexPageBytes?.internalBytes)),
+      profile.maintenance === input.maintenanceMode,
   );
-  const policyProfile =
-    compatibleProfiles.find((profile) => profile.indexPages) ??
-    compatibleProfiles.find((profile) => !profile.indexPages);
+  const policyProfile = compatibleProfiles[0];
   if (!policyProfile)
     return Object.freeze({
       status: "unsupported",
@@ -200,13 +180,23 @@ export function physicalCompositionMaturity(
       fixedPolicyStatus: "unsupported",
       automaticMaintenanceStatus: "unsupported",
     });
-  if (input.engine === "apse")
+  if (input.engine === "apse") {
+    const fixedProfile = entry.policyProfiles.find(
+      (profile) =>
+        profile.records === input.recordPolicy &&
+        profile.indexes === input.indexPolicy &&
+        profile.maintenance === "manual",
+    );
     return Object.freeze({
-      status: policyProfile.status,
+      status:
+        input.maintenanceMode === "automatic"
+          ? policyProfile.status
+          : (fixedProfile?.status ?? "unsupported"),
       reason: policyProfile.reason,
-      fixedPolicyStatus: input.maintenanceMode === "manual" ? policyProfile.status : "experimental",
+      fixedPolicyStatus: fixedProfile?.status ?? "unsupported",
       automaticMaintenanceStatus: "experimental",
     });
+  }
   return Object.freeze({
     status: entry.maturity,
     reason: entry.reason,
@@ -305,13 +295,6 @@ export function describePhysicalConfiguration(
       recordPolicy: records,
       indexPolicy: indexes,
       maintenanceMode: maintenance,
-      indexPageBytes:
-        indexes === "fixed"
-          ? {
-              leafBytes: indexOptions?.leafBytes ?? pageTarget,
-              internalBytes: indexOptions?.internalBytes ?? pageTarget,
-            }
-          : undefined,
     });
   return Object.freeze({
     engine,

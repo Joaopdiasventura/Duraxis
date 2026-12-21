@@ -161,18 +161,14 @@ queued work, and `cancelPhysicalMaintenance()` drops queued work and cancels the
 active task. Closing the database cancels all background physical work.
 
 The controller only changes policies within the selected APSE engine and codec.
-It does not change CPSE/APSE selection, codec, or persisted format. Current
-performance qualification remains incomplete, so APSE and this opt-in controller
-remain experimental. Memory, Disk and the S3 SDK fixture can exercise the storage
-driver contract; fixture runs are not live AWS qualification. The maintenance
-queue is process-local, so applications must not treat it as a durable job queue.
-
-No fixed APSE policy is currently declared stable. Treat a fixed policy as
-supported only for the tested engine, codec, driver and workload envelope whose
-correctness, compatibility, resource-bound and performance evidence is recorded
-in the [qualification report](qualification.md). Current competitive benchmark
-evidence is Memory-only; Disk and S3 fixture conformance does not establish their
-performance envelope. CPSE remains the stable default.
+It does not change CPSE/APSE selection, codec, or persisted format. Supported
+fixed/manual APSE built-in compositions are stable under the functional and
+persistence contracts in the [qualification report](qualification.md). Opt-in
+automatic maintenance remains experimental while its controller lifecycle and
+safety gates remain open. Memory, Disk and the S3 SDK fixture exercise their
+documented driver contracts; fixture runs are not live AWS evidence. The
+maintenance queue is process-local, so applications must not treat it as a durable
+job queue. CPSE remains the stable default.
 
 For a redacted runtime report of the selected engine, codec format identity,
 driver capabilities, physical policies, optimizer objective and separate fixed

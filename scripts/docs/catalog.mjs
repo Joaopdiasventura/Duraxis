@@ -14,19 +14,17 @@ export function physicalCompositionMatrix() {
       fixed = entry.maturity,
       automatic = entry.engine === "apse" ? "experimental" : "unsupported",
       profiles = entry.policyProfiles
-        .map((profile) => {
-          const pages = profile.indexPages
-            ? ` @ leaf=${profile.indexPages.leafBytes}, internal=${profile.indexPages.internalBytes}`
-            : "";
-          return `${profile.records}/${profile.indexes}/${profile.maintenance}${pages}: ${profile.status}`;
-        })
+        .map(
+          (profile) =>
+            `${profile.records}/${profile.indexes}/${profile.maintenance}: ${profile.status}`,
+        )
         .join("; ");
     return `| ${engine} | ${entry.codec} | ${entry.driver} | ${fixed} | ${automatic} | ${entry.recordPolicies.join(", ")} | ${entry.indexPolicies.join(", ")} | ${profiles} |`;
   });
   return [
     "## Supported physical composition maturity",
     "",
-    "This table is generated from Core's exported `PHYSICAL_COMPOSITION_CATALOG`; the Core runtime diagnostic uses the same source. Policy profile status is specific to engine, codec, driver, record policy, index policy, maintenance mode and, where listed, exact page sizes. APSE automatic maintenance remains experimental even when the selected fixed policy is unchanged.",
+    "This table is generated from Core's exported `PHYSICAL_COMPOSITION_CATALOG`; the Core runtime diagnostic uses the same source. Policy profile status is specific to engine, codec, driver, record policy, index policy and maintenance mode. APSE automatic maintenance remains experimental even when the selected fixed policy is stable.",
     "",
     "| Engine | Codec | Driver | Composition status | Automatic maintenance | Record policies | Index policies | Policy profile maturity |",
     "| --- | --- | --- | --- | --- | --- | --- | --- |",

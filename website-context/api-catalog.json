@@ -22,7 +22,7 @@
     "packages/core/src/indexes/bptree/bptree-node-cache.ts": "e10a24cf3bdd850a3518e0133a33fbbe9bd82d6d1af116d2c788c2e8db617f99",
     "packages/core/src/indexes/bptree/bptree-node-store.ts": "982c5bbd720fe2e946481a0afa2c6d073f866d05765dac8d0d1a12d76a713832",
     "packages/core/src/indexes/bptree/bptree-validator.ts": "7186d918d97b4352297afa4d6dd0d30d9e2ac81aa8a8468d365645b6ebc28348",
-    "packages/core/src/physical/configuration-model.ts": "4abfded98bf9079b4b7dc4437eddc464aaf90e8fa5c07a9b66394903c2d0929e",
+    "packages/core/src/physical/configuration-model.ts": "b48f8fd9eb886f747cd3cb7d883b776f82efb9ff5850377e5983eafb1191567d",
     "packages/core/src/query/planner/cost-based-planner.ts": "41914760949437cf47ae7f0b0c2f970cb2ee63c7a3051080f9043a7bea66ade6",
     "packages/core/src/generation/generated-value.ts": "b782758826e37549bf6ee649773d201e47403271c1b2712169e7aebbb216d020",
     "packages/core/src/catalog/collection-schema-model.ts": "f25ad98d9965b10b392ac0521602691328186e3aa1e5f1f2bb5dc5668f2785da",
@@ -1380,7 +1380,7 @@
       "role": "Engine/extension or supporting type",
       "sources": ["packages/core/src/physical/configuration-model.ts"],
       "signatures": [
-        "export interface PhysicalCompositionCatalogEntry {\n    readonly engine: PhysicalEngineName;\n    readonly codec: BuiltInCodecName;\n    readonly driver: Exclude<PhysicalDriverName, \"custom\">;\n    readonly maturity: ConfigurationMaturity;\n    readonly reason: string;\n    readonly recordPolicies: readonly string[];\n    readonly indexPolicies: readonly string[];\n    readonly maintenanceModes: readonly (\"manual\" | \"automatic\")[];\n    /** Status is assigned per exact policy combination so one APSE profile can be promoted independently. */\n    readonly policyProfiles: readonly PhysicalPolicyProfile[];\n}"
+        "export interface PhysicalCompositionCatalogEntry {\n    readonly engine: PhysicalEngineName;\n    readonly codec: BuiltInCodecName;\n    readonly driver: Exclude<PhysicalDriverName, \"custom\">;\n    readonly maturity: ConfigurationMaturity;\n    readonly reason: string;\n    readonly recordPolicies: readonly string[];\n    readonly indexPolicies: readonly string[];\n    readonly maintenanceModes: readonly (\"manual\" | \"automatic\")[];\n    /** Status is assigned per exact policy combination; maintenance mode is independent of fixed-policy stability. */\n    readonly policyProfiles: readonly PhysicalPolicyProfile[];\n}"
       ]
     },
     {
@@ -1407,7 +1407,7 @@
       "role": "Engine/extension or supporting type",
       "sources": ["packages/core/src/physical/configuration-model.ts"],
       "signatures": [
-        "export interface PhysicalCompositionMaturityInput {\n    readonly engine: PhysicalEngineName;\n    readonly codecName: string;\n    readonly driverName: PhysicalDriverName;\n    /** Omitted or custom provenance never qualifies for a built-in catalog row. */\n    readonly codecProvenance?: BuiltInCodecName | \"custom\";\n    readonly driverProvenance?: Exclude<PhysicalDriverName, \"custom\"> | \"custom\";\n    readonly recordPolicy: string;\n    readonly indexPolicy: string;\n    readonly maintenanceMode: \"manual\" | \"automatic\";\n    readonly indexPageBytes?: {\n        readonly leafBytes: number;\n        readonly internalBytes: number;\n    };\n}"
+        "export interface PhysicalCompositionMaturityInput {\n    readonly engine: PhysicalEngineName;\n    readonly codecName: string;\n    readonly driverName: PhysicalDriverName;\n    /** Omitted or custom provenance never qualifies for a built-in catalog row. */\n    readonly codecProvenance?: BuiltInCodecName | \"custom\";\n    readonly driverProvenance?: Exclude<PhysicalDriverName, \"custom\"> | \"custom\";\n    readonly recordPolicy: string;\n    readonly indexPolicy: string;\n    readonly maintenanceMode: \"manual\" | \"automatic\";\n}"
       ]
     },
     {
@@ -1450,7 +1450,7 @@
       "role": "Engine/extension or supporting type",
       "sources": ["packages/core/src/physical/configuration-model.ts"],
       "signatures": [
-        "export interface PhysicalPolicyProfile {\n    readonly records: string;\n    readonly indexes: string;\n    readonly maintenance: \"manual\" | \"automatic\";\n    readonly indexPages?: {\n        readonly leafBytes: number;\n        readonly internalBytes: number;\n    };\n    readonly status: ConfigurationMaturity;\n    readonly reason: string;\n}"
+        "export interface PhysicalPolicyProfile {\n    readonly records: string;\n    readonly indexes: string;\n    readonly maintenance: \"manual\" | \"automatic\";\n    readonly status: ConfigurationMaturity;\n    readonly reason: string;\n}"
       ]
     },
     {
