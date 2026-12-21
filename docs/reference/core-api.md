@@ -2257,6 +2257,9 @@ export interface PhysicalCompositionMaturityInput {
   readonly engine: PhysicalEngineName;
   readonly codecName: string;
   readonly driverName: PhysicalDriverName;
+  /** Omitted or custom provenance never qualifies for a built-in catalog row. */
+  readonly codecProvenance?: BuiltInCodecName | "custom";
+  readonly driverProvenance?: Exclude<PhysicalDriverName, "custom"> | "custom";
   readonly recordPolicy: string;
   readonly indexPolicy: string;
   readonly maintenanceMode: "manual" | "automatic";

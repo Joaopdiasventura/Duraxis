@@ -1,14 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { DuraxisDatabase } from "../../../database/duraxis-database.js";
 import { MemoryStorageDriver } from "@duraxis/storage-memory";
+import { builtInStorageDriverName } from "@duraxis/storage/internal/driver-provenance";
+import { JSONCodec } from "../../../physical/codecs/json/json-codec.js";
+import { SegmentedCodec } from "../../../physical/codecs/segmented/segmented-codec.js";
+import { BinaryCodec } from "../../../physical/codecs/binary/binary-codec.js";
 import { PHYSICAL_COMPOSITION_CATALOG } from "../../../physical/configuration-model.js";
 import { STORAGE_COST_PROFILES } from "../../../query/planner/optimizer-options.js";
 
 describe("effective physical configuration", () => {
   it("reports the compatible CPSE JSON default as stable without changing policy", () => {
+    const storage = new MemoryStorageDriver();
     const report = new DuraxisDatabase({
-      storage: new MemoryStorageDriver(),
+      storage,
     }).explainConfiguration();
+    expect(builtInStorageDriverName(storage)).toBe("memory");
     expect(report).toMatchObject({
       engine: "cpse",
       codec: { id: "json-v1", formatIdentity: "cpse-json-segmented-v1", builtIn: true },
@@ -17,6 +23,34 @@ describe("effective physical configuration", () => {
       optimizer: { profile: null, strategy: "rule-based", objective: "balanced" },
       maturity: { status: "stable", automaticMaintenanceStatus: "unsupported" },
     });
+  });
+
+  it.each(["memory", "disk", "s3"] as const)(
+    "does not treat a custom driver advertising %s cost as built-in provenance",
+    (costProfile) => {
+      const official = new MemoryStorageDriver(),
+        custom = Object.create(official) as MemoryStorageDriver;
+      Object.defineProperty(custom, "capabilities", {
+        value: Object.freeze({ ...official.capabilities, costProfile }),
+      });
+      const report = new DuraxisDatabase({ storage: custom }).explainConfiguration();
+      expect(report.driver).toMatchObject({ kind: "custom", costProfile });
+      expect(report.optimizer.storageProfile).toBe(costProfile);
+      expect(report.maturity).toMatchObject({ status: "experimental" });
+    },
+  );
+
+  it.each([
+    [JSONCodec, "json-v1"],
+    [SegmentedCodec, "segmented-v1"],
+    [BinaryCodec, "binary-v1"],
+  ] as const)("does not treat codec identity %s as built-in selection provenance", (Codec, id) => {
+    const report = new DuraxisDatabase({
+      storage: new MemoryStorageDriver(),
+      physicalCodec: Codec,
+    }).explainConfiguration();
+    expect(report.codec).toMatchObject({ id, builtIn: false });
+    expect(report.maturity.status).toBe("experimental");
   });
 
   it.each([
@@ -98,6 +132,15 @@ describe("effective physical configuration", () => {
           engine === "apse" && maintenanceModes.includes("automatic"),
       ).every(({ maturity }) => maturity === "experimental"),
     ).toBe(true);
+    const fixed = new DuraxisDatabase({
+      storage: new MemoryStorageDriver(),
+      physicalStorage: { strategy: "adaptive" },
+    }).explainConfiguration();
+    expect(fixed.maturity).toMatchObject({
+      status: "experimental",
+      fixedPolicyStatus: "experimental",
+      automaticMaintenanceStatus: "experimental",
+    });
   });
 
   it("reports a safe complete-record fallback when authenticated ranges are unavailable", () => {

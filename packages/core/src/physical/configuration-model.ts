@@ -68,6 +68,9 @@ export interface PhysicalCompositionMaturityInput {
   readonly engine: PhysicalEngineName;
   readonly codecName: string;
   readonly driverName: PhysicalDriverName;
+  /** Omitted or custom provenance never qualifies for a built-in catalog row. */
+  readonly codecProvenance?: BuiltInCodecName | "custom";
+  readonly driverProvenance?: Exclude<PhysicalDriverName, "custom"> | "custom";
   readonly recordPolicy: string;
   readonly indexPolicy: string;
   readonly maintenanceMode: "manual" | "automatic";
@@ -83,16 +86,27 @@ export interface PhysicalCompositionMaturity {
 export function physicalCompositionMaturity(
   input: PhysicalCompositionMaturityInput,
 ): PhysicalCompositionMaturity {
-  const entry = PHYSICAL_COMPOSITION_CATALOG.find(
-    (candidate) =>
-      candidate.engine === input.engine &&
-      candidate.codec === input.codecName &&
-      candidate.driver === input.driverName,
-  );
+  const entry =
+    input.codecProvenance === input.codecName &&
+    input.driverProvenance === input.driverName &&
+    input.codecProvenance !== "custom" &&
+    input.driverProvenance !== "custom"
+      ? PHYSICAL_COMPOSITION_CATALOG.find(
+          (candidate) =>
+            candidate.engine === input.engine &&
+            candidate.codec === input.codecName &&
+            candidate.driver === input.driverName,
+        )
+      : undefined;
   if (!entry)
     return Object.freeze({
       status: "experimental",
-      reason: "This custom codec or driver composition has not been independently qualified.",
+      reason:
+        input.codecProvenance === "custom" || input.codecProvenance === undefined
+          ? "This codec's built-in provenance was not established; the composition is experimental."
+          : input.driverProvenance === "custom" || input.driverProvenance === undefined
+            ? "This driver's built-in provenance was not established; the composition is experimental."
+            : "This built-in codec and driver composition has not been independently qualified.",
       fixedPolicyStatus: "experimental",
       automaticMaintenanceStatus: "experimental",
     });
@@ -159,7 +173,11 @@ export function describePhysicalConfiguration(
   codec: PhysicalCodec,
   storage: StorageDriver,
   physicalStorage: PhysicalStorageOptions | undefined,
-  selection: { readonly codecSource: string },
+  selection: {
+    readonly codecSource: string;
+    readonly codecProvenance: BuiltInCodecName | "custom";
+    readonly driverProvenance: PhysicalDriverName;
+  },
   optimizer: {
     readonly profile?: OptimizerProfile;
     readonly strategy: string;
@@ -169,16 +187,9 @@ export function describePhysicalConfiguration(
   },
 ): EffectivePhysicalConfiguration {
   const engine: PhysicalEngineName = physicalStorage?.strategy === "adaptive" ? "apse" : "cpse",
-    codecName =
-      codec.id === "json-v1"
-        ? "json"
-        : codec.id === "segmented-v1"
-          ? "segmented"
-          : codec.id === "binary-v1"
-            ? "binary"
-            : undefined,
+    codecName = selection.codecProvenance === "custom" ? undefined : selection.codecProvenance,
     capabilities = storage.capabilities,
-    driverKind = capabilities?.costProfile ?? "custom",
+    driverKind = selection.driverProvenance,
     records =
       engine === "cpse"
         ? "codec-default"
@@ -198,6 +209,8 @@ export function describePhysicalConfiguration(
       engine,
       codecName: codecName ?? codec.formatIdentity,
       driverName: driverKind,
+      codecProvenance: selection.codecProvenance,
+      driverProvenance: selection.driverProvenance,
       recordPolicy: records,
       indexPolicy: indexes,
       maintenanceMode: maintenance,
@@ -207,7 +220,7 @@ export function describePhysicalConfiguration(
     codec: Object.freeze({
       id: codec.id,
       formatIdentity: codec.formatIdentity,
-      builtIn: codecName !== undefined,
+      builtIn: selection.codecProvenance !== "custom",
     }),
     driver: Object.freeze({
       kind: driverKind,
@@ -236,8 +249,11 @@ export function describePhysicalConfiguration(
           : "The explicitly selected CPSE engine is active.",
       selection.codecSource,
       codecName === undefined
-        ? "A custom codec was selected by format identity and is experimental."
-        : `Built-in ${codecName} codec identity ${codec.formatIdentity} is active.`,
+        ? "The codec was not selected by a built-in factory name; it is custom and experimental."
+        : `Built-in ${codecName} codec was selected by its registered factory name.`,
+      selection.driverProvenance === "custom"
+        ? "The driver has no trusted built-in provenance; it is custom and experimental."
+        : `The official ${selection.driverProvenance} driver integration established its provenance.`,
       capabilities?.boundedReads === true
         ? "The storage driver satisfies Core's bounded-read requirement."
         : "The storage driver does not satisfy Core's bounded-read requirement.",

@@ -66,6 +66,8 @@ import {
   PHYSICAL_MAINTENANCE,
 } from "../transactions/transaction.js";
 import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
+import { builtInStorageDriverName } from "@duraxis/storage/internal/driver-provenance";
+import { physicalCodecProvenance } from "../physical/composition/physical-storage-factory.js";
 import type { AdaptivePhysicalMaintenanceOptions } from "../physical/physical-storage-options.js";
 import {
   describePhysicalConfiguration,
@@ -425,6 +427,8 @@ export class DuraxisDatabase {
       this.storage,
       this.options.physicalStorage,
       {
+        codecProvenance: physicalCodecProvenance(this.keys),
+        driverProvenance: builtInStorageDriverName(this.storage) ?? "custom",
         codecSource:
           this.options.physicalCodec !== undefined
             ? "The physical codec was explicitly selected."

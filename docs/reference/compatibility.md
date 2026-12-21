@@ -33,6 +33,13 @@ and the physical policies available in that row. Unsupported persisted identity
 matches always fail closed; a maturity label never causes an implicit codec or
 engine fallback.
 
+The report establishes built-in codec identity from the physical factory's
+resolved built-in name; custom constructors remain custom even if their `id`
+matches a built-in codec. Official Memory, Disk and S3 integrations register
+the exact instances they create. Optimizer `costProfile` remains an independent
+costing hint and never establishes driver provenance. Wrapped or custom drivers
+therefore report as custom and experimental.
+
 <!-- BEGIN GENERATED PHYSICAL COMPOSITIONS -->
 
 ## Supported physical composition maturity

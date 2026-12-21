@@ -22,11 +22,11 @@
     "packages/core/src/indexes/bptree/bptree-node-cache.ts": "e10a24cf3bdd850a3518e0133a33fbbe9bd82d6d1af116d2c788c2e8db617f99",
     "packages/core/src/indexes/bptree/bptree-node-store.ts": "982c5bbd720fe2e946481a0afa2c6d073f866d05765dac8d0d1a12d76a713832",
     "packages/core/src/indexes/bptree/bptree-validator.ts": "7186d918d97b4352297afa4d6dd0d30d9e2ac81aa8a8468d365645b6ebc28348",
-    "packages/core/src/physical/configuration-model.ts": "9fbcdd3d5cc8eada9719cbc672a9a8750b8590a3b084ed9233fb9ac58c8562d2",
+    "packages/core/src/physical/configuration-model.ts": "51169e561fa45bed0a81b65d498838f567669b1e78dfe12d00d2420ca080a6a1",
     "packages/core/src/query/planner/cost-based-planner.ts": "41914760949437cf47ae7f0b0c2f970cb2ee63c7a3051080f9043a7bea66ade6",
     "packages/core/src/generation/generated-value.ts": "b782758826e37549bf6ee649773d201e47403271c1b2712169e7aebbb216d020",
     "packages/core/src/catalog/collection-schema-model.ts": "f25ad98d9965b10b392ac0521602691328186e3aa1e5f1f2bb5dc5668f2785da",
-    "packages/core/src/database/duraxis-database.ts": "f9dcdc10f50051b437c3af3aa4d4b18a242a7bf3b2c9698da8cd8b006cbba687",
+    "packages/core/src/database/duraxis-database.ts": "d86bac90c66dec3783c48a224d208fd7acea915e47ec6f73e2d12b8f148d543b",
     "packages/core/src/query/executor/operators/operators.ts": "ab59d7dbfda3e3ed3a86d57877eb35606b392ea706cd3679cfd2c31db224ba18",
     "packages/core/src/errors/commit-outcome-unknown.error.ts": "197338055b4362bc758ccac9b18c92944c17dbbfec0354fd0a012d1e65504d85",
     "packages/core/src/recovery/recovery-manager.ts": "bca4efe0ff7ca9b323347f1d7819c7d90694175284daf563b7b7a1a9f8adf8cb",
@@ -119,11 +119,11 @@
     "packages/storage/src/contracts/storage-driver.interface.ts": "4d0f55370bbec5d54a38c763499167b6ab888a589c6a3e7e5d970a3156856f64",
     "packages/storage/src/errors/storage.error.ts": "b25eac2b68a77abe07e27ff747901b2c4504e1a311ae19aea80481b308241148",
     "packages/storage/src/types/storage-object.ts": "dba8a72dee16e8f95ae9bf86ecad0c5a06db9c5c0144f476926dff13c31fe6b4",
-    "packages/storage-memory/src/memory-storage.driver.ts": "7f733bc055b0847a76ee3ddf95fe9e14e1ae2272eb29ce8a0c56e9fedd6b3437",
-    "packages/storage-disk/src/async-disk-storage.driver.ts": "2a420fe4861d0625d37f14d572a8f75074a43150b6d418f9c113c2d40b0013f9",
+    "packages/storage-memory/src/memory-storage.driver.ts": "bac0fb9e060c4a37a9f00096ce0be5cf13d632a5d92523ff25ccb359d0d43bc5",
+    "packages/storage-disk/src/async-disk-storage.driver.ts": "042f4edd74e5e17b4402042847afca6f537a7bdb3f5419d142be05d6d7ea3d00",
     "packages/storage-disk/src/ownership.ts": "6953249078922a8784432ab5c83f97605626a665420e297148f84964f7ce067c",
     "packages/storage-s3/src/runtime-ownership.ts": "518e48c572888ba03b3b4604e60a6cb367bc87e652907e2e68e89f8901e3bad1",
-    "packages/storage-s3/src/s3-storage.driver.ts": "b667386bc5bec6ff3d880871d226313f708d476411219f96ffc5d4237b6364ad",
+    "packages/storage-s3/src/s3-storage.driver.ts": "8925df130e1fce66dc7bf08522be43eb09f1dff00177d24ce370eb174aa7b177",
     "packages/storage-s3/src/s3-storage.options.ts": "2bda62b2a39d6188525069dc119140425098b7a65000ca2b2493a1b954d89b97"
   },
   "exports": [
@@ -1407,7 +1407,7 @@
       "role": "Engine/extension or supporting type",
       "sources": ["packages/core/src/physical/configuration-model.ts"],
       "signatures": [
-        "export interface PhysicalCompositionMaturityInput {\n    readonly engine: PhysicalEngineName;\n    readonly codecName: string;\n    readonly driverName: PhysicalDriverName;\n    readonly recordPolicy: string;\n    readonly indexPolicy: string;\n    readonly maintenanceMode: \"manual\" | \"automatic\";\n}"
+        "export interface PhysicalCompositionMaturityInput {\n    readonly engine: PhysicalEngineName;\n    readonly codecName: string;\n    readonly driverName: PhysicalDriverName;\n    /** Omitted or custom provenance never qualifies for a built-in catalog row. */\n    readonly codecProvenance?: BuiltInCodecName | \"custom\";\n    readonly driverProvenance?: Exclude<PhysicalDriverName, \"custom\"> | \"custom\";\n    readonly recordPolicy: string;\n    readonly indexPolicy: string;\n    readonly maintenanceMode: \"manual\" | \"automatic\";\n}"
       ]
     },
     {
