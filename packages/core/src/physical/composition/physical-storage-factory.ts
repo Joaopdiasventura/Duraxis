@@ -52,8 +52,16 @@ export function createPhysicalStorage(
         : options.physicalStorage?.strategy === "adaptive"
           ? "binary"
           : "json");
-  const Codec = typeof selected === "string" ? builtInCodecs[selected] : selected;
-  if (typeof Codec !== "function") throw new TypeError("Invalid physical codec selection");
+  const Codec =
+    typeof selected === "string"
+      ? Object.hasOwn(builtInCodecs, selected)
+        ? builtInCodecs[selected as keyof typeof builtInCodecs]
+        : undefined
+      : selected;
+  if (typeof Codec !== "function")
+    throw new TypeError(
+      `Unsupported physical codec ${String(selected)}; choose json, segmented, binary, or a codec constructor`,
+    );
   const codec: PhysicalCodec = new Codec();
   validateCodec(codec);
 

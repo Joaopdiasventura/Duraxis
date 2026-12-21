@@ -174,6 +174,12 @@ in the [qualification report](qualification.md). Current competitive benchmark
 evidence is Memory-only; Disk and S3 fixture conformance does not establish their
 performance envelope. CPSE remains the stable default.
 
+For a redacted runtime report of the selected engine, codec format identity,
+driver capabilities, physical policies, optimizer objective and separate fixed
+and automatic maturity, call `database.explainConfiguration()`. The profile
+option is an optimizer objective preset; it never changes the physical engine
+or codec.
+
 `horizonOperations` is the total modeled index workload horizon; it is not a
 per-record read forecast. Automatic record-layout rewrites require an explicit
 `expectedRecordReadsPerRecord` (default `0`, which disables them). This value means

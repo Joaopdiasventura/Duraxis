@@ -25,3 +25,39 @@ older runtime requires logical reconstruction into a fresh JSON namespace or a v
 without segmented records. See [conversion and operations](../queries/optimization.md#compatibility-and-operations).
 
 The current source checkout also supports selecting a physical engine and codec independently through `physicalStorage` and `physicalCodec`; APSE remains experimental. New compositions bind engine and codec format identities before codec-specific decoding. Supported markerless CPSE data and historical APSE Binary V1 can reopen under their compatible composition. Other markerless experimental compositions are rejected. This is not a downgrade or implicit conversion mechanism. Package releases may expose a smaller surface than the current checkout; check the generated API reference and release notes for the exact installed version.
+
+Use `DuraxisDatabase.explainConfiguration()` to inspect effective composition,
+driver capability requirements, optimizer choice and maturity. The generated
+matrix below lists maturity per built-in engine × codec × driver composition
+and the physical policies available in that row. Unsupported persisted identity
+matches always fail closed; a maturity label never causes an implicit codec or
+engine fallback.
+
+<!-- BEGIN GENERATED PHYSICAL COMPOSITIONS -->
+
+## Supported physical composition maturity
+
+This table is generated from Core's exported `PHYSICAL_COMPOSITION_CATALOG`; the Core runtime diagnostic uses the same source. Status is specific to the listed engine, codec and driver. The policy columns enumerate valid physical policies for that row. APSE automatic maintenance has its own status column and remains experimental even when the selected fixed policy is unchanged.
+
+| Engine | Codec     | Driver | Fixed/manual status | Automatic maintenance | Record policies             | Index policies  |
+| ------ | --------- | ------ | ------------------- | --------------------- | --------------------------- | --------------- |
+| CPSE   | json      | memory | stable              | unsupported           | codec-default               | classic         |
+| CPSE   | json      | disk   | stable              | unsupported           | codec-default               | classic         |
+| CPSE   | json      | s3     | stable              | unsupported           | codec-default               | classic         |
+| CPSE   | segmented | memory | experimental        | unsupported           | codec-default               | classic         |
+| CPSE   | segmented | disk   | experimental        | unsupported           | codec-default               | classic         |
+| CPSE   | segmented | s3     | experimental        | unsupported           | codec-default               | classic         |
+| CPSE   | binary    | memory | experimental        | unsupported           | codec-default               | classic         |
+| CPSE   | binary    | disk   | experimental        | unsupported           | codec-default               | classic         |
+| CPSE   | binary    | s3     | experimental        | unsupported           | codec-default               | classic         |
+| APSE   | json      | memory | experimental        | experimental          | compact, grouped, selective | fixed, adaptive |
+| APSE   | json      | disk   | experimental        | experimental          | compact, grouped, selective | fixed, adaptive |
+| APSE   | json      | s3     | experimental        | experimental          | compact, grouped, selective | fixed, adaptive |
+| APSE   | segmented | memory | experimental        | experimental          | compact, grouped, selective | fixed, adaptive |
+| APSE   | segmented | disk   | experimental        | experimental          | compact, grouped, selective | fixed, adaptive |
+| APSE   | segmented | s3     | experimental        | experimental          | compact, grouped, selective | fixed, adaptive |
+| APSE   | binary    | memory | experimental        | experimental          | compact, grouped, selective | fixed, adaptive |
+| APSE   | binary    | disk   | experimental        | experimental          | compact, grouped, selective | fixed, adaptive |
+| APSE   | binary    | s3     | experimental        | experimental          | compact, grouped, selective | fixed, adaptive |
+
+<!-- END GENERATED PHYSICAL COMPOSITIONS -->

@@ -67,6 +67,10 @@ import {
 } from "../transactions/transaction.js";
 import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
 import type { AdaptivePhysicalMaintenanceOptions } from "../physical/physical-storage-options.js";
+import {
+  describePhysicalConfiguration,
+  type EffectivePhysicalConfiguration,
+} from "../physical/configuration-model.js";
 import { RecoveryManager } from "../recovery/recovery-manager.js";
 import type { SnapshotReader } from "../snapshots/snapshot-reader.js";
 
@@ -405,6 +409,39 @@ export class DuraxisDatabase {
 
   public get namespace(): string {
     return this.keys.namespace;
+  }
+
+  /** Reports resolved physical choices and maturity without storage addresses or credentials. */
+  public explainConfiguration(): EffectivePhysicalConfiguration {
+    const requested = this.options.optimizer?.storageProfile,
+      storageProfileName =
+        typeof requested === "object"
+          ? "custom"
+          : requested === undefined || requested === "auto"
+            ? (this.storage.capabilities?.costProfile ?? "disk")
+            : requested;
+    return describePhysicalConfiguration(
+      this.keys.physical.codec,
+      this.storage,
+      this.options.physicalStorage,
+      {
+        codecSource:
+          this.options.physicalCodec !== undefined
+            ? "The physical codec was explicitly selected."
+            : this.options.recordFormat !== undefined
+              ? `The CPSE compatibility option recordFormat=${this.options.recordFormat} selected the codec.`
+              : `The ${this.options.physicalStorage?.strategy === "adaptive" ? "APSE Binary" : "CPSE JSON"} codec default is active.`,
+      },
+      {
+        profile: this.queryPlanning.options.profile,
+        strategy: this.queryPlanning.options.strategy,
+        objective: this.queryPlanning.options.objective,
+        storageProfileName,
+        storageProfileFallback:
+          (requested === undefined || requested === "auto") &&
+          this.storage.capabilities?.costProfile === undefined,
+      },
+    );
   }
 
   public static forTenant(

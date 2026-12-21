@@ -203,6 +203,7 @@ class DuraxisORM {
     options?: LockOptions & { concurrency?: TransactionConcurrency },
   ): Promise<TResult>;
   resolveCommitOutcome(transactionId: string): Promise<"COMMITTED" | "NOT_COMMITTED" | "UNKNOWN">;
+  explainConfiguration(): EffectivePhysicalConfiguration;
   close(): Promise<void>;
   get metadata(): MetadataRegistry;
 }

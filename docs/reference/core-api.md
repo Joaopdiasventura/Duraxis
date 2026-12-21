@@ -342,6 +342,14 @@ class BPlusTreeValidator {
 }
 ```
 
+## BuiltInCodecName
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/physical/configuration-model.ts).
+
+```ts
+export type BuiltInCodecName = "json" | "segmented" | "binary";
+```
+
 ## CandidateDiagnostic
 
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/cost-based-planner.ts).
@@ -552,6 +560,14 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/confi
 
 ```ts
 export type ConfigEntity = new (...args: never[]) => object;
+```
+
+## ConfigurationMaturity
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/physical/configuration-model.ts).
+
+```ts
+export type ConfigurationMaturity = "stable" | "experimental" | "unsupported";
 ```
 
 ## CostBasedPlanner
@@ -770,6 +786,7 @@ class DuraxisDatabase {
   resources: ResourceScope;
   constructor(options: DuraxisDatabaseOptions);
   get namespace(): string;
+  explainConfiguration(): EffectivePhysicalConfiguration;
   static forTenant(
     options: Omit<DuraxisDatabaseOptions, "namespace" | "accessScope"> & {
       readonly tenant: string;
@@ -1050,6 +1067,42 @@ export interface DuraxisMetrics {
   readonly garbageCollectionDurationMs: number;
   readonly resources: ReturnType<ResourceScope["metrics"]>;
   readonly storage?: ReturnType<NonNullable<StorageDriver["getMetrics"]>>;
+}
+```
+
+## EffectivePhysicalConfiguration
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/physical/configuration-model.ts).
+
+```ts
+export interface EffectivePhysicalConfiguration {
+  readonly engine: PhysicalEngineName;
+  readonly codec: {
+    readonly id: string;
+    readonly formatIdentity: string;
+    readonly builtIn: boolean;
+  };
+  readonly driver: {
+    readonly kind: PhysicalDriverName;
+    readonly boundedReads: boolean;
+    readonly authenticatedRanges: boolean;
+    readonly rangeReadMode: "available" | "complete-record-fallback";
+    readonly singleRuntime: boolean;
+    readonly costProfile: "memory" | "disk" | "s3" | "custom";
+  };
+  readonly policies: {
+    readonly records: string;
+    readonly indexes: string;
+    readonly maintenance: "manual" | "automatic";
+  };
+  readonly optimizer: {
+    readonly profile: OptimizerProfile | null;
+    readonly strategy: string;
+    readonly objective: string;
+    readonly storageProfile: string;
+  };
+  readonly maturity: PhysicalCompositionMaturity;
+  readonly resolution: readonly string[];
 }
 ```
 
@@ -2035,6 +2088,8 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface OptimizerOptions {
+  /** Opt-in preset. Existing explicit fields below override its defaults. */
+  readonly profile?: OptimizerProfile;
   readonly statistics?: {
     readonly autoAnalyze?: boolean;
     readonly persist?: boolean;
@@ -2063,6 +2118,15 @@ export interface OptimizerOptions {
 }
 ```
 
+## OptimizerProfile
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/optimizer-options.ts).
+
+```ts
+/** Named presets that resolve to existing cost-based objectives. */
+export type OptimizerProfile = "balanced" | "latency" | "throughput" | "memory" | "storage-cost";
+```
+
 ## OptimizerStrategy
 
 Engine/extension or supporting type. [Declaration](../../packages/core/src/query/planner/optimizer-options.ts).
@@ -2077,6 +2141,14 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/catal
 
 ```ts
 function parseRecordKey(key: string): { collection: string; id: PrimaryKeyValue } | null;
+```
+
+## PHYSICAL_COMPOSITION_CATALOG
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/physical/configuration-model.ts).
+
+```ts
+const PHYSICAL_COMPOSITION_CATALOG: readonly PhysicalCompositionCatalogEntry[];
 ```
 
 ## PhysicalAccess
@@ -2134,6 +2206,77 @@ export type PhysicalAccess =
       readonly type: "intersection";
       readonly inputs: readonly PhysicalAccess[];
     });
+```
+
+## PhysicalCompositionCatalogEntry
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/physical/configuration-model.ts).
+
+```ts
+export interface PhysicalCompositionCatalogEntry {
+  readonly engine: PhysicalEngineName;
+  readonly codec: BuiltInCodecName;
+  readonly driver: Exclude<PhysicalDriverName, "custom">;
+  readonly maturity: ConfigurationMaturity;
+  readonly reason: string;
+  readonly recordPolicies: readonly string[];
+  readonly indexPolicies: readonly string[];
+  readonly maintenanceModes: readonly ("manual" | "automatic")[];
+}
+```
+
+## physicalCompositionMaturity
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/physical/configuration-model.ts).
+
+```ts
+function physicalCompositionMaturity(
+  input: PhysicalCompositionMaturityInput,
+): PhysicalCompositionMaturity;
+```
+
+## PhysicalCompositionMaturity
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/physical/configuration-model.ts).
+
+```ts
+export interface PhysicalCompositionMaturity {
+  readonly status: ConfigurationMaturity;
+  readonly reason: string;
+  readonly fixedPolicyStatus: ConfigurationMaturity;
+  readonly automaticMaintenanceStatus: ConfigurationMaturity;
+}
+```
+
+## PhysicalCompositionMaturityInput
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/physical/configuration-model.ts).
+
+```ts
+export interface PhysicalCompositionMaturityInput {
+  readonly engine: PhysicalEngineName;
+  readonly codecName: string;
+  readonly driverName: PhysicalDriverName;
+  readonly recordPolicy: string;
+  readonly indexPolicy: string;
+  readonly maintenanceMode: "manual" | "automatic";
+}
+```
+
+## PhysicalDriverName
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/physical/configuration-model.ts).
+
+```ts
+export type PhysicalDriverName = "memory" | "disk" | "s3" | "custom";
+```
+
+## PhysicalEngineName
+
+Engine/extension or supporting type. [Declaration](../../packages/core/src/physical/configuration-model.ts).
+
+```ts
+export type PhysicalEngineName = "cpse" | "apse";
 ```
 
 ## PhysicalJoin
@@ -2927,6 +3070,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/query
 
 ```ts
 export interface ResolvedOptimizerOptions {
+  readonly profile?: OptimizerProfile;
   readonly statistics: {
     readonly autoAnalyze: boolean;
     readonly persist: boolean;

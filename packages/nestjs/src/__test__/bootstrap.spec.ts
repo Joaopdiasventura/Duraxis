@@ -23,6 +23,11 @@ it("captures explicit APSE configuration through Nest and releases resources at 
   }).compile();
   const database = module.get<DuraxisDatabase>(getDuraxisDatabaseToken());
   try {
+    expect(database.explainConfiguration()).toMatchObject({
+      engine: "apse",
+      codec: { id: "binary-v1", builtIn: true },
+      maturity: { status: "experimental", automaticMaintenanceStatus: "experimental" },
+    });
     await database.defineCollection({
       name: "items",
       fields: { id: { type: "number", primary: true }, value: { type: "string" } },

@@ -6,6 +6,38 @@ import { baseline, documents } from "./metadata.mjs";
 import { deriveEvidence } from "./evidence.mjs";
 import { getExampleCatalog } from "./example-sources.mjs";
 import { brandingHeader } from "./branding.mjs";
+import { PHYSICAL_COMPOSITION_CATALOG } from "../../packages/core/dist/index.js";
+
+export function physicalCompositionMatrix() {
+  const rows = PHYSICAL_COMPOSITION_CATALOG.map((entry) => {
+    const engine = entry.engine === "cpse" ? "CPSE" : "APSE",
+      fixed = entry.maturity,
+      automatic = entry.engine === "apse" ? "experimental" : "unsupported";
+    return `| ${engine} | ${entry.codec} | ${entry.driver} | ${fixed} | ${automatic} | ${entry.recordPolicies.join(", ")} | ${entry.indexPolicies.join(", ")} |`;
+  });
+  return [
+    "## Supported physical composition maturity",
+    "",
+    "This table is generated from Core's exported `PHYSICAL_COMPOSITION_CATALOG`; the Core runtime diagnostic uses the same source. Status is specific to the listed engine, codec and driver. The policy columns enumerate valid physical policies for that row. APSE automatic maintenance has its own status column and remains experimental even when the selected fixed policy is unchanged.",
+    "",
+    "| Engine | Codec | Driver | Fixed/manual status | Automatic maintenance | Record policies | Index policies |",
+    "| --- | --- | --- | --- | --- | --- | --- |",
+    ...rows,
+  ].join("\n");
+}
+
+export function updatePhysicalCompositionSection(root = process.cwd()) {
+  const path = join(root, "docs/reference/compatibility.md"),
+    start = "<!-- BEGIN GENERATED PHYSICAL COMPOSITIONS -->",
+    end = "<!-- END GENERATED PHYSICAL COMPOSITIONS -->",
+    text = readFileSync(path, "utf8"),
+    section = `${start}\n${physicalCompositionMatrix()}\n${end}`;
+  const next =
+    text.includes(start) && text.includes(end)
+      ? text.replace(new RegExp(`${start}[\\s\\S]*?${end}`), section)
+      : `${text.trimEnd()}\n\n${section}\n`;
+  writeFileSync(path, next);
+}
 export function derived(root = process.cwd()) {
   const docs = documents(root);
   const capabilityData = JSON.parse(
@@ -182,6 +214,7 @@ export function featureCatalog(data) {
   );
 }
 if (process.argv[1]?.endsWith("catalog.mjs")) {
+  updatePhysicalCompositionSection();
   // Adoption pages embed the executable source; keep one code authority.
   for (const [page, name] of [
     ["quick-start", "core"],
