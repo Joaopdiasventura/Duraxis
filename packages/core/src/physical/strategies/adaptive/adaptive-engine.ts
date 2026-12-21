@@ -142,15 +142,24 @@ export function createAdaptiveEngine(
     codec,
     references,
     metadata,
+    maintenanceReadiness(collection, minimumSamples) {
+      const records = recordWorkloads.workload(collection);
+      return {
+        records: records.samples >= minimumSamples && records.confidence >= 0.7,
+        indexes: workloads.hasSamples(minimumSamples),
+      };
+    },
     captureSnapshot(manifest) {
-      const roots = [["primary", manifest.primaryRoot], ...manifest.indexRoots] as const;
-
       const identity = sha256(
         Buffer.from(
           JSON.stringify([
+            codec.formatIdentity,
             [...(manifest.physicalLayouts ?? [])].sort(),
             [...(manifest.physicalLineages ?? [])].sort(),
-            roots.map(([name, root]) => [name, root ? references.nodePolicy(root) : null]),
+            [...manifest.catalog]
+              .map(([name, schema]) => [name, normalizeCollection(schema)] as const)
+              .sort(([left], [right]) => left.localeCompare(right)),
+            ["primary", ...manifest.indexRoots.keys()].sort(),
           ]),
         ),
       );
@@ -170,12 +179,14 @@ export function createAdaptiveEngine(
           codec,
           (entity, fields, event) => recordWorkloads.observe(entity, fields, event),
           (entity) => recordWorkloads.workload(entity),
+          (entity, bytes, codecMs) => recordWorkloads.observeWrite(entity, bytes, codecMs),
         )
       : createAdaptivePlainRecords(
           references,
           codec,
           (entity, fields, event) => recordWorkloads.observe(entity, fields, event),
           (entity) => recordWorkloads.workload(entity),
+          (entity, bytes, codecMs) => recordWorkloads.observeWrite(entity, bytes, codecMs),
         ),
     indexes: createAdaptiveIndexes(
       indexOptions,

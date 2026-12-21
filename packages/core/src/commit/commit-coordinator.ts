@@ -442,6 +442,8 @@ export class CommitCoordinator {
         let batch: import("../indexes/bptree/bptree-node.js").BatchOperation[] = [];
 
         const reservation = transaction.resources.reserve({});
+        const maxWorkingBytes =
+          request.maxWorkingBytes ?? transaction.limits.maxTransactionWorkingBytes;
 
         try {
           for await (const entry of input.scan(source, { signal: transaction.signal })) {
@@ -454,12 +456,13 @@ export class CommitCoordinator {
 
             batch.push({ type: "put", ...entry });
 
-            reservation.resize({
-              workingBytes: batch.reduce(
-                (sum, op) => sum + op.key.length + (op.type === "put" ? op.value.length : 0) + 128,
-                0,
-              ),
-            });
+            const workingBytes = batch.reduce(
+              (sum, op) => sum + op.key.length + (op.type === "put" ? op.value.length : 0) + 128,
+              0,
+            );
+            if (workingBytes > maxWorkingBytes)
+              throw new Error("Physical index reorganization working-set budget exceeded");
+            reservation.resize({ workingBytes });
 
             if (batch.length === 64) {
               root = await output.batch(root, batch);

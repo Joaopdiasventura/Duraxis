@@ -819,7 +819,10 @@ class DuraxisDatabase {
     explicitOptions?: QueryExecutorOptions,
   ): Promise<QueryPage>;
   queryAll(query: LogicalQuery, options?: QueryExecutorOptions): Promise<readonly QueryRow[]>;
-  createMaterializationBudget<T>(): { add(value: T): void; close(): void };
+  createMaterializationBudget<T>(limits?: Readonly<ResourceLimits>): {
+    add(value: T): void;
+    close(): void;
+  };
   explain(query: LogicalQuery): Promise<ExplainResult>;
   setQueryStatistics(statistics: CollectionStatistics): void;
   convertRecords(
@@ -828,6 +831,9 @@ class DuraxisDatabase {
       readonly after?: PrimaryKeyValue;
       readonly maxRecords?: number;
       readonly maxBytes?: number;
+      readonly maxWorkingBytes?: number;
+      readonly minimumSamples?: number;
+      readonly minimumImprovement?: number;
       readonly signal?: AbortSignal;
     },
   ): Promise<{
@@ -861,20 +867,32 @@ class DuraxisDatabase {
       readonly after?: PrimaryKeyValue;
       readonly maxRecords?: number;
       readonly maxBytes?: number;
+      readonly maxWorkingBytes?: number;
+      readonly minimumSamples?: number;
+      readonly minimumImprovement?: number;
       readonly signal?: AbortSignal;
     },
   ): Promise<{
     readonly converted: number;
     readonly policy: "compact" | "grouped" | "selective";
+    readonly currentPolicy: "compact" | "grouped" | "selective";
     readonly continuation: PrimaryKeyValue | null;
     readonly reason: string;
+    readonly confidence: number;
+    readonly expectedBenefit: number;
+    readonly candidates: readonly {
+      readonly policy: "compact" | "grouped" | "selective";
+      readonly estimatedReadCost: number;
+      readonly estimatedRewriteCost: number;
+    }[];
   }>;
   reorganizePhysicalIndex(options: {
     readonly authorize: true;
     readonly index: string;
-    readonly targetPageBytes: number;
+    readonly targetPageBytes?: number;
     readonly maxEntries?: number;
     readonly maxBytes?: number;
+    readonly maxWorkingBytes?: number;
     readonly horizonOperations?: number;
     readonly horizonMonths?: number;
     readonly signal?: AbortSignal;
@@ -885,7 +903,30 @@ class DuraxisDatabase {
     analyzingCollections: number;
     persistencePending: boolean;
     lastFailure: string;
+    physical: Readonly<{
+      mode: string;
+      queuedTasks: number;
+      state: "disabled" | "idle" | "queued" | "running" | "paused";
+      activeTask: string | null;
+      completedBatches: number;
+      lastBatchAt: number | null;
+      lastDecision: unknown;
+      lastFailure: string | null;
+    }>;
   }>;
+  getPhysicalMaintenanceStatus(): Readonly<{
+    mode: string;
+    queuedTasks: number;
+    state: "disabled" | "idle" | "queued" | "running" | "paused";
+    activeTask: string | null;
+    completedBatches: number;
+    lastBatchAt: number | null;
+    lastDecision: unknown;
+    lastFailure: string | null;
+  }>;
+  pausePhysicalMaintenance(): void;
+  resumePhysicalMaintenance(): void;
+  cancelPhysicalMaintenance(): void;
   executePlan(
     query: AggregateQuery,
     plan: PhysicalPlan,
@@ -988,6 +1029,7 @@ Engine/extension or supporting type. [Declaration](../../packages/core/src/datab
 ```ts
 export interface DuraxisMetrics {
   readonly physical?: Readonly<Record<string, unknown>>;
+  readonly physicalMaintenance?: Readonly<Record<string, unknown>>;
   readonly statisticsRefreshes: number;
   readonly statisticsRefreshFailures: number;
   readonly statisticsMaintenanceMs: number;

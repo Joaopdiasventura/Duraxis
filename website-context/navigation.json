@@ -198,7 +198,9 @@
     },
     {
       "category": "Contributing",
-      "documents": ["contributing-release-policy"]
+      "documents": [
+        "contributing-release-policy"
+      ]
     }
   ]
 }

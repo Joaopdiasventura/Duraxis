@@ -52,7 +52,20 @@ The 64-row page candidate sweep and later direct-byte page microbenchmarks show 
 
 ## Limits and release verdict
 
+- Automatic physical maintenance is opt-in and experimental. It changes only APSE
+  page and record-layout policies under the selected codec; it never changes the
+  engine or codec. Its bounded controller is process-local, and whole-root index
+  rewrites above `maxBatchEntries` are deferred. See [APSE operations](operations.md#opt-in-automatic-maintenance)
+  for defaults, status and lifecycle controls.
+- The controller applies temporal decay, an improvement threshold and maintenance
+  cooldowns, but it does not yet perform a post-change empirical contradiction
+  check or automatically quarantine a policy whose measured outcome misses its
+  estimate. That closed-loop feedback gate remains unmet.
 - 100K and 1M record qualification runs, repeated cold/warm trials, and complete driver/workload comparisons are not available in this evidence set.
+- The repeated 4/5 direction agreement and 10% median objective gain gate has not
+  been run for automatic decisions across point, range, projection, join,
+  aggregate, insert, update and mixed workloads at 1K, 10K and 100K records.
+- The under-5% p95 request-instrumentation overhead gate has not been measured.
 - Peak memory, allocation behavior, tree occupancy, reorganization cost and per-driver economics still need broader repeated measurements.
 - The S3 SDK test transport is not live AWS. Live service behavior is outside this qualification and must not be inferred from fixture runs.
 - APSE has not met retained-storage, write-amplification and cross-workload latency goals. Projection request reductions in some samples do not offset those regressions.

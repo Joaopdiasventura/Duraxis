@@ -65,6 +65,7 @@ import {
   PHYSICAL_RECORD_POLICY,
 } from "../transactions/transaction.js";
 import type { PhysicalStorageContext } from "../physical/contracts/physical-storage-context.js";
+import type { AdaptivePhysicalMaintenanceOptions } from "../physical/physical-storage-options.js";
 import { RecoveryManager } from "../recovery/recovery-manager.js";
 import type { SnapshotReader } from "../snapshots/snapshot-reader.js";
 
@@ -140,6 +141,7 @@ export interface CollectionRow {
 
 export interface DuraxisMetrics {
   readonly physical?: Readonly<Record<string, unknown>>;
+  readonly physicalMaintenance?: Readonly<Record<string, unknown>>;
   readonly statisticsRefreshes: number;
   readonly statisticsRefreshFailures: number;
   readonly statisticsMaintenanceMs: number;
@@ -156,6 +158,60 @@ export interface DuraxisMetrics {
   readonly garbageCollectionDurationMs: number;
   readonly resources: ReturnType<ResourceScope["metrics"]>;
   readonly storage?: ReturnType<NonNullable<StorageDriver["getMetrics"]>>;
+}
+
+interface ResolvedPhysicalMaintenanceOptions {
+  readonly mode: "automatic";
+  readonly minimumSamples: number;
+  readonly minIntervalMs: number;
+  readonly maxBatchRecords: number;
+  readonly maxBatchEntries: number;
+  readonly maxBatchBytes: number;
+  readonly maxWorkingBytes: number;
+  readonly horizonOperations: number;
+  readonly horizonMonths: number;
+}
+
+function resolvePhysicalMaintenanceOptions(
+  input: AdaptivePhysicalMaintenanceOptions | undefined,
+): ResolvedPhysicalMaintenanceOptions | undefined {
+  if (input === undefined || input.mode === "manual") return undefined;
+  if (input.mode !== "automatic") throw new TypeError("Invalid APSE maintenance mode");
+  const value = {
+    mode: "automatic" as const,
+    minimumSamples: input.minimumSamples ?? 128,
+    minIntervalMs: input.minIntervalMs ?? 60_000,
+    maxBatchRecords: input.maxBatchRecords ?? 32,
+    maxBatchEntries: input.maxBatchEntries ?? 10_000,
+    maxBatchBytes: input.maxBatchBytes ?? 4 * 1024 * 1024,
+    maxWorkingBytes: input.maxWorkingBytes ?? 16 * 1024 * 1024,
+    horizonOperations: input.horizonOperations ?? 100_000,
+    horizonMonths: input.horizonMonths ?? 1,
+  };
+  if (
+    !Number.isSafeInteger(value.minimumSamples) ||
+    value.minimumSamples < 32 ||
+    value.minimumSamples > 4096 ||
+    !Number.isSafeInteger(value.minIntervalMs) ||
+    value.minIntervalMs < 1 ||
+    !Number.isSafeInteger(value.maxBatchRecords) ||
+    value.maxBatchRecords < 1 ||
+    value.maxBatchRecords > 10_000 ||
+    !Number.isSafeInteger(value.maxBatchEntries) ||
+    value.maxBatchEntries < 1 ||
+    value.maxBatchEntries > 100_000 ||
+    !Number.isSafeInteger(value.maxBatchBytes) ||
+    value.maxBatchBytes < 1 ||
+    value.maxBatchBytes > 64 * 1024 * 1024 ||
+    !Number.isSafeInteger(value.maxWorkingBytes) ||
+    value.maxWorkingBytes < value.maxBatchBytes * 4 ||
+    !Number.isSafeInteger(value.horizonOperations) ||
+    value.horizonOperations < 32 ||
+    !Number.isFinite(value.horizonMonths) ||
+    value.horizonMonths < 0
+  )
+    throw new RangeError("Invalid automatic APSE maintenance budgets or horizon");
+  return Object.freeze(value);
 }
 
 function immutableCollection(definition: CollectionDefinition): CollectionDefinition {
@@ -212,6 +268,28 @@ export class DuraxisDatabase {
   private readonly statisticsAttempts = new Map<string, number>();
   private readonly maintenanceCancellation = new AbortController();
   private maintenanceTask?: Promise<void>;
+  private physicalMaintenanceActive?: AbortController;
+  private physicalMaintenancePaused = false;
+  private physicalMaintenanceQueue = new Set<string>();
+  private physicalMaintenanceTimer?: ReturnType<typeof setTimeout>;
+  private physicalMaintenanceLastBatchAt = 0;
+  private readonly physicalMaintenanceAttempts = new Map<string, number>();
+  private readonly physicalMaintenanceState: {
+    state: "disabled" | "idle" | "queued" | "running" | "paused";
+    activeTask: string | null;
+    completedBatches: number;
+    lastBatchAt: number | null;
+    lastDecision: unknown;
+    lastFailure: string | null;
+  } = {
+    state: "disabled",
+    activeTask: null,
+    completedBatches: 0,
+    lastBatchAt: null,
+    lastDecision: null,
+    lastFailure: null,
+  };
+  private readonly automaticPhysicalMaintenance?: ResolvedPhysicalMaintenanceOptions;
   private pendingStatisticsPersistence = false;
   private statisticsPersistenceRetryAt = 0;
   private readonly maintenanceReservation;
@@ -275,6 +353,12 @@ export class DuraxisDatabase {
     });
 
     this.resourceLimits = resourceLimits(options.resources);
+    this.automaticPhysicalMaintenance = resolvePhysicalMaintenanceOptions(
+      options.physicalStorage?.strategy === "adaptive"
+        ? options.physicalStorage.maintenance
+        : undefined,
+    );
+    if (this.automaticPhysicalMaintenance) this.physicalMaintenanceState.state = "idle";
     this.resources = databaseScope(this.resourceLimits);
     this.queryPlanning = new QueryPlanningService(
       options.optimizer,
@@ -532,6 +616,9 @@ export class DuraxisDatabase {
             committed.writes,
             committed.changedCollections,
           );
+        if (committed)
+          for (const collection of committed.changedCollections)
+            this.requestPhysicalMaintenance(collection);
       } finally {
         nodes.dispose();
         this.metrics.commitDurationMs += performance.now() - started;
@@ -1742,8 +1829,8 @@ export class DuraxisDatabase {
     }
   }
 
-  public createMaterializationBudget<T>() {
-    return materialize<T>(this.resources, this.resourceLimits);
+  public createMaterializationBudget<T>(limits: Readonly<ResourceLimits> = this.resourceLimits) {
+    return materialize<T>(this.resources, limits as ResourceLimits);
   }
 
   public async explain(query: LogicalQuery): Promise<ExplainResult> {
@@ -1785,6 +1872,9 @@ export class DuraxisDatabase {
       readonly after?: PrimaryKeyValue;
       readonly maxRecords?: number;
       readonly maxBytes?: number;
+      readonly maxWorkingBytes?: number;
+      readonly minimumSamples?: number;
+      readonly minimumImprovement?: number;
       readonly signal?: AbortSignal;
     } = {},
   ): Promise<{
@@ -2238,13 +2328,24 @@ export class DuraxisDatabase {
       readonly after?: PrimaryKeyValue;
       readonly maxRecords?: number;
       readonly maxBytes?: number;
+      readonly maxWorkingBytes?: number;
+      readonly minimumSamples?: number;
+      readonly minimumImprovement?: number;
       readonly signal?: AbortSignal;
     },
   ): Promise<{
     readonly converted: number;
     readonly policy: "compact" | "grouped" | "selective";
+    readonly currentPolicy: "compact" | "grouped" | "selective";
     readonly continuation: PrimaryKeyValue | null;
     readonly reason: string;
+    readonly confidence: number;
+    readonly expectedBenefit: number;
+    readonly candidates: readonly {
+      readonly policy: "compact" | "grouped" | "selective";
+      readonly estimatedReadCost: number;
+      readonly estimatedRewriteCost: number;
+    }[];
   }> {
     const records = this.keys.physical.records,
       maximum = options.maxRecords ?? 100,
@@ -2265,7 +2366,15 @@ export class DuraxisDatabase {
       !Number.isSafeInteger(options.expectedReads) ||
       options.expectedReads < 1 ||
       (options.policy !== undefined &&
-        !["compact", "grouped", "selective"].includes(options.policy))
+        !["compact", "grouped", "selective"].includes(options.policy)) ||
+      (options.maxWorkingBytes !== undefined &&
+        (!Number.isSafeInteger(options.maxWorkingBytes) || options.maxWorkingBytes < 1)) ||
+      (options.minimumSamples !== undefined &&
+        (!Number.isSafeInteger(options.minimumSamples) || options.minimumSamples < 1)) ||
+      (options.minimumImprovement !== undefined &&
+        (!Number.isFinite(options.minimumImprovement) ||
+          options.minimumImprovement < 0 ||
+          options.minimumImprovement >= 1))
     )
       throw new RangeError("Invalid record reorganization budget or policy");
     if (!Number.isFinite(options.horizonMonths ?? 1) || (options.horizonMonths ?? 1) < 0)
@@ -2274,7 +2383,13 @@ export class DuraxisDatabase {
       async (tx) => {
         const context = tx.createQueryContext(),
           rows: QueryRow[] = [],
-          budget = this.createMaterializationBudget<QueryRow>();
+          budget = this.createMaterializationBudget<QueryRow>({
+            ...this.resourceLimits,
+            maxQueryWorkingBytes: Math.min(
+              this.resourceLimits.maxQueryWorkingBytes,
+              options.maxWorkingBytes ?? this.resourceLimits.maxQueryWorkingBytes,
+            ),
+          });
         try {
           const schema = context.snapshot.manifest.catalog.get(collection);
           if (!schema) throw new Error("Unknown collection");
@@ -2296,16 +2411,24 @@ export class DuraxisDatabase {
           if (
             fields === undefined &&
             options.policy === undefined &&
-            (!observed || observed.samples < 32 || observed.confidence < 0.7)
+            (!observed ||
+              observed.samples < (options.minimumSamples ?? 32) ||
+              observed.confidence < 0.7)
           )
             return {
               converted: 0,
               policy: activePolicy,
+              currentPolicy: activePolicy,
               continuation: null,
               reason:
                 "Conservative layout: insufficient physical workload evidence; supply an explicit policy or field forecast",
+              confidence: observed?.confidence ?? 0,
+              expectedBenefit: 0,
+              candidates: [],
             };
           const groups = observed?.groups ?? [{ fields, weight: 1 }];
+          const anticipatedWrites =
+            observed && observed.writes > 0 ? observed.writes / Math.max(1, observed.samples) : 0;
           const primary = new PrimaryIndex(tx[TRANSACTION_COMMIT_STORAGE](), this.keys);
           let bytes = 0,
             bounded = false,
@@ -2381,6 +2504,7 @@ export class DuraxisDatabase {
               0,
             );
             currentScore += retention(original.length);
+            currentScore += anticipatedWrites * writeCost(original.length);
             maintenance += cost({
               requests: 1,
               bytes: original.length,
@@ -2404,12 +2528,27 @@ export class DuraxisDatabase {
                 0,
               );
               candidate.score += retention(prepared.length);
+              candidate.score += anticipatedWrites * writeCost(prepared.length);
               candidate.maintenance += writeCost(prepared.length);
             }
           }
           candidates.sort((a, b) => a.score - b.score || a.policy.localeCompare(b.policy));
           const selected = candidates[0]!,
             improvement = currentScore - selected.score;
+          const candidateEstimates = candidates.map((candidate) => ({
+            policy: candidate.policy,
+            estimatedReadCost: candidate.score,
+            estimatedRewriteCost: candidate.maintenance,
+          }));
+          const decision = {
+            currentPolicy: activePolicy,
+            confidence: observed?.confidence ?? 1,
+            expectedBenefit: Math.max(0, improvement / Math.max(1, currentScore)),
+            observedWrites: observed?.writes ?? 0,
+            observedWriteBytes: observed?.writeBytes ?? 0,
+            observedCodecMs: observed?.codecMs ?? 0,
+            candidates: candidateEstimates,
+          };
           if (
             activePolicy !== selected.policy &&
             Date.now() -
@@ -2420,6 +2559,7 @@ export class DuraxisDatabase {
             return {
               converted: 0,
               policy: selected.policy,
+              ...decision,
               continuation: null,
               reason: "Retained current layout: physical maintenance cooldown",
             };
@@ -2427,12 +2567,13 @@ export class DuraxisDatabase {
           if (
             !rows.length ||
             options.expectedReads < 32 ||
-            improvement <= currentScore * 0.15 ||
+            improvement <= currentScore * (options.minimumImprovement ?? 0.15) ||
             improvement * options.expectedReads <= maintenance + selected.maintenance
           )
             return {
               converted: 0,
               policy: selected.policy,
+              ...decision,
               continuation: null,
               reason:
                 "Retained current records: insufficient forecast, hysteresis or unamortized maintenance",
@@ -2445,6 +2586,7 @@ export class DuraxisDatabase {
           return {
             converted: rows.length,
             policy: selected.policy,
+            ...decision,
             continuation: bounded ? rows.at(-1)!.id : null,
             reason:
               "Measured authenticated ranges amortize bounded conversion over the explicit read forecast",
@@ -2461,9 +2603,10 @@ export class DuraxisDatabase {
   public async reorganizePhysicalIndex(options: {
     readonly authorize: true;
     readonly index: string;
-    readonly targetPageBytes: number;
+    readonly targetPageBytes?: number;
     readonly maxEntries?: number;
     readonly maxBytes?: number;
+    readonly maxWorkingBytes?: number;
     readonly horizonOperations?: number;
     readonly horizonMonths?: number;
     readonly signal?: AbortSignal;
@@ -2472,13 +2615,18 @@ export class DuraxisDatabase {
       throw new Error("Explicit APSE physical reorganization authorization is required");
     const maxEntries = options.maxEntries ?? 100000,
       maxBytes = options.maxBytes ?? 16 * 1024 * 1024,
+      maxWorkingBytes = options.maxWorkingBytes ?? this.resourceLimits.maxTransactionWorkingBytes,
       horizon = options.horizonOperations ?? 100000;
     if (!Number.isFinite(options.horizonMonths ?? 1) || (options.horizonMonths ?? 1) < 0)
       throw new RangeError("Invalid physical retention horizon");
     if (
-      ![maxEntries, maxBytes, horizon, options.targetPageBytes].every(
-        (value) => Number.isSafeInteger(value) && value > 0,
-      )
+      ![
+        maxEntries,
+        maxBytes,
+        maxWorkingBytes,
+        horizon,
+        ...(options.targetPageBytes === undefined ? [] : [options.targetPageBytes]),
+      ].every((value) => Number.isSafeInteger(value) && value > 0)
     )
       throw new RangeError("Invalid physical reorganization budget");
     return this.transaction(
@@ -2510,6 +2658,12 @@ export class DuraxisDatabase {
           ).validate(root, { signal: options.signal }, tx.resources);
           if (!validation.valid)
             throw new Error("Physical index must pass integrity validation before reorganization");
+          if (validation.entryCount > maxEntries)
+            return {
+              changed: false,
+              reason: "Deferred: index exceeds the configured bounded maintenance batch",
+              entries: validation.entryCount,
+            };
           const tree = new BPlusTree(nodes, undefined, pinned);
           let samples = 0,
             bytes = 0;
@@ -2518,24 +2672,26 @@ export class DuraxisDatabase {
             bytes += entry.key.length + entry.value.length;
           }
           const entryBytes = samples ? bytes / samples : 128;
-          const decision = indexes.planReorganization?.(
-            root,
-            {
-              ...current,
-              leafBytes: options.targetPageBytes,
-              internalBytes: options.targetPageBytes,
-            },
-            {
-              entries: validation.entryCount,
-              entryBytes,
-              maintenanceBytes: Math.ceil(validation.entryCount * entryBytes * 2),
-              elapsedMs:
-                Date.now() - (snapshot.manifest.physicalMaintenance?.get(options.index) ?? 0),
-              maxBytes,
-              horizon,
-              horizonMonths: options.horizonMonths ?? 1,
-            },
-          );
+          const candidatePolicies =
+            options.targetPageBytes === undefined
+              ? (indexes.candidatePolicies?.() ?? [])
+              : [
+                  {
+                    ...current,
+                    leafBytes: options.targetPageBytes,
+                    internalBytes: options.targetPageBytes,
+                  },
+                ];
+          const decision = indexes.planReorganization?.(root, candidatePolicies, {
+            entries: validation.entryCount,
+            entryBytes,
+            maintenanceBytes: Math.ceil(validation.entryCount * entryBytes * 2),
+            elapsedMs:
+              Date.now() - (snapshot.manifest.physicalMaintenance?.get(options.index) ?? 0),
+            maxBytes,
+            horizon,
+            horizonMonths: options.horizonMonths ?? 1,
+          });
           if (!decision?.approved)
             return {
               changed: false,
@@ -2547,6 +2703,7 @@ export class DuraxisDatabase {
             policy: decision.policy,
             maxEntries,
             maxBytes,
+            maxWorkingBytes,
             at: Date.now(),
           });
           return { changed: true, reason: decision.reason, entries: validation.entryCount };
@@ -2638,7 +2795,61 @@ export class DuraxisDatabase {
       analyzingCollections: this.analysisTasks.size,
       persistencePending: this.pendingStatisticsPersistence,
       lastFailure: this.statisticsFailure ?? null,
+      physical: this.getPhysicalMaintenanceStatus(),
     });
+  }
+
+  public getPhysicalMaintenanceStatus() {
+    return Object.freeze({
+      ...this.physicalMaintenanceState,
+      mode: this.automaticPhysicalMaintenance?.mode ?? "manual",
+      queuedTasks: this.physicalMaintenanceQueue.size,
+    });
+  }
+
+  public pausePhysicalMaintenance(): void {
+    if (!this.automaticPhysicalMaintenance || this.closed) return;
+    this.physicalMaintenancePaused = true;
+    this.physicalMaintenanceState.state = "paused";
+    this.physicalMaintenanceActive?.abort(
+      new OperationCancelledError("Physical maintenance paused"),
+    );
+  }
+
+  public resumePhysicalMaintenance(): void {
+    if (!this.automaticPhysicalMaintenance || this.closed) return;
+    this.physicalMaintenancePaused = false;
+    this.physicalMaintenanceState.state = this.physicalMaintenanceQueue.size ? "queued" : "idle";
+    this.pumpStatistics();
+  }
+
+  public cancelPhysicalMaintenance(): void {
+    this.physicalMaintenanceQueue.clear();
+    this.physicalMaintenanceActive?.abort(
+      new OperationCancelledError("Physical maintenance cancelled"),
+    );
+    if (!this.closed) this.physicalMaintenanceState.state = "idle";
+  }
+
+  private requestPhysicalMaintenance(collection: string): void {
+    const config = this.automaticPhysicalMaintenance;
+    if (!config || this.closed || this.physicalMaintenancePaused) return;
+    const ready = this.keys.physical.maintenanceReadiness?.(collection, config.minimumSamples);
+    if (ready?.records) this.physicalMaintenanceQueue.add(`record:${collection}`);
+    if (ready?.indexes && this.keys.physical.indexes.planReorganization)
+      this.physicalMaintenanceQueue.add("indexes");
+
+    if (this.physicalMaintenanceQueue.size > 256)
+      this.physicalMaintenanceQueue.delete(this.physicalMaintenanceQueue.values().next().value!);
+    if (this.physicalMaintenanceQueue.size) {
+      this.physicalMaintenanceState.state = "queued";
+      if (
+        this.queryPlanning.options.statistics.persist ||
+        Date.now() - this.physicalMaintenanceLastBatchAt >= config.minIntervalMs
+      )
+        this.pendingStatisticsPersistence = true;
+      this.pumpStatistics();
+    }
   }
 
   private async ensureStatisticsLoaded(snapshot: Snapshot): Promise<void> {
@@ -2646,7 +2857,7 @@ export class DuraxisDatabase {
       this.statisticsLoaded ||
       (this.queryPlanning.options.strategy === "rule-based" &&
         !this.keys.physical.captureSnapshot) ||
-      !this.queryPlanning.options.statistics.persist
+      (!this.queryPlanning.options.statistics.persist && !this.automaticPhysicalMaintenance)
     )
       return;
 
@@ -2757,6 +2968,7 @@ export class DuraxisDatabase {
   }
 
   private requestStatistics(collection: string): void {
+    this.requestPhysicalMaintenance(collection);
     if (
       this.closed ||
       this.queryPlanning.options.strategy === "rule-based" ||
@@ -2779,35 +2991,68 @@ export class DuraxisDatabase {
   }
 
   private pumpStatistics(): void {
+    const physicalTask =
+      this.automaticPhysicalMaintenance && !this.physicalMaintenancePaused
+        ? this.physicalMaintenanceQueue.values().next().value
+        : undefined;
+    const collection = this.statisticsQueue.values().next().value;
     if (
       this.closed ||
       this.maintenanceTask ||
       this.active.size ||
       this.operations.size ||
       this.pendingSnapshotAcquisitions ||
-      (!this.statisticsQueue.size && !this.pendingStatisticsPersistence)
+      (physicalTask === undefined && collection === undefined && !this.pendingStatisticsPersistence)
     )
       return;
 
-    const collection = this.statisticsQueue.values().next().value;
+    if (physicalTask !== undefined) {
+      const config = this.automaticPhysicalMaintenance!;
+      const wait = config.minIntervalMs - (Date.now() - this.physicalMaintenanceLastBatchAt);
+      if (this.physicalMaintenanceLastBatchAt && wait > 0) {
+        if (!this.physicalMaintenanceTimer) {
+          this.physicalMaintenanceTimer = setTimeout(() => {
+            this.physicalMaintenanceTimer = undefined;
+            this.pumpStatistics();
+          }, wait);
+          this.physicalMaintenanceTimer.unref?.();
+        }
+        return;
+      }
+      this.physicalMaintenanceQueue.delete(physicalTask);
+    }
 
-    if (collection !== undefined) this.statisticsQueue.delete(collection);
+    if (physicalTask === undefined && collection !== undefined)
+      this.statisticsQueue.delete(collection);
 
     this.maintenanceTask = (async (): Promise<void> => {
+      const started = performance.now();
+      let physicalController: AbortController | undefined;
       try {
         await new Promise<void>((resolve) => setImmediate(resolve));
 
         if (this.closed) return;
 
         if (this.active.size || this.operations.size || this.pendingSnapshotAcquisitions) {
+          if (physicalTask !== undefined) this.physicalMaintenanceQueue.add(physicalTask);
           if (collection !== undefined) this.statisticsQueue.add(collection);
           return;
         }
 
-        const started = performance.now();
-
         try {
-          if (collection !== undefined) {
+          if (physicalTask !== undefined) {
+            physicalController = new AbortController();
+            this.physicalMaintenanceActive = physicalController;
+            this.physicalMaintenanceState.state = "running";
+            this.physicalMaintenanceState.activeTask = physicalTask;
+            await this.runPhysicalMaintenanceTask(physicalTask, physicalController.signal);
+            if (physicalTask !== "indexes") {
+              this.physicalMaintenanceLastBatchAt = Date.now();
+              this.physicalMaintenanceState.lastBatchAt = this.physicalMaintenanceLastBatchAt;
+              this.physicalMaintenanceState.completedBatches++;
+            }
+            this.physicalMaintenanceState.lastFailure = null;
+          } else if (collection !== undefined) {
             const snapshot = await this.acquireSnapshot();
 
             const exists = snapshot.manifest.catalog.has(collection);
@@ -2836,10 +3081,17 @@ export class DuraxisDatabase {
             this.metrics.statisticsRefreshes++;
           } else await this.persistStatistics();
         } catch (error) {
-          this.metrics.statisticsRefreshFailures++;
-
-          this.statisticsFailure =
-            error instanceof Error ? error.name : "Unknown statistics maintenance failure";
+          if (physicalTask === undefined) {
+            this.metrics.statisticsRefreshFailures++;
+            this.statisticsFailure =
+              error instanceof Error ? error.name : "Unknown statistics maintenance failure";
+          } else
+            this.physicalMaintenanceState.lastFailure =
+              error instanceof StorageError
+                ? `StorageError:${error.code}`
+                : error instanceof Error
+                  ? error.name
+                  : "Unknown failure";
 
           const interrupted =
             error instanceof ResourceExhaustedError ||
@@ -2847,17 +3099,100 @@ export class DuraxisDatabase {
             this.maintenanceCancellation.signal.aborted ||
             (error instanceof StorageError && error.code === "RESOURCE_LIMIT");
 
+          if (physicalTask !== undefined && this.physicalMaintenancePaused)
+            this.physicalMaintenanceQueue.add(physicalTask);
           if (!interrupted)
             this.cleanupFailures.push(new Error("Statistics maintenance failed", { cause: error }));
         } finally {
           this.metrics.statisticsMaintenanceMs += performance.now() - started;
         }
       } finally {
+        if (this.physicalMaintenanceActive === physicalController)
+          this.physicalMaintenanceActive = undefined;
+        this.physicalMaintenanceState.activeTask = null;
         this.maintenanceTask = undefined;
-
-        if (this.statisticsQueue.size) this.pumpStatistics();
+        if (this.physicalMaintenancePaused && this.automaticPhysicalMaintenance)
+          this.physicalMaintenanceState.state = "paused";
+        else if (
+          this.physicalMaintenanceQueue.size ||
+          this.statisticsQueue.size ||
+          this.pendingStatisticsPersistence
+        ) {
+          this.physicalMaintenanceState.state = this.physicalMaintenanceQueue.size
+            ? "queued"
+            : "idle";
+          this.pumpStatistics();
+        } else
+          this.physicalMaintenanceState.state = this.automaticPhysicalMaintenance
+            ? "idle"
+            : "disabled";
       }
     })();
+  }
+
+  private async runPhysicalMaintenanceTask(task: string, signal: AbortSignal): Promise<void> {
+    const config = this.automaticPhysicalMaintenance;
+    if (!config) return;
+    const combined = AbortSignal.any([signal, this.maintenanceCancellation.signal]);
+    combined.throwIfAborted();
+
+    if (task === "indexes") {
+      const snapshot = await this.acquireSnapshot("snapshot", undefined, true);
+      try {
+        if (snapshot.manifest.primaryRoot) this.physicalMaintenanceQueue.add("index:primary");
+        for (const name of snapshot.manifest.indexRoots.keys())
+          this.physicalMaintenanceQueue.add(`index:${name}`);
+      } finally {
+        this.finishSnapshot(snapshot);
+      }
+      return;
+    }
+
+    if (task.startsWith("record:")) {
+      const collection = task.slice("record:".length);
+      const result = await this.reorganizePhysicalRecords(collection, {
+        authorize: true,
+        expectedReads: config.horizonOperations,
+        horizonMonths: config.horizonMonths,
+        maxRecords: config.maxBatchRecords,
+        maxBytes: config.maxBatchBytes,
+        maxWorkingBytes: config.maxWorkingBytes,
+        minimumSamples: config.minimumSamples,
+        signal: combined,
+      });
+      this.physicalMaintenanceState.lastDecision = {
+        task,
+        state: result.converted ? "committed" : "deferred",
+        ...result,
+      };
+      if (result.continuation !== null && result.converted > 0 && !this.physicalMaintenancePaused)
+        this.physicalMaintenanceQueue.add(task);
+      return;
+    }
+
+    if (task.startsWith("index:")) {
+      const index = task.slice("index:".length);
+      const result = await this.reorganizePhysicalIndex({
+        authorize: true,
+        index,
+        maxEntries: config.maxBatchEntries,
+        maxBytes: config.maxBatchBytes,
+        maxWorkingBytes: config.maxWorkingBytes,
+        horizonOperations: config.horizonOperations,
+        horizonMonths: config.horizonMonths,
+        signal: combined,
+      });
+      this.physicalMaintenanceState.lastDecision = {
+        task,
+        state: result.changed ? "committed" : "deferred",
+        reason: result.reason,
+        entries: result.entries,
+        ...(this.keys.physical.diagnostics?.().decisions
+          ? { estimate: this.keys.physical.diagnostics().decisions }
+          : {}),
+      };
+      return;
+    }
   }
 
   public executePlan(
@@ -3566,6 +3901,7 @@ export class DuraxisDatabase {
       mutations: { ...this.metrics.mutations },
       concurrency: { ...this.concurrencyMetrics },
       resources: this.resources.metrics(),
+      physicalMaintenance: this.getPhysicalMaintenanceStatus(),
       ...(this.keys.physical.diagnostics ? { physical: this.keys.physical.diagnostics() } : {}),
       ...(this.storage.getMetrics ? { storage: this.storage.getMetrics() } : {}),
     };
@@ -3577,6 +3913,12 @@ export class DuraxisDatabase {
     if (this.closePromise) return this.closePromise;
 
     this.closed = true;
+    if (this.physicalMaintenanceTimer) clearTimeout(this.physicalMaintenanceTimer);
+    this.physicalMaintenanceTimer = undefined;
+    this.physicalMaintenanceQueue.clear();
+    this.physicalMaintenanceActive?.abort(
+      new OperationCancelledError("Physical maintenance is shutting down"),
+    );
     this.maintenanceCancellation.abort(
       new OperationCancelledError("Statistics maintenance is shutting down"),
     );

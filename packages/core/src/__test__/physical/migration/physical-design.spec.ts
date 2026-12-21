@@ -7,6 +7,8 @@ import { createAdaptiveMetadata } from "../../../physical/strategies/adaptive/me
 import { BinaryCodec } from "../../../physical/codecs/binary/binary-codec.js";
 import { createAdaptiveReferences } from "../../../physical/strategies/adaptive/references.js";
 import { rootPolicy } from "../../../physical/codecs/binary/policy-format.js";
+import { RecordWorkloads } from "../../../physical/strategies/adaptive/record-workload.js";
+import { databaseScope, resourceLimits } from "../../../resources/resource-manager.js";
 
 it("ranks physical policies deterministically, handles evidence and pricing, and separates objectives", () => {
   const policies = [4096, 65536].map((size) => ({ maxKeys: 4096, maxNodeBytes: size }));
@@ -75,6 +77,52 @@ it("ranks physical policies deterministically, handles evidence and pricing, and
       (candidate) => candidate.retentionCostUsd! > 0 && candidate.monetaryCostUsd! > 0,
     ),
   ).toBe(true);
+
+  const pointHeavy = choosePhysicalDesign(
+    policies,
+    { ...workload, entries: 1_000_000, pointReads: 100_000, rangeRows: 0, writes: 0 },
+    STORAGE_COST_PROFILES.disk,
+    "latency",
+  );
+  const writeHeavy = choosePhysicalDesign(
+    policies,
+    { ...workload, entries: 1_000_000, pointReads: 0, rangeRows: 0, writes: 100_000 },
+    {
+      ...STORAGE_COST_PROFILES.memory,
+      requestCost: 0,
+      randomReadCost: 0,
+      readByteCost: 0,
+      cpuUnitCost: 0,
+    },
+    "memory",
+  );
+  expect(pointHeavy.policy.maxNodeBytes).not.toBe(writeHeavy.policy.maxNodeBytes);
+});
+
+it("decays old record projections when a workload shifts and persists the bounded observations", () => {
+  const scope = databaseScope(resourceLimits()),
+    workloads = new RecordWorkloads(scope);
+  try {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    const event = { requests: 1, bytes: 128, decodedBytes: 64, cacheHits: 0 };
+    for (let index = 0; index < 128; index++) workloads.observe("items", ["large"], event);
+    vi.setSystemTime(new Date("2026-01-01T00:30:00Z"));
+    for (let index = 0; index < 128; index++) workloads.observe("items", ["small"], event);
+    const shifted = workloads.workload("items");
+    expect(shifted.groups.find((group) => group.fields?.[0] === "small")?.weight).toBeGreaterThan(
+      shifted.groups.find((group) => group.fields?.[0] === "large")?.weight ?? 1,
+    );
+    workloads.observeWrite("items", 512, 0.5);
+    const restored = new RecordWorkloads(scope);
+    restored.restore(workloads.snapshot());
+    expect(restored.snapshot()).toEqual(workloads.snapshot());
+    restored.close();
+  } finally {
+    vi.useRealTimers();
+    workloads.close();
+    scope.close();
+  }
 });
 
 it("persists physical observations and invalidates them with layout/lineage changes", async () => {
@@ -332,5 +380,81 @@ it("converts records in bounded CoW batches using measured authenticated ranges 
     await db.verifyIntegrity();
   } finally {
     await db.close();
+  }
+});
+
+it("runs opt-in physical maintenance in a bounded background batch and leaves manual mode as the default", async () => {
+  const storage = new MemoryStorageDriver(),
+    db = new DuraxisDatabase({
+      storage,
+      optimizer: { strategy: "cost-based", statistics: { autoAnalyze: false } },
+      physicalStorage: {
+        strategy: "adaptive",
+        maintenance: {
+          mode: "automatic",
+          minimumSamples: 128,
+          minIntervalMs: 1000,
+          maxBatchRecords: 2,
+          maxBatchEntries: 1000,
+          maxBatchBytes: 1024 * 1024,
+          maxWorkingBytes: 4 * 1024 * 1024,
+          horizonOperations: 1000,
+        },
+      },
+    });
+  try {
+    await db.defineCollection({
+      name: "wide",
+      allowAdditionalFields: false,
+      fields: {
+        id: { type: "number", primary: true },
+        small: { type: "number" },
+        large: { type: "string" },
+      },
+      indexes: [],
+    });
+    await db.transaction(async (tx) => {
+      await tx.insertDocument("wide", { id: 0, small: 0, large: "x".repeat(32768) });
+    });
+    expect(db.getPhysicalMaintenanceStatus().mode).toBe("automatic");
+    expect(db.getPhysicalMaintenanceStatus().lastDecision).toBeNull();
+    for (let index = 0; index < 130; index++)
+      await db.queryAll({
+        collection: "wide",
+        where: { type: "comparison", field: "$id", operator: "eq", value: 0 },
+        projection: ["small"],
+      });
+    await vi.waitFor(() => {
+      expect(db.getPhysicalMaintenanceStatus().lastDecision).toMatchObject({
+        task: "record:wide",
+        state: "committed",
+      });
+    });
+    const status = db.getPhysicalMaintenanceStatus();
+    expect(status.lastDecision).toMatchObject({
+      task: "record:wide",
+      state: "committed",
+      policy: "selective",
+      currentPolicy: "compact",
+    });
+    expect((status.lastDecision as { candidates: unknown[] }).candidates.length).toBe(3);
+    expect((await db.getDocument("wide", 0))?.small).toBe(0);
+    await db.verifyIntegrity();
+    db.pausePhysicalMaintenance();
+    expect(db.getPhysicalMaintenanceStatus().state).toBe("paused");
+    db.resumePhysicalMaintenance();
+    db.cancelPhysicalMaintenance();
+  } finally {
+    await db.close();
+  }
+  const manual = new DuraxisDatabase({
+    storage: new MemoryStorageDriver(),
+    physicalStorage: { strategy: "adaptive" },
+  });
+  try {
+    expect(manual.getPhysicalMaintenanceStatus().mode).toBe("manual");
+    expect(manual.getPhysicalMaintenanceStatus().state).toBe("disabled");
+  } finally {
+    await manual.close();
   }
 });

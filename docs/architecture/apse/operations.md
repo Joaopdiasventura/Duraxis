@@ -112,6 +112,59 @@ prices retained bytes over `horizonMonths` (default one month) for physical
 optimization. These are estimates under explicit pricing, not measured billing.
 No default currency prices are assumed.
 
+## Opt-in automatic maintenance
+
+Automatic maintenance is an explicit APSE option. Omitting `maintenance`, or
+setting `mode: "manual"`, keeps the current behavior and persisted formats:
+
+```typescript
+const database = new DuraxisDatabase({
+  storage: new MemoryStorageDriver(),
+  physicalStorage: {
+    strategy: "adaptive",
+    maintenance: {
+      mode: "automatic",
+      minimumSamples: 128,
+      minIntervalMs: 60_000,
+      maxBatchRecords: 32,
+      maxBatchEntries: 10_000,
+      maxBatchBytes: 4 * 1024 * 1024,
+      maxWorkingBytes: 16 * 1024 * 1024,
+      horizonOperations: 100_000,
+      horizonMonths: 1,
+    },
+  },
+});
+```
+
+The controller gathers bounded, decaying query and write observations and persists
+them with optimizer statistics under the active codec/schema identity. It only
+queues decisions after the configured evidence threshold. Index decisions compare
+the configured page-policy candidates under the configured objective and storage
+profile. Record decisions compare compact, grouped and selective layouts against
+observed projections. A proposal must clear the existing confidence, hysteresis,
+resource and amortization checks. Current and candidate estimates, confidence,
+expected benefit, reason and task state are available from
+`getPhysicalMaintenanceStatus()` and `getMetrics().physicalMaintenance`.
+
+Work runs after user operations have drained, one task at a time. `minIntervalMs`
+throttles committed batches; batch record/entry/byte and working-memory limits are
+hard bounds. An index larger than `maxBatchEntries` is deferred because index
+publication is currently a whole-root copy-on-write transaction. Record batches
+can return a continuation and are rescheduled only after the previous batch
+commits. The existing transaction generation checks and atomic root publication
+keep readers on a valid old or new root. `pausePhysicalMaintenance()` aborts the
+active batch and retains its pending task, `resumePhysicalMaintenance()` resumes
+queued work, and `cancelPhysicalMaintenance()` drops queued work and cancels the
+active task. Closing the database cancels all background physical work.
+
+The controller only changes policies within the selected APSE engine and codec.
+It does not change CPSE/APSE selection, codec, or persisted format. Current
+performance qualification remains incomplete, so APSE and this opt-in controller
+remain experimental. Memory, Disk and the S3 SDK fixture can exercise the storage
+driver contract; fixture runs are not live AWS qualification. The maintenance
+queue is process-local, so applications must not treat it as a durable job queue.
+
 ## Physical migration
 
 Create a separate empty destination with a different namespace. Use separate Disk

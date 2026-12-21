@@ -145,6 +145,7 @@ export interface PreparedTransaction {
     readonly policy: import("../indexes/bptree/bptree-node.js").BPlusTreeOptions;
     readonly maxEntries: number;
     readonly maxBytes: number;
+    readonly maxWorkingBytes?: number;
     readonly at: number;
   };
   /** @internal */
@@ -2396,8 +2397,8 @@ export class Transaction {
     encoding?: ReturnType<typeof measureDocumentEncoding>,
   ): Promise<Uint8Array> {
     const records = this.keys.physical.records;
-
-    return records.prepareDocument(
+    const started = performance.now();
+    const bytes = await records.prepareDocument(
       document,
       schema,
       this.recreatedCollections.has(schema.name)
@@ -2410,6 +2411,8 @@ export class Transaction {
       encoding,
       true,
     );
+    records.observeWrite?.(schema.name, bytes.length, performance.now() - started);
+    return bytes;
   }
 
   private reserveWrite(key: string, bytes: number, logicalBytes = bytes): void {
