@@ -26,7 +26,8 @@ it("captures explicit APSE configuration through Nest and releases resources at 
     expect(database.explainConfiguration()).toMatchObject({
       engine: "apse",
       codec: { id: "binary-v1", builtIn: true },
-      maturity: { status: "experimental", automaticMaintenanceStatus: "experimental" },
+      policies: { maintenance: "manual" },
+      maturity: { status: "stable", automaticMaintenanceStatus: "experimental" },
     });
     await database.defineCollection({
       name: "items",
