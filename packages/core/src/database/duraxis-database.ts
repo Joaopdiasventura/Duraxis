@@ -34,7 +34,7 @@ import {
   type PrimaryKeyValue,
 } from "../generation/primary-key.js";
 import type { CursorKeyring } from "../query/model/cursor.js";
-import { storageCoordination } from "../gc/storage-coordination.js";
+import { releaseMaintenance, storageCoordination } from "../gc/storage-coordination.js";
 import { OperationOwner } from "../resources/operation-owner.js";
 import { OperationCancelledError, ResourceExhaustedError } from "../resources/resource-manager.js";
 import {
@@ -323,7 +323,7 @@ export class DuraxisDatabase {
   private readonly statisticsAttempts = new Map<string, number>();
   private readonly maintenanceCancellation = new AbortController();
   private maintenanceTask?: Promise<void>;
-  private physicalMaintenanceActive?: AbortController;
+  private physicalMaintenanceActive?: { readonly controller: AbortController; cancelled: boolean };
   private physicalMaintenancePaused = false;
   private physicalMaintenanceQueue = new Set<string>();
   private physicalMaintenanceTimer?: ReturnType<typeof setTimeout>;
@@ -347,6 +347,7 @@ export class DuraxisDatabase {
   private readonly automaticPhysicalMaintenance?: ResolvedPhysicalMaintenanceOptions;
   private pendingStatisticsPersistence = false;
   private statisticsPersistenceRetryAt = 0;
+  private statisticsRetryTimer?: ReturnType<typeof setTimeout>;
   private readonly maintenanceReservation;
   private statisticsFailure?: string;
   private readonly concurrencyMetrics = createConcurrencyMetrics();
@@ -583,7 +584,9 @@ export class DuraxisDatabase {
     let renewing: Promise<void> | undefined;
 
     try {
+      transactionOptions.signal?.throwIfAborted();
       await this.ensureStatisticsLoaded(snapshot);
+      transactionOptions.signal?.throwIfAborted();
 
       tx = new Transaction(
         owner.storage,
@@ -2441,7 +2444,8 @@ export class DuraxisDatabase {
       }
     } finally {
       if (sourceSnapshot) this.finishSnapshot(sourceSnapshot);
-      sourceCoordination.maintenance = targetCoordination.maintenance = false;
+      releaseMaintenance(sourceCoordination);
+      releaseMaintenance(targetCoordination);
     }
   }
 
@@ -3044,7 +3048,7 @@ export class DuraxisDatabase {
     if (!this.automaticPhysicalMaintenance || this.closed) return;
     this.physicalMaintenancePaused = true;
     this.physicalMaintenanceState.state = "paused";
-    this.physicalMaintenanceActive?.abort(
+    this.physicalMaintenanceActive?.controller.abort(
       new OperationCancelledError("Physical maintenance paused"),
     );
   }
@@ -3058,7 +3062,8 @@ export class DuraxisDatabase {
 
   public cancelPhysicalMaintenance(): void {
     this.physicalMaintenanceQueue.clear();
-    this.physicalMaintenanceActive?.abort(
+    if (this.physicalMaintenanceActive) this.physicalMaintenanceActive.cancelled = true;
+    this.physicalMaintenanceActive?.controller.abort(
       new OperationCancelledError("Physical maintenance cancelled"),
     );
     if (!this.closed) this.physicalMaintenanceState.state = "idle";
@@ -3223,6 +3228,16 @@ export class DuraxisDatabase {
     this.pumpStatistics();
   }
 
+  private readonly resumeMaintenance = (): void => {
+    try {
+      this.pumpStatistics();
+    } catch (cause) {
+      // A failed wake-up belongs to this instance, not the operation releasing the driver.
+      if (this.cleanupFailures.length < 16)
+        this.cleanupFailures.push(new Error("Failed to resume background maintenance", { cause }));
+    }
+  };
+
   private pumpStatistics(): void {
     const physicalTask =
       this.automaticPhysicalMaintenance && !this.physicalMaintenancePaused
@@ -3238,6 +3253,29 @@ export class DuraxisDatabase {
       (physicalTask === undefined && collection === undefined && !this.pendingStatisticsPersistence)
     )
       return;
+
+    const shared = storageCoordination(this.storage);
+    if (shared.maintenance) {
+      shared.maintenanceWaiters.add(this.resumeMaintenance);
+      return;
+    }
+    if (this.maintenance) return;
+    if (physicalTask === undefined && collection === undefined) {
+      const delay = this.statisticsPersistenceRetryAt - Date.now();
+      if (delay > 0) {
+        if (!this.statisticsRetryTimer) {
+          this.statisticsRetryTimer = setTimeout(
+            () => {
+              this.statisticsRetryTimer = undefined;
+              this.resumeMaintenance();
+            },
+            Math.min(delay, 2_147_483_647),
+          );
+          this.statisticsRetryTimer.unref?.();
+        }
+        return;
+      }
+    }
 
     if (physicalTask !== undefined) {
       const config = this.automaticPhysicalMaintenance!;
@@ -3258,9 +3296,12 @@ export class DuraxisDatabase {
     if (physicalTask === undefined && collection !== undefined)
       this.statisticsQueue.delete(collection);
 
-    const physicalController = physicalTask === undefined ? undefined : new AbortController();
-    if (physicalTask !== undefined && physicalController) {
-      this.physicalMaintenanceActive = physicalController;
+    const execution =
+      physicalTask === undefined
+        ? undefined
+        : { controller: new AbortController(), cancelled: false };
+    if (physicalTask !== undefined && execution) {
+      this.physicalMaintenanceActive = execution;
       this.physicalMaintenanceState.state = "running";
       this.physicalMaintenanceState.activeTask = physicalTask;
     }
@@ -3272,17 +3313,23 @@ export class DuraxisDatabase {
 
         if (this.closed) return;
 
-        if (this.active.size || this.operations.size || this.pendingSnapshotAcquisitions) {
-          if (physicalTask !== undefined) this.physicalMaintenanceQueue.add(physicalTask);
+        if (
+          this.maintenance ||
+          storageCoordination(this.storage).maintenance ||
+          this.active.size ||
+          this.operations.size ||
+          this.pendingSnapshotAcquisitions
+        ) {
+          if (physicalTask !== undefined && !execution?.cancelled)
+            this.physicalMaintenanceQueue.add(physicalTask);
           if (collection !== undefined) this.statisticsQueue.add(collection);
           return;
         }
 
         try {
-          if (physicalTask !== undefined) {
-            physicalController!.signal.throwIfAborted();
-            if (this.physicalMaintenancePaused) return;
-            await this.runPhysicalMaintenanceTask(physicalTask, physicalController!.signal);
+          if (physicalTask !== undefined && execution) {
+            execution.controller.signal.throwIfAborted();
+            await this.runPhysicalMaintenanceTask(physicalTask, execution.controller.signal);
             if (physicalTask !== "indexes") {
               this.physicalMaintenanceLastBatchAt = Date.now();
               this.physicalMaintenanceState.lastBatchAt = this.physicalMaintenanceLastBatchAt;
@@ -3318,6 +3365,15 @@ export class DuraxisDatabase {
             this.metrics.statisticsRefreshes++;
           } else await this.persistStatistics();
         } catch (error) {
+          if (
+            physicalTask !== undefined &&
+            execution?.controller.signal.aborted &&
+            error === execution.controller.signal.reason
+          ) {
+            if (!execution.cancelled && !this.closed)
+              this.physicalMaintenanceQueue.add(physicalTask);
+            return;
+          }
           if (physicalTask === undefined) {
             this.metrics.statisticsRefreshFailures++;
             this.statisticsFailure =
@@ -3336,33 +3392,24 @@ export class DuraxisDatabase {
             this.maintenanceCancellation.signal.aborted ||
             (error instanceof StorageError && error.code === "RESOURCE_LIMIT");
 
-          if (physicalTask !== undefined && this.physicalMaintenancePaused)
-            this.physicalMaintenanceQueue.add(physicalTask);
           if (!interrupted)
             this.cleanupFailures.push(new Error("Statistics maintenance failed", { cause: error }));
         } finally {
           this.metrics.statisticsMaintenanceMs += performance.now() - started;
         }
       } finally {
-        if (this.physicalMaintenanceActive === physicalController)
+        if (this.physicalMaintenanceActive === execution)
           this.physicalMaintenanceActive = undefined;
         this.physicalMaintenanceState.activeTask = null;
         this.maintenanceTask = undefined;
         if (this.physicalMaintenancePaused && this.automaticPhysicalMaintenance)
           this.physicalMaintenanceState.state = "paused";
-        else if (
-          this.physicalMaintenanceQueue.size ||
-          this.statisticsQueue.size ||
-          this.pendingStatisticsPersistence
-        ) {
-          this.physicalMaintenanceState.state = this.physicalMaintenanceQueue.size
-            ? "queued"
-            : "idle";
-          this.pumpStatistics();
-        } else
+        else if (this.physicalMaintenanceQueue.size) this.physicalMaintenanceState.state = "queued";
+        else
           this.physicalMaintenanceState.state = this.automaticPhysicalMaintenance
             ? "idle"
             : "disabled";
+        this.pumpStatistics();
       }
     })();
   }
@@ -3380,6 +3427,7 @@ export class DuraxisDatabase {
     if (task === "indexes") {
       const snapshot = await this.acquireSnapshot("snapshot", undefined, true);
       try {
+        combined.throwIfAborted();
         if (snapshot.manifest.primaryRoot) this.physicalMaintenanceQueue.add("index:primary");
         for (const name of snapshot.manifest.indexRoots.keys())
           this.physicalMaintenanceQueue.add(`index:${name}`);
@@ -3400,6 +3448,7 @@ export class DuraxisDatabase {
         };
         return;
       }
+      const execution = this.physicalMaintenanceActive;
       const result = await this.reorganizePhysicalRecords(collection, {
         authorize: true,
         expectedReads: config.expectedRecordReadsPerRecord,
@@ -3415,7 +3464,12 @@ export class DuraxisDatabase {
         state: result.converted ? "committed" : "deferred",
         ...result,
       };
-      if (result.continuation !== null && result.converted > 0 && !this.physicalMaintenancePaused)
+      if (
+        result.continuation !== null &&
+        result.converted > 0 &&
+        !this.closed &&
+        !execution?.cancelled
+      )
         this.physicalMaintenanceQueue.add(task);
       return;
     }
@@ -3798,7 +3852,7 @@ export class DuraxisDatabase {
     } finally {
       locks.dispose();
       this.maintenance = false;
-      shared.maintenance = false;
+      releaseMaintenance(shared);
     }
   }
 
@@ -4094,6 +4148,7 @@ export class DuraxisDatabase {
     } finally {
       this.metrics.garbageCollectionDurationMs += performance.now() - started;
       this.maintenance = false;
+      this.resumeMaintenance();
     }
   }
 
@@ -4287,6 +4342,7 @@ export class DuraxisDatabase {
       throw error;
     } finally {
       this.pendingSnapshotAcquisitions--;
+      if (!this.pendingSnapshotAcquisitions && !this.operations.size) this.resumeMaintenance();
     }
   }
 
@@ -4308,10 +4364,13 @@ export class DuraxisDatabase {
     if (this.closePromise) return this.closePromise;
 
     this.closed = true;
+    storageCoordination(this.storage).maintenanceWaiters.delete(this.resumeMaintenance);
+    if (this.statisticsRetryTimer) clearTimeout(this.statisticsRetryTimer);
+    this.statisticsRetryTimer = undefined;
     if (this.physicalMaintenanceTimer) clearTimeout(this.physicalMaintenanceTimer);
     this.physicalMaintenanceTimer = undefined;
     this.physicalMaintenanceQueue.clear();
-    this.physicalMaintenanceActive?.abort(
+    this.physicalMaintenanceActive?.controller.abort(
       new OperationCancelledError("Physical maintenance is shutting down"),
     );
     this.maintenanceCancellation.abort(
